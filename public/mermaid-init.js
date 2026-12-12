@@ -11,11 +11,22 @@ async function renderMermaidBlocks() {
     if (!source) return;
 
     const host = pre.closest('.expressive-code') ?? pre;
+    const figure = pre.closest('figure') ?? pre;
     const wrapper = document.createElement('div');
     wrapper.className = 'mermaid-diagram not-content';
     wrapper.dataset.mermaidSource = source;
     wrapper.dataset.mermaidIndex = String(idx);
-    host.replaceWith(wrapper);
+
+    host.after(wrapper);
+    figure.remove();
+
+    // Expressive Code injects its stylesheet (<link>) and copy-button script (<script>)
+    // inside the FIRST .expressive-code block on a page. Keep them intact in the DOM!
+    if (host.querySelector('link, script')) {
+      host.style.display = 'none';
+    } else {
+      host.remove();
+    }
     containers.push(wrapper);
   });
 
