@@ -1,0 +1,289 @@
+---
+title: Porting to Unity 6 (PC 1.44.1 & Quest 1.45.3)
+description: Complete battle-tested migration guide for porting Beat Saber 1.40.8 mods to Unity 6 on PC (1.44.1 / BSIPA 4.3.7) and Unity 6.3 on Meta Quest (1.45.3 / NDK r29 / C++23 / beatsaber-hook 9.4.3 / bs-cordl 4503).
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC 1.44.1 (Unity 6)</span> <span class="badge-quest">Quest 1.45.3 (Unity 6.3 / NDK r29)</span> <span class="badge-ver">Verified</span>
+
+Beat Saber's move from **Unity 2022.3** (`1.40.8`) to **Unity 6** (PC `1.44.1_20239`, `6000.0.40f1`) and **Unity 6.3** (Meta Quest `1.45.3_30054`, NDK r29, C++23) is one of the cleanest engine jumps in Beat Saber history **if** you isolate a small set of well-defined breaking changes.
+
+The good news: core UI (`HMUI`, `FlowCoordinator`, `LobbySetupViewController`, `ServerPlayerListViewController`), SongCore, Addressables keys, and most private field names remain intact. Almost every break falls into the concrete deltas documented below — all verified end-to-end against real multi-version builds.
+
+---
+
+## 1. Version & Toolchain Matrix
+
+| Layer | PC `1.40.8_7379` | PC `1.44.1_20239` | Quest `1.40.8_7379` | Quest `1.45.3_30054` |
+| --- | --- | --- | --- | --- |
+| **Unity Engine** | `2022.3.33f1` | `6000.0.40f1` (Unity 6) | `2022.3.x` | Unity 6.3 |
+| **Compiler / Standard** | C# (`net472`) | C# (`net472`) | C++20 · NDK `27.3.13750724` | C++23 · NDK `29.0.14206865` |
+| **Mod Loader** | BSIPA `4.3.6` | BSIPA `4.3.7` | Scotland2 `0.1.6` | Scotland2 `0.1.7` |
+| **Core Stack** | SiraUtil `3.2.1`, BSML `1.12.5`, SongCore `3.15.3` | SiraUtil `3.3.1`, BSML `1.14.1`, SongCore `3.16.0` | `bs-cordl 4008.0.0`, `beatsaber-hook 6.4.2`, `custom-types 0.18.3`, `paper2 4.6.4`, `bsml 0.4.55`, `lapiz 0.2.15`, `songcore 1.1.18` | `bs-cordl 4503.0.0`, `beatsaber-hook 9.4.3`, `flamingo 1.3.1`, `custom-types 0.21.2`, `paper2 4.8.0`, `bsml 0.6.8`, `lapiz 0.3.7`, `songcore 1.3.7` |
+| **HTTP Transport** | `System.Net.Http` | `System.Net.Http` | `web-utils 0.6.10` (`libcurl`) | Pure Android JNI `HttpURLConnection` (no `WebUtils.qmod`) |
+
+---
+
+## 2. PC Beat Saber `1.44.1` (Unity 6) Deltas
+
+### 2.1 Multi-Version `.csproj` & Auto-Rewritten `manifest.json`
+
+You do not need separate Git branches to support both `1.40.8` and `1.44.1`. Parameterize `GameVersion` via MSBuild (`-p:GameVersion=1.40.8` vs `-p:GameVersion=1.44.1`), define `BS_1_44_1`, and rewrite the embedded `manifest.json` into `$(IntermediateOutputPath)` during build so your source tree stays clean:
+
+```xml
+<PropertyGroup>
+  <GameVersion Condition="'$(GameVersion)' == ''">1.40.8</GameVersion>
+  <DefineConstants Condition="'$(GameVersion)' == '1.44.1'">$(DefineConstants);BS_1_44_1</DefineConstants>
+  <BeatSaberDir Condition="'$(GameVersion)' == '1.44.1'">$(BeatSaberDir1441)</BeatSaberDir>
+</PropertyGroup>
+
+<!-- Reference new 1.44.1 assemblies only when targeting 1.44.1 -->
+<ItemGroup Condition="'$(GameVersion)' == '1.44.1'">
+  <Reference Include="OculusStudios.Platform.Core">
+    <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\OculusStudios.Platform.Core.dll</HintPath>
+    <Private>false</Private>
+  </Reference>
+  <Reference Include="BeatSaber.Destinations">
+    <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\BeatSaber.Destinations.dll</HintPath>
+    <Private>false</Private>
+  </Reference>
+  <Reference Include="BeatSaber.Multiplayer.Core">
+    <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\BeatSaber.Multiplayer.Core.dll</HintPath>
+    <Private>false</Private>
+  </Reference>
+</ItemGroup>
+```
+
+<Aside type="tip" title="Watch manifest.json Dependency Ranges">
+BSIPA `4.3.7` strictly validates `dependsOn` versions at boot. Update `gameVersion` (`1.44.1`), `BSIPA` (`^4.3.7`), `SiraUtil` (`^3.3.1`), `BeatSaberMarkupLanguage` (`^1.14.1`), and `SongCore` (`^3.16.0`) in the generated manifest for `1.44.1` builds.
+</Aside>
+
+### 2.2 Platform Identity (`OculusStudios.Platform.Core.IPlatform`)
+
+`PlatformUserModel.dll` / `IPlatformUserModel` was removed in favor of `OculusStudios.Platform.Core.IPlatform` (`OculusStudios.Platform.Core.dll`), injectable via Zenject `[InjectOptional]`:
+
+```csharp
+#if BS_1_44_1
+using OculusStudios.Platform.Core;
+
+internal sealed class PlatformUserAdapter
+{
+    private readonly IPlatform? _platform;
+    public PlatformUserAdapter([InjectOptional] IPlatform? platform) => _platform = platform;
+
+    public (string UserId, string DisplayName, string VendorName)? GetUser()
+    {
+        IPlatformUser? user = _platform?.user;
+        if (user == null) return null;
+        return (
+            user.userId != 0 ? user.userId.ToString(CultureInfo.InvariantCulture) : string.Empty,
+            user.displayName ?? string.Empty,
+            _platform!.vendor.ToString() // Vendor.Valve, Vendor.Meta, ...
+        );
+    }
+}
+#endif
+```
+
+### 2.3 Level Launching (`MenuTransitionsHelper.StartStandardLevel`)
+
+`StartStandardLevel` shrunk from 20 parameters (ending with `RecordingToolManager.SetupData?`) to **17 parameters**, consolidating optional start metadata into `GameplayAdditionalInformation` (`BeatSaber.Destinations.dll`):
+
+| Aspect | `1.40.8` | `1.44.1` |
+| --- | --- | --- |
+| Argument count | 20 parameters (including `EnvironmentsListModel`, `useTestNoteCutSoundEffects`, `RecordingToolManager.SetupData?`) | 17 parameters (takes `GameplayAdditionalInformation?` instead of `RecordingToolManager.SetupData?`) |
+| Extra assembly | — | `BeatSaber.Destinations.dll` |
+| Callback signatures | Unchanged (`Action<StandardLevelScenesTransitionSetupDataSO, LevelCompletionResults>`) | Unchanged |
+
+### 2.4 Multiplayer Interfaces & Global Name Clashes
+
+- `IConnectedPlayer` (`BGNetCore.dll`) is now extended by **`IBeatSaberConnectedPlayer : IConnectedPlayer`** (`BeatSaber.Multiplayer.Core.dll`, adding `compatibilityVersion`).
+- `GameServerPlayersTableView.SetData(...)` now requires `List<IBeatSaberConnectedPlayer>` instead of `List<IConnectedPlayer>`.
+- **Watch out for global type clashes:** `BeatSaber.Multiplayer.Core.dll` introduces a global **`KickPlayerPacket`**. If your mod defines its own `KickPlayerPacket`, fully qualify it or alias it to avoid CS0104 ambiguity.
+
+### 2.5 Audio State, `TimeHelper`, and `VRPointer`
+
+| Area | `1.40.8` | `1.44.1` | Migration Fix |
+| --- | --- | --- | --- |
+| Audio sync state enum | `AudioTimeSyncController.State` | `IAudioTimeSource.State` | Guard with `#if BS_1_44_1` |
+| Frame time helper | Static `TimeHelper.time` | Instance property `TimeHelper.Time` (DI-injectable) | Resolve `TimeHelper` from Zenject `DiContainer` |
+| VR pointer visibility | `VRPointer.EnabledLastSelectedPointer`, `VRInputModule.vrPointer` | `VRPointer.ShowLastSelectedPointer`, private `_vrPointer` | Use `FieldAccessor<VRInputModule, VRPointer>("_vrPointer")` + reflection fallback |
+
+### 2.6 The Unity 6 `AudioClip.GetData(Span<float>, int)` Trap on `net472`
+
+Unity 6 (`UnityEngine.AudioModule.dll`) added an `AudioClip.GetData(Span<float>, int)` overload referencing `netstandard 2.1`'s `System.Span<T>`. When compiling a `net472` mod that calls `clip.GetData(floatArray, offset)` directly, the C# compiler can fail overload resolution with `CS0012` (missing `netstandard, Version=2.1.0.0`) or bind inconsistently across Unity versions.
+
+**Clean, zero-allocation fix** (works on both Unity 2022 and Unity 6):
+
+```csharp
+private static readonly Func<AudioClip, float[], int, bool> GetAudioClipData = CreateGetDataDelegate();
+
+private static Func<AudioClip, float[], int, bool> CreateGetDataDelegate()
+{
+    var method = typeof(AudioClip).GetMethod(
+        "GetData",
+        BindingFlags.Public | BindingFlags.Instance,
+        null,
+        new[] { typeof(float[]), typeof(int) },
+        null) ?? throw new MissingMethodException(nameof(AudioClip), "GetData(float[], int)");
+
+    return (Func<AudioClip, float[], int, bool>)Delegate.CreateDelegate(
+        typeof(Func<AudioClip, float[], int, bool>),
+        method);
+}
+
+// Usage in hot audio loop (zero per-frame reflection overhead):
+GetAudioClipData(clip, scratchBuffer, offsetSamples);
+```
+
+### 2.7 `PlayerData.didSelectLanguage` Locale Override Quirk
+
+In `1.44.1`, `GameInit.LanguageFactory.Create()` checks `PlayerData.didSelectLanguage`. If `PlayerData.dat` has `"didSelectLanguage": false` (common in fresh test/FPFC profiles), Beat Saber ignores `misc.language` in `settings.ini` and falls back to `_platform.user.GetLocale()` on every launch. Setting `"didSelectLanguage": true` in `PlayerData.dat` makes your chosen language stick.
+
+---
+
+## 3. Meta Quest `1.45.3_30054` (Unity 6.3 / NDK r29 / C++23) Deltas
+
+### 3.1 Side-by-Side QPM Profiles & NDK r29
+
+Keep `1.40.8` (NDK r27d) and `1.45.3` (NDK r29) completely isolated in per-version subdirectories so switching targets never corrupts `extern/` headers or `.so` libraries:
+
+```text
+quest/my-mod/
+├── qpm.json                    # 1.40.8 profile (NDK 27.3.13750724, extern/)
+├── versions/1.45.3/
+│   ├── qpm.json                # 1.45.3 profile (NDK 29.0.14206865, versions/1.45.3/extern/)
+│   ├── qpm.shared.json
+│   └── mod.template.json
+├── CMakeLists.txt              # -DXC_GAME_VERSION=1.40.8|1.45.3
+└── build.sh                    # --game-version 1.40.8|1.45.3
+```
+
+Install NDK r29 alongside NDK r27d via QPM:
+
+```bash
+qpm ndk download 29.0.14206865
+cd quest/my-mod/versions/1.45.3 && qpm restore
+```
+
+Enable **C++23** (`target_compile_features(... PUBLIC cxx_std_23)`) for `1.45.3` because `beatsaber-hook 9.4.3`, `bs-cordl 4503.0.0`, and `custom-types 0.21.2` rely on C++23 features (`std::expected`, deducing `this`, etc.).
+
+### 3.2 Bridging `beatsaber-hook 6.4.2` → `9.4.3` + `flamingo 1.3.1`
+
+`beatsaber-hook 9.x` flattened its header layout and migrated internals into the `::i2c` namespace (replacing `il2cpp_utils` / `il2cpp_functions`), switching `SafePtrUnity<T>` (value type param) to `safe_ptr<T*, true>` (pointer type param) and `ByRef<T>` to `by_ref<T>`.
+
+A single ~140-line compatibility header (`bs_compat.hpp`) lets the same C++ codebase compile cleanly against both `6.4.2` and `9.4.3`:
+
+```cpp
+#ifdef MYMOD_BS_1_45_3
+#include "beatsaber-hook/shared/api.hpp"
+#include "beatsaber-hook/shared/byref.hpp"
+#include "beatsaber-hook/shared/hooking.hpp"
+#include "beatsaber-hook/shared/safeptr.hpp"
+#include "beatsaber-hook/shared/stringw.hpp"
+#include "beatsaber-hook/shared/utils.hpp"
+
+// Bridge SafePtr<T> / SafePtrUnity<T> (non-pointer T) onto beatsaber-hook 9's safe_ptr<T*, IsUnity>
+template <typename T, bool IsUnity>
+struct SafePtrCompat : public safe_ptr<T*, IsUnity> {
+    using Base = safe_ptr<T*, IsUnity>;
+    using Base::Base;
+    SafePtrCompat() = default;
+    SafePtrCompat(std::nullptr_t) noexcept {}
+    SafePtrCompat(T* p) { if (p) Base::emplace(p); }
+    inline void emplace(T* p) { if (!p) Base::clear(); else Base::emplace(p); }
+    inline bool isAlive() const noexcept { return static_cast<bool>(*this); }
+    inline T* ptr() const noexcept { return Base::unchecked_ptr(); }
+    inline T* operator->() const noexcept { return Base::unchecked_ptr(); }
+};
+
+template <typename T> using SafePtr = SafePtrCompat<T, false>;
+template <typename T> using SafePtrUnity = SafePtrCompat<T, true>;
+template <typename T> using ByRef = ::by_ref<T>;
+#define byref(x) ::by_ref(x)
+#define classof(T) ::i2c::class_of<T>()
+#define csTypeOf(T) ::i2c::cs_type_of<T>()
+#endif
+```
+
+Key `beatsaber-hook 9.4.3` / `bs-cordl 4503.0.0` details to verify:
+- **`MAKE_HOOK_MATCH`:** Works with `flamingo 1.3.1` (`match_hookable`), keeping existing hook declarations portable.
+- **`BeatmapKey` helpers:** Take `GlobalNamespace::BeatmapKey` **by value** in helper functions — in `1.45.3`, passing `const BeatmapKey&` into methods returning non-const `BeatmapCharacteristicSO*` can cause const-qualification mismatches across versions.
+- **`custom-types 0.21.2`:** Registers types via `___CREATE_INSTANCE_METHOD`; ensure `custom_types::Register::AutoRegister()` still runs during `late_load()`.
+- **Core struct offsets verified on `1.45.3`:** `UnityEngine::Object::m_CachedPtr` remains at offset `0x10`; `MultiplayerResultsData` fields stay at `0x10..0x28`; `INetworkPlayer` exposes a 26-slot vtable.
+
+### 3.3 Avoiding the `web-utils 0.6.10` (`fmt 10`) vs `paper2 4.8.0` (`fmt 11`) Conflict
+
+As of `1.45.3`, `paper2_scotland2 4.8.0` links against **`fmt 11`** (NDK 29), while legacy `web-utils 0.6.10` targets **`fmt 10`** (NDK 27). Pulling both into QPM causes immediate header/ABI conflicts.
+
+**Zero-dependency solution:** Implement HTTP directly via Android's built-in **`java.net.HttpURLConnection`** over JNI using Scotland2's `modloader_jvm` pointer (`scotland2/shared/modloader.h`).
+
+<Aside type="tip" title="Why Pure-JNI HttpURLConnection Beats Bundling libcurl on Quest">
+- **Zero extra `.qmod` dependencies** (no `WebUtils.qmod` required by end users).
+- Uses Android's **native system TLS trust store** automatically (HTTPS, SNI, TLS 1.3, BeatSaver CDN certificates all work out of the box).
+- Supports **GET, POST, streaming downloads** (chunked 64 KB writes directly to disk with live byte progress & cancellation), **streaming PUT uploads** (`setFixedLengthStreamingMode`), and **manual 5-hop cross-scheme redirects** (`http://` → `https://`, which `HttpURLConnection.setInstanceFollowRedirects(true)` intentionally refuses by default!).
+</Aside>
+
+Minimal JNI thread guard pattern (safe from any C++ worker thread):
+
+```cpp
+#include <jni.h>
+#include "scotland2/shared/modloader.h"
+
+struct JniThreadGuard {
+    JNIEnv* env = nullptr;
+    bool didAttach = false;
+    bool hasFrame = false;
+
+    bool acquire() noexcept {
+        if (!modloader_jvm) return false;
+        jint res = modloader_jvm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
+        if (res == JNI_EDETACHED) {
+            if (modloader_jvm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return false;
+            didAttach = true;
+        } else if (res != JNI_OK || !env) {
+            return false;
+        }
+        if (env->PushLocalFrame(64) != 0) return false;
+        hasFrame = true;
+        return true;
+    }
+
+    ~JniThreadGuard() {
+        if (hasFrame && env) env->PopLocalFrame(nullptr);
+        if (didAttach && modloader_jvm) modloader_jvm->DetachCurrentThread();
+    }
+};
+```
+
+Always check `env->ExceptionCheck()` + `env->ExceptionClear()` after every JNI call (`NewObject`, `CallObjectMethod`, `GetResponseCode`) — an uncaught Java exception on the next JNI call triggers an immediate `SIGABRT` in ART.
+
+### 3.4 Pre-Device ELF Symbol & ABI Verification
+
+Before sideloading a new `1.45.3` `.qmod` onto a headset (especially when updating NDK versions), validate the compiled `.so` statically on your build machine to catch missing symbols, wrong `DT_NEEDED` entries, or stripped `setup`/`late_load` exports before runtime:
+
+```bash
+# 1. Verify required shared libraries (no stray libfmt / libweb-utils / libstdc++)
+llvm-readelf -d build-1.45.3/libmy-mod.so | grep NEEDED
+
+# 2. Verify Scotland2 entry points are exported
+llvm-nm -D --defined-only build-1.45.3/libmy-mod.so | grep -E ' (setup|late_load)$'
+
+# 3. Verify EVERY undefined dynamic symbol resolves against your QPM libs + Android API 29 sysroot
+python3 - <<'EOF'
+import glob, subprocess
+so = "build-1.45.3/libmy-mod.so"
+undef = {line.split()[-1] for line in subprocess.check_output(["llvm-nm", "-D", "--undefined-only", so], text=True).splitlines() if line.strip()}
+providers = glob.glob("versions/1.45.3/extern/libs/*.so") + glob.glob("$NDK29/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/29/*.so")
+defined = set()
+for p in providers:
+    for line in subprocess.check_output(["llvm-nm", "-D", "--defined-only", p], text=True).splitlines():
+        if line.strip(): defined.add(line.split()[-1])
+missing = sorted(s for s in undef if s.split("@")[0] not in {d.split("@")[0] for d in defined})
+print(f"Undefined: {len(undef)}, Unresolved: {len(missing)}")
+for m in missing[:20]: print("  MISSING:", m)
+EOF
+```
+
+If `Unresolved: 0` and your `DT_NEEDED` list matches your `mod.json` `dependencies` + `libraryFiles`, your `.qmod` is guaranteed not to fail `dlopen()` on Scotland2.

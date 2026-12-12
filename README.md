@@ -6,7 +6,7 @@ Built with [Astro Starlight](https://starlight.astro.build/) + Pagefind full-tex
 
 ## What's Inside
 
-- **PC & Quest Side-by-Side Guides:** Setup, Zenject/SiraUtil vs. Scotland2 hooks, IL2CPP crash prevention, async/main-thread patterns.
+- **PC & Quest Side-by-Side Guides:** Setup, Zenject/SiraUtil vs. Scotland2 hooks, IL2CPP crash prevention, async/main-thread patterns, and **Unity 6 migration** (PC `1.44.1` & Quest `1.45.3` / NDK r29 / C++23 / `beatsaber-hook 9.4.3` / pure-JNI HTTP).
 - **BSML Deep Dive & Complete Tag Reference:** All BSML tags, layout system & sizing pitfalls, FloatingScreens, and reusing native Beat Saber UI (`ServerPlayerListViewController`, `LevelSelectionFlowCoordinator`, `TextSegmentedControl`).
 - **Gameplay, Audio & VR Guides:** `BeatmapLevel` / `BeatmapKey` (1.35+ rewrite), `AudioTimeSyncController` sync invariants, notes/sabers/pause control, vanilla `BeatAvatar` instantiation, and VR spectator camera rigs.
 - **Mod Integrations:** SongCore / RuntimeSongLoader, BeatSaver API + Zip-Slip-safe ZIP extraction, SiraUtil/Lapiz, Counters+, BetterSongSearch, Score Submission blockers.

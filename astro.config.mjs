@@ -7,9 +7,9 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Beat Saber Modding Docs',
-      tagline: 'PC (BSIPA / SiraUtil / BSML) & Quest (Scotland2 / bs-cordl / Quest-BSML) — Verified for 1.40.8+',
+      tagline: 'PC (BSIPA / SiraUtil / BSML) & Quest (Scotland2 / bs-cordl / Quest-BSML) — Verified for 1.40.8, PC 1.44.1 & Quest 1.45.3',
       description:
-        'Practical Beat Saber 1.40.8+ PC & Quest modding guides, BSML component & layout reference, mod integrations, and verified dual-platform C# & C++ API documentation.',
+        'Practical Beat Saber 1.40.8, PC 1.44.1 (Unity 6) & Quest 1.45.3 (Unity 6.3) modding guides, BSML component & layout reference, mod integrations, and verified dual-platform C# & C++ API documentation.',
       social: [
         {
           icon: 'github',
@@ -51,6 +51,7 @@ export default defineConfig({
             { label: 'Quest Custom Types & Coroutines', slug: 'core/quest-custom-types' },
             { label: 'Quest IL2CPP Crash Prevention', slug: 'core/quest-il2cpp-safety' },
             { label: 'Async, Tasks & Main Thread', slug: 'core/async-and-threading' },
+            { label: 'Porting to Unity 6 (1.44.1 / 1.45.3)', slug: 'core/unity6-migration' },
           ],
         },
         {
