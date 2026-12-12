@@ -17,6 +17,8 @@ This guide walks through the exact 1.40.8 patterns and guardrails needed to host
 
 Every menu view in Beat Saber lives inside [`HMUI.ScreenSystem`](/BeatSaber-Modding-Docs/api/game-ui/hmui-screensystem/), which arranges five curved canvases in an arc ~`5.0 m` in front of the player:
 
+![Beat Saber ScreenSystem 5-Screen Curved VR Arc showing LeftScreen, MainScreen, TopScreen, BottomScreen, RightScreen, FloatingScreen, and 3D lobby avatars behind the UI](/BeatSaber-Modding-Docs/images/screen-system-arc.svg)
+
 ```mermaid
 flowchart LR
     Top["TopScreen (TitleViewController + Back Button)"]

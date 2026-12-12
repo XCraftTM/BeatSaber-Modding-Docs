@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" fill="none">
+  <rect width="960" height="460" rx="14" fill="#09101d" stroke="#1f314d" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="36" fill="#ffffff" font-family="system-ui, sans-serif" font-size="18" font-weight="800">BSML Layout Pitfalls: Broken vs. Fixed (Beat Saber ~160 × 80 UI Units)</text>
+
+  <!-- LEFT: BROKEN -->
+  <g transform="translate(32, 58)">
+    <rect width="432" height="374" rx="12" fill="#14111d" stroke="#ff3b5c" stroke-width="1.5"/>
+    <rect x="14" y="12" width="144" height="24" rx="12" fill="#ff3b5c" fill-opacity="0.22" stroke="#ff3b5c"/>
+    <text x="86" y="28" fill="#ff8fa3" font-family="system-ui, sans-serif" font-size="11" font-weight="800" text-anchor="middle">COMMON PITFALLS</text>
+
+    <!-- Screen bounds box -->
+    <rect x="24" y="52" width="384" height="208" rx="8" fill="#0d1729" stroke="#3c547a" stroke-dasharray="6 4" stroke-width="1.4"/>
+    <text x="398" y="68" fill="#6f90b8" font-family="ui-monospace, monospace" font-size="10" text-anchor="end">MainScreen RectTransform (160×80)</text>
+
+    <!-- Title row -->
+    <rect x="42" y="76" width="348" height="28" rx="5" fill="#1a2c48"/>
+    <text x="216" y="94" fill="#e6f0ff" font-family="system-ui, sans-serif" font-size="12" font-weight="700" text-anchor="middle">Settings Header</text>
+
+    <!-- Huge Ghost Gap annotation -->
+    <rect x="42" y="108" width="348" height="58" rx="4" fill="#ff3b5c" fill-opacity="0.10" stroke="#ff3b5c" stroke-dasharray="4 3"/>
+    <text x="216" y="133" fill="#ff8fa3" font-family="system-ui, sans-serif" font-size="12" font-weight="700" text-anchor="middle">Huge Ghost Gap</text>
+    <text x="216" y="151" fill="#e0a4b0" font-family="ui-monospace, monospace" font-size="10" text-anchor="middle">child-expand-height="true" stretches empty space</text>
+
+    <!-- Settings overflowing out of screen into the floor! -->
+    <rect x="42" y="172" width="348" height="26" rx="4" fill="#1b2d4a"/>
+    <text x="54" y="189" fill="#cfe6ff" font-family="system-ui, sans-serif" font-size="11">Toggle Setting 1</text>
+    <rect x="42" y="204" width="348" height="26" rx="4" fill="#1b2d4a"/>
+    <text x="54" y="221" fill="#cfe6ff" font-family="system-ui, sans-serif" font-size="11">Slider Setting 2</text>
+    <rect x="42" y="236" width="348" height="26" rx="4" fill="#1b2d4a" stroke="#ff3b5c"/>
+    <text x="54" y="253" fill="#ffb3c0" font-family="system-ui, sans-serif" font-size="11">Dropdown Setting 3 (overflows screen!)</text>
+
+    <!-- Floor line -->
+    <line x1="16" y1="274" x2="416" y2="274" stroke="#ff3b5c" stroke-width="2"/>
+    <text x="412" y="290" fill="#ff6b86" font-family="system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="end">VR FLOOR — clips or unclickable!</text>
+    <rect x="42" y="268" width="348" height="24" rx="4" fill="#1b2d4a" fill-opacity="0.45" stroke="#ff3b5c" stroke-dasharray="4 3"/>
+    <text x="54" y="284" fill="#ff8fa3" font-family="system-ui, sans-serif" font-size="11">Action Buttons clipped into floor</text>
+
+    <!-- Summary bullets -->
+    <text x="24" y="324" fill="#ff8fa3" font-family="ui-monospace, monospace" font-size="11">✗ Missing vertical-fit="PreferredSize"</text>
+    <text x="24" y="344" fill="#ff8fa3" font-family="ui-monospace, monospace" font-size="11">✗ No scroll-view / RectMask2D on tall forms</text>
+    <text x="24" y="362" fill="#ff8fa3" font-family="ui-monospace, monospace" font-size="11">✗ bg-color="#000000CC" ignored on Quest-BSML</text>
+  </g>
+
+  <!-- RIGHT: FIXED -->
+  <g transform="translate(496, 58)">
+    <rect width="432" height="374" rx="12" fill="#0d1828" stroke="#00c4ff" stroke-width="1.5"/>
+    <rect x="14" y="12" width="154" height="24" rx="12" fill="#00c4ff" fill-opacity="0.18" stroke="#00c4ff"/>
+    <text x="91" y="28" fill="#7ee8ff" font-family="system-ui, sans-serif" font-size="11" font-weight="800" text-anchor="middle">CLEAN 1.40.8 LAYOUT</text>
+
+    <!-- Screen bounds box -->
+    <rect x="24" y="52" width="384" height="222" rx="8" fill="#0b1526" stroke="#2c5c8a" stroke-width="1.4"/>
+    <text x="398" y="68" fill="#7ee8ff" font-family="ui-monospace, monospace" font-size="10" text-anchor="end">MainScreen (160×80) — All inside bounds</text>
+
+    <!-- Compact Header -->
+    <rect x="38" y="76" width="356" height="26" rx="5" fill="#132947" stroke="#264b7a"/>
+    <text x="216" y="93" fill="#ffffff" font-family="system-ui, sans-serif" font-size="12" font-weight="700" text-anchor="middle">Compact Header (pref-height="8")</text>
+
+    <!-- ScrollView + RectMask2D container -->
+    <rect x="38" y="108" width="356" height="114" rx="6" fill="#0e1e36" stroke="#00b8e6" stroke-width="1.2"/>
+    <text x="48" y="123" fill="#7ee8ff" font-family="ui-monospace, monospace" font-size="10">scroll-view + RectMask2D (pref-height="48")</text>
+    <rect x="48" y="130" width="318" height="24" rx="4" fill="#182c4a"/>
+    <text x="58" y="146" fill="#e6f0ff" font-family="system-ui, sans-serif" font-size="11">Toggle Setting 1</text>
+    <rect x="48" y="159" width="318" height="24" rx="4" fill="#182c4a"/>
+    <text x="58" y="175" fill="#e6f0ff" font-family="system-ui, sans-serif" font-size="11">Slider Setting 2</text>
+    <rect x="48" y="188" width="318" height="24" rx="4" fill="#182c4a"/>
+    <text x="58" y="204" fill="#e6f0ff" font-family="system-ui, sans-serif" font-size="11">Dropdown Setting 3</text>
+    <!-- Scrollbar -->
+    <rect x="374" y="130" width="10" height="82" rx="5" fill="#152640"/>
+    <rect x="376" y="134" width="6" height="36" rx="3" fill="#00b8e6"/>
+
+    <!-- Footer Buttons cleanly inside bounds -->
+    <rect x="38" y="230" width="170" height="30" rx="6" fill="#1b3050" stroke="#3c5e8f"/>
+    <text x="123" y="249" fill="#e6f0ff" font-family="system-ui, sans-serif" font-size="12" font-weight="700" text-anchor="middle">RESET</text>
+    <rect x="224" y="230" width="170" height="30" rx="6" fill="#008fd4"/>
+    <text x="309" y="249" fill="#ffffff" font-family="system-ui, sans-serif" font-size="12" font-weight="800" text-anchor="middle">APPLY</text>
+
+    <!-- Summary bullets -->
+    <text x="24" y="308" fill="#7ee7a4" font-family="ui-monospace, monospace" font-size="11">✓ child-expand-height="false" kills ghost gaps</text>
+    <text x="24" y="328" fill="#7ee7a4" font-family="ui-monospace, monospace" font-size="11">✓ scroll-view + RectMask2D clips overflow cleanly</text>
+    <text x="24" y="348" fill="#7ee7a4" font-family="ui-monospace, monospace" font-size="11">✓ Footer pinned below scroll area above floor</text>
+    <text x="24" y="366" fill="#7ee7a4" font-family="ui-monospace, monospace" font-size="11">✓ Quest: background-color + background-alpha</text>
+  </g>
+</svg>

@@ -94,6 +94,32 @@ Get-Content "$env:BEATSABER_DIR\Logs\_latest.log" -Wait |
     Select-String -Pattern "MyMod|ERROR|CRITICAL|Exception"
 ```
 
+### Annotated `Logs/_latest.log` Walkthrough
+
+Knowing what a **healthy** Beat Saber 1.40.8 startup looks like makes it much easier to spot problems in seconds:
+
+```text
+[INFO @ IPA] Beat Saber 1.40.8 (BSIPA 4.3.5)                      # 1. BSIPA bootloader active
+[INFO @ IPA/Loader] Loaded plugin ComboMilestone v1.0.0           # 2. manifest.json + dependencies resolved
+[DEBUG @ SiraUtil] Installing MyMenuInstaller into Location.Menu  # 3. --verbose shows Zenject installers firing
+[INFO @ ComboMilestone] ComboMilestone initialized (interval=25)  # 4. Your [Init] / IInitializable ran cleanly
+[INFO @ BSML] Registered GameplaySetup tab 'ComboMilestone'       # 5. Menu UI wired without parse errors
+```
+
+By contrast, here are the **three most common beginner failure signatures** you will see in `_latest.log`:
+
+```text
+# A) Missing dependency or version mismatch in manifest.json (mod never even calls [Init]!)
+[WARN @ IPA/Loader] Skipping plugin ComboMilestone: missing dependency BeatSaberMarkupLanguage@^1.12.0
+
+# B) Missing [assembly: InternalsVisibleTo(GeneratedStore.AssemblyVisibilityTarget)] on PC config
+[ERROR @ IPA/Loader] ComboMilestone [Init] threw: System.MethodAccessException:
+  Attempt by method 'IPA.Config.Generated.PluginConfig<>...' to access type 'ComboMilestone.PluginConfig' failed.
+
+# C) Missing/wrong Beat Saber DLL version or unvirtualized API call
+[ERROR @ UnityEngine] MissingMethodException: Method not found: 'MenuTransitionsHelper.StartStandardLevel'
+```
+
 <Aside type="caution" title="FPFC Does Not Replace a Real VR Pass!">
 `fpfc` is unbeatable for rapid iteration, but **always put on a real VR headset before releasing your mod**. A flat desktop monitor hides four major VR issues:
 - **Eye-level scale & depth**: Text that looks crisp on a 27" monitor can feel uncomfortably close, tiny, or hard to read in stereo 3D.

@@ -1,7 +1,11 @@
 node_modules/
 dist/
 .astro/
+scratch-dist/
 tools/ApiExtractor/bin/
 tools/ApiExtractor/obj/
+examples/*/bin/
+examples/*/obj/
+examples/*/*.csproj.user
 *.log
 .DS_Store

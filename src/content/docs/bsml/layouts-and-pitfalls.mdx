@@ -60,6 +60,8 @@ Turning **`child-expand-height='false'`** immediately eliminates 90% of mysterio
 
 ## Pitfall 1: Menus Clipping Into the Floor or Overflowing Screen Bounds
 
+![BSML Layout Pitfalls — Broken layout with ghost gaps and floor clipping compared side-by-side with a fixed scroll-view and RectMask2D layout](/BeatSaber-Modding-Docs/images/bsml-layout-pitfalls.svg)
+
 ### Beat Saber Screen Dimensions
 
 Beat Saber's three main curved menu screens (`MainScreen`, `LeftScreen`, `RightScreen`) live inside [`HMUI.ScreenSystem`](/BeatSaber-Modding-Docs/api/game-ui/hmui-screensystem/) at a canvas scale of `0.02` world meters per UI unit:

@@ -1,0 +1,69 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>portable</DebugType>
+    <AssemblyName>DocsShowcase</AssemblyName>
+    <RootNamespace>DocsShowcase</RootNamespace>
+    <Version>1.0.0</Version>
+    <CopyToPlugins Condition="'$(CopyToPlugins)' == ''">false</CopyToPlugins>
+    <!-- Beat Saber assemblies are not strong-name consistent with .NET Framework reference assemblies -->
+    <NoWarn>$(NoWarn);MSB3277;MSB3243</NoWarn>
+  </PropertyGroup>
+
+  <!-- Resolve BeatSaberDir from .csproj.user, -p:BeatSaberDir, BEATSABER_DIR env var, or local default -->
+  <PropertyGroup>
+    <BeatSaberDir Condition="'$(BeatSaberDir)' == ''">$(BEATSABER_DIR)</BeatSaberDir>
+    <BeatSaberDir Condition="'$(BeatSaberDir)' == ''">/home/CodeProjects/BeatSaber-1.40.8</BeatSaberDir>
+    <BeatSaberManaged>$(BeatSaberDir)/Beat Saber_Data/Managed</BeatSaberManaged>
+    <IpaManagedDir Condition="Exists('$(BeatSaberManaged)/IPA.Loader.dll')">$(BeatSaberManaged)</IpaManagedDir>
+    <IpaManagedDir Condition="'$(IpaManagedDir)' == ''">$(BeatSaberDir)/IPA/Data/Managed</IpaManagedDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Enables net472 compilation cleanly on Linux, macOS, and Windows without installing .NET Framework Targeting Pack -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="manifest.json" />
+    <EmbeddedResource Include="UI/*.bsml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Beat Saber 1.40.8 Managed Assemblies -->
+    <Reference Include="Main" HintPath="$(BeatSaberManaged)/Main.dll" Private="false" />
+    <Reference Include="HMUI" HintPath="$(BeatSaberManaged)/HMUI.dll" Private="false" />
+    <Reference Include="BeatSaber.ViewSystem" HintPath="$(BeatSaberManaged)/BeatSaber.ViewSystem.dll" Private="false" />
+    <Reference Include="SegmentedControl" HintPath="$(BeatSaberManaged)/SegmentedControl.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(BeatSaberManaged)/UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(BeatSaberManaged)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(BeatSaberManaged)/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.UIModule" HintPath="$(BeatSaberManaged)/UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(BeatSaberManaged)/UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(BeatSaberManaged)/UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ScreenCaptureModule" HintPath="$(BeatSaberManaged)/UnityEngine.ScreenCaptureModule.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(BeatSaberManaged)/Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="Zenject" HintPath="$(BeatSaberManaged)/Zenject.dll" Private="false" />
+    <Reference Include="Zenject-usage" HintPath="$(BeatSaberManaged)/Zenject-usage.dll" Private="false" />
+    <Reference Include="IPA.Loader" HintPath="$(IpaManagedDir)/IPA.Loader.dll" Private="false" />
+
+    <!-- Beat Saber 1.40.8 Plugin Dependencies -->
+    <Reference Include="SiraUtil" HintPath="$(BeatSaberDir)/Plugins/SiraUtil.dll" Private="false" />
+    <Reference Include="BSML" HintPath="$(BeatSaberDir)/Plugins/BSML.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CheckBeatSaberDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(BeatSaberManaged)/Main.dll')"
+           Text="BeatSaberDir is invalid ('$(BeatSaberDir)'). Pass -p:BeatSaberDir=..., set BEATSABER_DIR, or create DocsShowcase.csproj.user." />
+  </Target>
+
+  <Target Name="DeployToPlugins" AfterTargets="Build"
+          Condition="'$(CopyToPlugins)' == 'true' And Exists('$(BeatSaberDir)/Plugins')">
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb"
+          DestinationFolder="$(BeatSaberDir)/Plugins" />
+    <Message Importance="high" Text="Deployed $(TargetFileName) to $(BeatSaberDir)/Plugins" />
+  </Target>
+</Project>

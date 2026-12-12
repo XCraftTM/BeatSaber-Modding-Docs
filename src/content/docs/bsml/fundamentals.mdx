@@ -11,6 +11,8 @@ import { Aside, Tabs, TabItem, Steps } from '@astrojs/starlight/components';
 
 For a complete auto-extracted list of all 40 XML tags and 172 attribute handlers, see the [Complete BSML Tags & Attributes Reference](/BeatSaber-Modding-Docs/bsml/tags-reference/).
 
+![BSML Controls Visual Gallery — Dark Glass UI preview showing toggle, slider, increment, dropdown, string, color, buttons, segmented tabs, custom list, and modal](/BeatSaber-Modding-Docs/images/bsml-controls-gallery.svg)
+
 ## How BSML Works on PC vs Quest
 
 Although PC BSML and Quest-BSML share nearly identical XML tag syntax, their **host binding mechanisms** and **registration APIs** reflect C# reflection vs C++ IL2CPP codegen:
@@ -71,6 +73,21 @@ internal sealed class ExampleViewController : BSMLAutomaticViewController
 <Aside type="caution" title="Always Call base.DidActivate First">
 When overriding `DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` on a `BSMLAutomaticViewController`, call `base.DidActivate(...)` **before** accessing any `[UIComponent]` or `[UIParams]` fields. BSML parses the XML and populates those fields inside `base.DidActivate`.
 </Aside>
+
+### What BSML Errors Look Like in `Logs/_latest.log`
+
+If a tag name, attribute, or `[UIValue]`/`[UIAction]` binding has a typo, BSML logs the exact failure when the ViewController activates:
+
+```text
+[ERROR @ BSML] Error parsing BSML: System.Exception: Action 'save-cliked' not found on host MyMod.UI.ExampleViewController
+  at BeatSaberMarkupLanguage.Parser.BSMLParserParams.EmitEvent(...)
+[WARN  @ BSML] Value 'StatusLin' not found on host MyMod.UI.ExampleViewController — falling back to raw text
+[ERROR @ BSML] System.Xml.XmlException: The 'vertical' start tag on line 4 position 4 does not match the end tag of 'horizontal'. Line 12, position 5.
+```
+
+- **`Action '...' not found`**: Your `on-click="..."` string does not match any `[UIAction("...")]` method on the `host` object (check spelling and make sure the method is on the host passed to `BSMLParser.Instance.Parse`).
+- **`Value '...' not found`**: Your `~key` or `value="key"` does not match a `[UIValue("key")]` property/field.
+- **`XmlException`**: Standard XML syntax error (missing closing tag, unescaped `&` — write `&amp;` — or mismatched quotes).
 
 ### 2. Binding Attributes (`[UIValue]`, `[UIAction]`, `[UIComponent]`, `[UIParams]`)
 

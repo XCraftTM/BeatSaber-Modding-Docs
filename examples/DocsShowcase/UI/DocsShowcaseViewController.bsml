@@ -1,0 +1,308 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'
+    xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
+  <vertical child-control-width='true' child-expand-width='true'
+            child-control-height='true' child-expand-height='false'
+            child-align='UpperCenter' spacing='1.0' pad='0.5' pref-width='118'>
+
+    <!-- 1. Top BSML Tab Selector -->
+    <horizontal pref-width='116' pref-height='6.5'
+                child-control-width='true' child-expand-width='true'
+                child-control-height='true' child-expand-height='true'>
+      <tab-select id='tab-selector' tab-tag='showcase-tabs' />
+    </horizontal>
+
+    <!-- 2. Main Tab Content Area (58 units tall) -->
+    <stack pref-width='116' pref-height='58'>
+
+      <!-- TAB 1: Controls Gallery -->
+      <tab id='tab-controls' tags='showcase-tabs' tab-name='Controls Gallery'>
+        <vertical bg='round-rect-panel' bg-color='#000000CC'
+                  pad-left='4' pad-right='4' pad-top='1.5' pad-bottom='1.5'
+                  spacing='0.8' pref-width='116' pref-height='58'
+                  child-control-width='true' child-expand-width='true'
+                  child-control-height='true' child-expand-height='false'
+                  child-align='UpperCenter'>
+
+          <horizontal pref-width='108' pref-height='4.5' spacing='2'
+                      child-control-width='true' child-expand-width='true'
+                      child-control-height='true' child-expand-height='false'
+                      child-align='MiddleCenter'>
+            <text text='BSML 1.40.8 Controls Gallery' font-size='4.0' color='#00E5FF'
+                  align='Left' bold='true' word-wrapping='false' />
+            <text text='~controls-summary' font-size='2.9' color='#C6D4E6'
+                  align='Right' rich-text='true' word-wrapping='false' overflow-mode='Ellipsis' />
+          </horizontal>
+
+          <vertical spacing='0.45' pref-width='106'
+                    child-control-width='true' child-expand-width='true'
+                    child-control-height='true' child-expand-height='false'
+                    child-align='UpperCenter'>
+            <toggle-setting text='Enable Showcase Effect'
+                            value='demo-enabled'
+                            pref-height='6.2'
+                            apply-on-change='true'
+                            bind-value='true'
+                            hover-hint='Native BSML toggle-setting bound via [UIValue]' />
+
+            <slider-setting text='Bloom Intensity'
+                            value='demo-slider'
+                            min='0' max='100' increment='5'
+                            integer-only='true'
+                            formatter='format-percent'
+                            pref-height='6.2'
+                            apply-on-change='true'
+                            bind-value='true'
+                            hover-hint='HMUI RangeValuesTextSlider with custom [UIAction] formatter' />
+
+            <increment-setting text='Milestone Interval'
+                               value='demo-increment'
+                               min='5' max='100' increment='5'
+                               integer-only='true'
+                               pref-height='6.2'
+                               apply-on-change='true'
+                               bind-value='true'
+                               hover-hint='Discrete arrow stepper ideal for exact integers in VR' />
+
+            <dropdown-list-setting text='Render Preset'
+                                   value='demo-preset'
+                                   options='preset-options'
+                                   pref-height='7.2'
+                                   apply-on-change='true'
+                                   bind-value='true'
+                                   hover-hint='HMUI SimpleTextDropdown backed by List&lt;object&gt;' />
+
+            <string-setting text='Profile Tag'
+                            value='demo-tag'
+                            pref-height='6.4'
+                            apply-on-change='true'
+                            bind-value='true'
+                            hover-hint='Opens Beat Saber VR modal keyboard on click' />
+
+            <color-setting text='Accent Color'
+                           value='demo-color'
+                           pref-height='6.2'
+                           apply-on-change='true'
+                           bind-value='true'
+                           hover-hint='Opens BSML RGB modal color picker' />
+          </vertical>
+
+          <horizontal spacing='3' pref-height='7.5'
+                      child-control-width='true' child-expand-width='false'
+                      child-control-height='true' child-expand-height='false'
+                      child-align='MiddleCenter'>
+            <primary-button text='Apply Preset' on-click='apply-controls' pref-width='32' pref-height='7.2' />
+            <button text='Reset Defaults' on-click='reset-controls' pref-width='32' pref-height='7.2' />
+            <button text='Show Modal' click-event='show-demo-modal' pref-width='30' pref-height='7.2' />
+          </horizontal>
+        </vertical>
+      </tab>
+
+      <!-- TAB 2: Layout Before / After -->
+      <tab id='tab-layouts' tags='showcase-tabs' tab-name='Layout Before/After'>
+        <horizontal spacing='3' pref-width='116' pref-height='58'
+                    child-control-width='true' child-expand-width='false'
+                    child-control-height='true' child-expand-height='true'
+                    child-align='MiddleCenter'>
+
+          <!-- LEFT: Classic Broken BSML Layout -->
+          <vertical bg='round-rect-panel' bg-color='#260B10CC'
+                    pad='2' spacing='1.0' pref-width='56' pref-height='58'
+                    child-control-width='true' child-expand-width='true'
+                    child-control-height='true' child-expand-height='false'
+                    child-align='UpperCenter'>
+            <text text='BEFORE: Broken Layout' font-size='3.8' color='#FF6B6B' align='Center' bold='true' />
+            <text text='child-expand-height=true + no scroll-view' font-size='2.6' color='#FFB3B3' align='Center' />
+
+            <!-- Deliberately broken container: child-expand-height='true' creates massive ghost voids -->
+            <vertical bg='round-rect-panel' bg-color='#00000099'
+                      pad='2' spacing='1' pref-width='52' pref-height='46'
+                      child-control-width='true' child-expand-width='true'
+                      child-control-height='false' child-expand-height='true'
+                      child-align='UpperCenter'>
+              <vertical bg='round-rect-panel' bg-color='#44141CCC' pad='1.5' pref-width='48' pref-height='7'
+                        child-control-width='true' child-expand-width='true'
+                        child-control-height='true' child-expand-height='false'>
+                <text text='Header Card · Ghost void forced below' font-size='2.8' color='#FFD1D1' align='Center' />
+              </vertical>
+
+              <vertical bg='round-rect-panel' bg-color='#44141CCC' pad='1.5' pref-width='48' pref-height='7'
+                        child-control-width='true' child-expand-width='true'
+                        child-control-height='true' child-expand-height='false'>
+                <text text='Unbounded Long Row That Overflows Without Masking Or Ellipsis' font-size='2.7' color='#FFD1D1' align='Center' word-wrapping='false' />
+              </vertical>
+
+              <!-- Cramped edge-to-edge buttons with child-expand-width='true' -->
+              <horizontal spacing='0.5' pref-width='48' pref-height='7'
+                          child-control-width='true' child-expand-width='true'
+                          child-control-height='true' child-expand-height='false'>
+                <button text='Apply All Settings' on-click='layout-demo-noop' pref-height='6.8' />
+                <button text='Reset Everything' on-click='layout-demo-noop' pref-height='6.8' />
+                <button text='Extra' on-click='layout-demo-noop' pref-height='6.8' />
+              </horizontal>
+            </vertical>
+          </vertical>
+
+          <!-- RIGHT: Clean Fixed BSML Layout -->
+          <vertical bg='round-rect-panel' bg-color='#092028CC'
+                    pad='2' spacing='1.0' pref-width='56' pref-height='58'
+                    child-control-width='true' child-expand-width='true'
+                    child-control-height='true' child-expand-height='false'
+                    child-align='UpperCenter'>
+            <text text='AFTER: Clean Fixed Layout' font-size='3.8' color='#7CFC8A' align='Center' bold='true' />
+            <text text='child-expand-height=false + scroll-view' font-size='2.6' color='#B8F5C2' align='Center' />
+
+            <vertical bg='round-rect-panel' bg-color='#000000CC'
+                      pad='2' spacing='1.2' pref-width='52' pref-height='46'
+                      child-control-width='true' child-expand-width='true'
+                      child-control-height='true' child-expand-height='false'
+                      child-align='UpperCenter'>
+              <vertical bg='round-rect-panel' bg-color='#0E2C3ACC' pad='1.5'
+                        pref-width='48' vertical-fit='PreferredSize'
+                        child-control-width='true' child-expand-width='true'
+                        child-control-height='true' child-expand-height='false'>
+                <text text='Fixed Card · Tight PreferredSize Fit' font-size='2.8' color='#00E5FF' align='Center' />
+              </vertical>
+
+              <horizontal bg='round-rect-panel' bg-color='#00000088' pad='1'
+                          pref-width='48' pref-height='28' child-align='MiddleCenter'>
+                <scroll-view pref-width='46' pref-height='26'
+                             child-control-width='true' child-expand-width='true'
+                             child-control-height='true' child-expand-height='false'
+                             child-align='UpperCenter' spacing='0.8' pad='1'>
+                  <horizontal bg='round-rect-panel' bg-color='#102436B8' pad-left='1.5' pad-right='1.5' pref-width='36' pref-height='5.4' child-align='MiddleLeft'>
+                    <text text='Row 1 · Clipped cleanly by RectMask2D' font-size='2.6' color='#E6F1FF' align='Left' word-wrapping='false' overflow-mode='Ellipsis' />
+                  </horizontal>
+                  <horizontal bg='round-rect-panel' bg-color='#102436B8' pad-left='1.5' pad-right='1.5' pref-width='36' pref-height='5.4' child-align='MiddleLeft'>
+                    <text text='Row 2 · Zero ghost gaps between cards' font-size='2.6' color='#E6F1FF' align='Left' word-wrapping='false' overflow-mode='Ellipsis' />
+                  </horizontal>
+                  <horizontal bg='round-rect-panel' bg-color='#102436B8' pad-left='1.5' pad-right='1.5' pref-width='36' pref-height='5.4' child-align='MiddleLeft'>
+                    <text text='Row 3 · Native VR Up/Down scroll arrows' font-size='2.6' color='#E6F1FF' align='Left' word-wrapping='false' overflow-mode='Ellipsis' />
+                  </horizontal>
+                  <horizontal bg='round-rect-panel' bg-color='#102436B8' pad-left='1.5' pad-right='1.5' pref-width='36' pref-height='5.4' child-align='MiddleLeft'>
+                    <text text='Row 4 · Ellipsis prevents line wrap blowup' font-size='2.6' color='#E6F1FF' align='Left' word-wrapping='false' overflow-mode='Ellipsis' />
+                  </horizontal>
+                  <horizontal bg='round-rect-panel' bg-color='#102436B8' pad-left='1.5' pad-right='1.5' pref-width='36' pref-height='5.4' child-align='MiddleLeft'>
+                    <text text='Row 5 · Fits safely inside 80u MainScreen' font-size='2.6' color='#E6F1FF' align='Left' word-wrapping='false' overflow-mode='Ellipsis' />
+                  </horizontal>
+                  <horizontal bg='round-rect-panel' bg-color='#102436B8' pad-left='1.5' pad-right='1.5' pref-width='36' pref-height='5.4' child-align='MiddleLeft'>
+                    <text text='Row 6 · Scroll down in VR or FPFC' font-size='2.6' color='#E6F1FF' align='Left' word-wrapping='false' overflow-mode='Ellipsis' />
+                  </horizontal>
+                </scroll-view>
+              </horizontal>
+
+              <!-- Compact centered footer buttons -->
+              <horizontal spacing='2.5' pref-height='7.2'
+                          child-control-width='true' child-expand-width='false'
+                          child-control-height='true' child-expand-height='false'
+                          child-align='MiddleCenter'>
+                <primary-button text='Apply' on-click='layout-demo-apply' pref-width='20' pref-height='6.8' />
+                <button text='Reset' on-click='layout-demo-reset' pref-width='20' pref-height='6.8' />
+              </horizontal>
+            </vertical>
+          </vertical>
+        </horizontal>
+      </tab>
+
+      <!-- TAB 3: Floating HUD -->
+      <tab id='tab-hud' tags='showcase-tabs' tab-name='Floating HUD'>
+        <vertical bg='round-rect-panel' bg-color='#000000CC'
+                  pad='3' spacing='1.8' pref-width='116' pref-height='58'
+                  child-control-width='true' child-expand-width='true'
+                  child-control-height='true' child-expand-height='false'
+                  child-align='UpperCenter'>
+          <text text='World-Space FloatingScreen HUD' font-size='4.2' color='#00E5FF' align='Center' bold='true' />
+          <text text='~hud-status-line' font-size='3.1' color='#C6D4E6' align='Center' rich-text='true' />
+
+          <vertical bg='round-rect-panel' bg-color='#081420B0' pad='2.5' spacing='0.8'
+                    pref-width='106' vertical-fit='PreferredSize'
+                    child-control-width='true' child-expand-width='true'
+                    child-control-height='true' child-expand-height='false'>
+            <toggle-setting text='Show Floating HUD'
+                            value='hud-visible'
+                            pref-height='6.8'
+                            apply-on-change='true'
+                            bind-value='true'
+                            hover-hint='Spawn or hide the real BSML FloatingScreen (68 x 22) to the upper-right' />
+
+            <toggle-setting text='Show Grab Handle'
+                            value='hud-show-handle'
+                            pref-height='6.8'
+                            apply-on-change='true'
+                            bind-value='true'
+                            hover-hint='Toggle the draggable bottom grab handle bar on the FloatingScreen' />
+
+            <toggle-setting text='Flat Panel (Radius 0)'
+                            value='hud-flat-mode'
+                            pref-height='6.8'
+                            apply-on-change='true'
+                            bind-value='true'
+                            hover-hint='Switch between Radius 0 (Flat) and Radius 140 (Curved)' />
+          </vertical>
+
+          <vertical bg='round-rect-panel' bg-color='#060E18B0' pad='2' spacing='0.5'
+                    pref-width='106' vertical-fit='PreferredSize'
+                    child-control-width='true' child-expand-width='true'
+                    child-control-height='true' child-expand-height='false'>
+            <text text='FloatingScreen.CreateFloatingScreen(new Vector2(68, 22), createHandle: true, ...)'
+                  font-size='2.7' color='#9FB3C8' align='Center' />
+            <text text='~hud-pose-readout' font-size='2.9' color='#7CFC8A' align='Center' />
+          </vertical>
+
+          <horizontal spacing='3' pref-height='7.5'
+                      child-control-width='true' child-expand-width='false'
+                      child-control-height='true' child-expand-height='false'
+                      child-align='MiddleCenter'>
+            <primary-button text='~hud-toggle-btn-text' on-click='toggle-hud-clicked' pref-width='42' pref-height='7.2' />
+            <button text='Reset HUD Position' on-click='reset-hud-pose' pref-width='36' pref-height='7.2' />
+          </horizontal>
+        </vertical>
+      </tab>
+
+    </stack>
+
+    <!-- 3. Compact Bottom Capture Toolbar (hidden for 1 frame during screenshot capture) -->
+    <horizontal id='capture-footer' bg='round-rect-panel' bg-color='#000000C8'
+                pad-left='2.5' pad-right='2.5' pad-top='0.8' pad-bottom='0.8'
+                spacing='2' pref-width='116' pref-height='8.5'
+                child-control-width='true' child-expand-width='false'
+                child-control-height='true' child-expand-height='false'
+                child-align='MiddleCenter'>
+      <primary-button text='Capture Shot (F9)' on-click='capture-single'
+                      pref-width='30' pref-height='6.8'
+                      hover-hint='Save a single 1080p PNG to UserData/DocsShowcase/screenshots/' />
+      <button text='Auto-Capture All (F10)' on-click='capture-all'
+              pref-width='34' pref-height='6.8'
+              hover-hint='Cycle all 3 tabs, hide this bar, and save 01..03 PNGs automatically' />
+      <vertical pref-width='45' pref-height='6.8' spacing='0.2'
+                child-control-width='true' child-expand-width='true'
+                child-control-height='true' child-expand-height='false'
+                child-align='MiddleLeft'>
+        <text text='~capture-status-title' font-size='2.5' color='#7CFC8A'
+              align='Left' word-wrapping='false' overflow-mode='Ellipsis' />
+        <text text='~capture-status-path' font-size='2.0' enable-auto-sizing='true'
+              font-size-min='1.4' font-size-max='2.0' color='#B8D8F0'
+              align='Left' word-wrapping='false' overflow-mode='Ellipsis' />
+      </vertical>
+    </horizontal>
+
+  </vertical>
+
+  <!-- Modal Dialog triggered by 'Show Modal' button on Tab 1 -->
+  <modal id='demo-modal' show-event='show-demo-modal' hide-event='hide-demo-modal'
+         click-off-closes='true' move-to-center='true'
+         size-delta-x='68' size-delta-y='34'>
+    <vertical bg='round-rect-panel' bg-color='#060E1AE8'
+              pad='3' spacing='1.5' pref-width='66' pref-height='32'
+              child-control-width='true' child-expand-width='true'
+              child-control-height='true' child-expand-height='false'
+              child-align='MiddleCenter'>
+      <text text='BSML Modal Dialog' font-size='4.4' color='#00E5FF' align='Center' bold='true' />
+      <text text='Opened via show-event / BSMLParserParams. Click anywhere outside or press Close (click-off-closes=true).'
+            font-size='2.9' color='#D8E6F5' align='Center' word-wrapping='true' />
+      <text text='~controls-summary' font-size='2.9' color='#7CFC8A' align='Center' rich-text='true' />
+      <horizontal pref-height='7.5' child-expand-width='false' child-align='MiddleCenter'>
+        <primary-button text='Close Modal' click-event='hide-demo-modal' pref-width='30' pref-height='7.0' />
+      </horizontal>
+    </vertical>
+  </modal>
+</bg>

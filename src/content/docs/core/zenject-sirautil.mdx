@@ -191,6 +191,22 @@ namespace MyMod.Gameplay
 Calling `Container.Bind<GameplayTracker>().AsSingle()` **alone** will **not** invoke `Initialize()`, `Tick()`, or `Dispose()`, nor will it activate `IAffinity` patches! Zenject only discovers those interfaces when they are explicitly bound via `BindInterfacesTo<T>()` or `BindInterfacesAndSelfTo<T>()`.
 </Aside>
 
+### Recognizing Common Zenject Log Errors
+
+When a binding targets the wrong `Location`, Beat Saber writes an unmistakable `ZenjectException` into `Logs/_latest.log`:
+
+```text
+[CRITICAL @ UnityEngine] ZenjectException: Unable to resolve 'ScoreController' while building object with type 'MyMod.GameplayTracker'.
+Object graph:
+  MyMod.GameplayTracker
+  at Zenject.DiContainer.Resolve (Zenject.InjectContext context)
+```
+
+**How to read it instantly:**
+1. **`Unable to resolve 'ScoreController'`**: The requested type does not exist in the current scene container (or any of its parent containers).
+2. **`while building object with type 'MyMod.GameplayTracker'`**: Your class was installed in `Location.Menu` (or `Location.App`) instead of `Location.Player` / `Location.StandardPlayer`, OR you forgot to bind one of your own helper classes in the same or parent installer.
+3. If a dependency only exists in *some* modes (e.g., `PauseController` is absent in certain multiplayer spectator scenes), inject it with `[InjectOptional]` and null-check it before use.
+
 ### Resolving Existing Scene Components (`Expose` & `Mutate`)
 
 Sometimes a component exists in Beat Saber's Unity scene hierarchy (for example, inside `Environment` or a `SceneDecoratorContext`), but Beat Saber did not bind it into Zenject. SiraUtil provides two clean tools on `Zenjector`:

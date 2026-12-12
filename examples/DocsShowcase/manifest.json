@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/bsmg/BSIPA-MetadataFileSchema/master/Schema.json",
+  "id": "DocsShowcase",
+  "name": "Docs Showcase",
+  "author": "BeatSaber-Modding-Docs",
+  "version": "1.0.0",
+  "gameVersion": "1.40.8",
+  "description": "Runnable Beat Saber 1.40.8 BSML showcase mod and 1080p documentation screenshot capture tool.",
+  "dependsOn": {
+    "BSIPA": "^4.3.5",
+    "SiraUtil": "^3.1.14",
+    "BeatSaberMarkupLanguage": "^1.12.0"
+  }
+}

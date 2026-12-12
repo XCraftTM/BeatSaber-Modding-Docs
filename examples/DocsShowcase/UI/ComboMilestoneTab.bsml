@@ -1,0 +1,33 @@
+<vertical xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'
+          xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'
+          child-control-width='true' child-expand-width='true'
+          child-control-height='true' child-expand-height='false'
+          child-align='UpperCenter' spacing='1.5' pad='2'>
+  <vertical bg='round-rect-panel' bg-color='#000000B8' pad='2.5' spacing='0.6'
+            vertical-fit='PreferredSize'
+            child-control-width='true' child-expand-width='true'
+            child-control-height='true' child-expand-height='false'>
+    <text text='Combo Milestone' font-size='4.8' color='#00E5FF' align='Center' bold='true' />
+    <text text='~summary-text' font-size='3.2' color='#A8B6C8' align='Center' rich-text='true' />
+  </vertical>
+
+  <toggle-setting text='Enabled'
+                  value='enabled'
+                  apply-on-change='true'
+                  bind-value='true'
+                  hover-hint='Log a celebration whenever your combo reaches a milestone.' />
+
+  <increment-setting text='Milestone Interval'
+                     value='milestone-interval'
+                     min='5' max='100' increment='5'
+                     integer-only='true'
+                     apply-on-change='true'
+                     bind-value='true'
+                     hover-hint='Announce every N combo (default: 25).' />
+
+  <toggle-setting text='Show Milestone Banner'
+                  value='show-milestone-banner'
+                  apply-on-change='true'
+                  bind-value='true'
+                  hover-hint='Show an in-headset banner alongside log announcements.' />
+</vertical>
