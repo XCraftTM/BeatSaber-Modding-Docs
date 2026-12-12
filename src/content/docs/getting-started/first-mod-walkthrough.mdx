@@ -1,0 +1,874 @@
+---
+title: "Your First Mod: End-to-End Walkthrough"
+description: "Build a complete Beat Saber 1.40.8+ mod ('ComboMilestone') from scratch on PC (C#) or Meta Quest (C++) with persistent settings, a Gameplay Setup Mods tab, and live combo tracking."
+---
+
+import { Aside, CardGrid, LinkCard, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++20</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Welcome! Reading API tables and setup checklists is useful, but nothing makes Beat Saber modding click faster than building a real mod from start to finish and watching it respond inside the game.
+
+In this walkthrough, you will build **ComboMilestone**, a small, immediately testable Beat Saber `1.40.8+` mod that works cleanly on **PC (BSIPA + SiraUtil + BSML)** or **Meta Quest (Scotland2 + QPM + Quest-BSML)**:
+
+- **Tracks your live combo** during every song.
+- **Announces every N combo milestone** (for example, `25`, `50`, `75`, `100`...) in your mod log — and notes when a miss or wall breaks a streak.
+- **Adds a Gameplay Setup → Mods tab** right next to Song Select so players can toggle the mod on/off and adjust the milestone interval (`5` to `100`) inside VR.
+- **Persists your settings to disk** so your changes survive game restarts.
+
+Every code step below is split into synchronized **PC (C#)** and **Quest (C++)** tabs — pick your platform once and the rest of the page follows along.
+
+```mermaid
+flowchart LR
+    Entry["Mod Entry Point (Plugin.cs / late_load)"] --> Config["Persistent Config (JSON on Disk)"]
+    Entry --> UI["Gameplay Setup -> Mods Tab (BSML)"]
+    Entry --> Gameplay["Gameplay Tracker (ComboController)"]
+    UI -->|Updates| Config
+    Gameplay -->|Reads| Config
+```
+
+<Aside type="tip" title="Finish Your Toolchain Setup First">
+This guide assumes you already have Beat Saber `1.40.8` modded and your build tools installed. If not, start with [PC Mod Setup (BSIPA + SiraUtil)](/BeatSaber-Modding-Docs/getting-started/pc-setup/) or [Quest Mod Setup (Scotland2 + QPM)](/BeatSaber-Modding-Docs/getting-started/quest-setup/) — it takes about 10 minutes and saves hours of troubleshooting.
+</Aside>
+
+<Steps>
+
+1. ### Decide What the Mod Should Do & Find the Right Beat Saber APIs
+
+   Before writing a single line of code, every experienced Beat Saber modder starts by answering three quick questions: **which game class owns the data**, **where should the UI live**, and **where do settings get saved?**
+
+   Instead of guessing class names, you look them up directly in Beat Saber `1.40.8`'s assemblies (`Main.dll` via ILSpy/dnSpy on PC, or `bs-cordl` headers on Quest — see [Exploring Beat Saber's Code](/BeatSaber-Modding-Docs/testing/exploring-game-code/)).
+
+   Here is what we find for **ComboMilestone** in Beat Saber `1.40.8`:
+
+   | Need | Verified 1.40.8 API | Why It Fits |
+   | --- | --- | --- |
+   | **Live combo updates** | [`ComboController`](/BeatSaber-Modding-Docs/api/game-gameplay/combocontroller/) (`Main.dll` / `GlobalNamespace/ComboController.hpp`) | Fires `comboDidChangeEvent` (`Action<int>`) and `comboBreakingEventHappenedEvent` (`Action`) on PC; exposes `Start()`, `HandleNoteWasCut(...)`, `HandlePlayerHeadDidEnterObstacles()`, and `_combo` on Quest. |
+   | **In-game settings tab** | [`GameplaySetup`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-gameplaysetup-gameplaysetup/) (`GameplaySetup.Instance.AddTab` / `BSML::Register::RegisterGameplaySetupTab`) | Puts your controls directly in the left-hand **Gameplay Setup → Mods** screen where players already configure modifiers before starting a song. |
+   | **Saved user settings** | BSIPA `IPA.Config.Generated` (PC) / `config-utils` (Quest) | Automatically serializes settings to JSON on disk and reloads them on launch. |
+
+   <Aside type="note" title="Check ComboController's Subtle 1.40.8 Detail">
+   `ComboController` exposes a public `maxCombo` getter, **not** a public `currentCombo` property — the current combo lives in the private field `_combo` and is broadcast via `comboDidChangeEvent`. On PC, subscribing to `comboDidChangeEvent` is all we need; on Quest, `bs-cordl` lets our hook read `self->_combo` directly!
+   </Aside>
+
+2. ### Create the Project Skeleton
+
+   Set up a clean folder layout for **ComboMilestone**. Full `.csproj` and `CMakeLists.txt` boilerplate lives in [PC Mod Setup](/BeatSaber-Modding-Docs/getting-started/pc-setup/) and [Quest Mod Setup](/BeatSaber-Modding-Docs/getting-started/quest-setup/) — here are the exact files and dependencies we need for this mod.
+
+   <Tabs syncKey="platform">
+   <TabItem label="PC (C#)">
+
+   Create a `ComboMilestone/` folder with this structure:
+
+   ```text
+   ComboMilestone/
+   ├── ComboMilestone.csproj          # net472 + EmbeddedResource for manifest.json and UI/**/*.bsml
+   ├── ComboMilestone.csproj.user     # git-ignored local <BeatSaberDir> path
+   ├── manifest.json                  # Embedded BSIPA metadata
+   ├── Plugin.cs                      # BSIPA [Plugin] + SiraUtil Zenjector wiring
+   ├── Configuration/
+   │   └── PluginConfig.cs            # IPA.Config.Generated persistent settings
+   ├── UI/
+   │   ├── GameplaySetupTab.bsml      # Embedded BSML layout for Gameplay Setup -> Mods
+   │   └── GameplaySetupHost.cs       # Registers tab & binds controls to PluginConfig
+   ├── Gameplay/
+   │   └── ComboMilestoneTracker.cs   # Subscribes to ComboController during gameplay
+   └── Installers/
+       ├── ComboMilestoneMenuInstaller.cs
+       └── ComboMilestoneGameInstaller.cs
+   ```
+
+   Use the `.csproj` template from [PC Mod Setup](/BeatSaber-Modding-Docs/getting-started/pc-setup/) (making sure `<AssemblyName>ComboMilestone</AssemblyName>`, `<RootNamespace>ComboMilestone</RootNamespace>`, `<EmbeddedResource Include="manifest.json" />`, and `<EmbeddedResource Include="UI/**/*.bsml" />` are set), and create `manifest.json`:
+
+   ```json
+   {
+     "$schema": "https://raw.githubusercontent.com/bsmg/BSIPA-MetadataFileSchema/master/Schema.json",
+     "id": "ComboMilestone",
+     "name": "Combo Milestone",
+     "author": "YourName",
+     "version": "1.0.0",
+     "gameVersion": "1.40.8",
+     "description": "Announces every N combo milestone during Beat Saber gameplay.",
+     "dependsOn": {
+       "BSIPA": "^4.3.6",
+       "SiraUtil": "^3.2.1",
+       "BeatSaberMarkupLanguage": "^1.12.5"
+     }
+   }
+   ```
+
+   Notice we only list `BSIPA`, `SiraUtil`, and `BeatSaberMarkupLanguage` — keep `dependsOn` minimal so players never have to install libraries your mod does not use.
+
+   </TabItem>
+   <TabItem label="Quest (C++)">
+
+   Create a `combo-milestone/` folder using the `CMakeLists.txt` and `mod.template.json` templates from [Quest Mod Setup](/BeatSaber-Modding-Docs/getting-started/quest-setup/):
+
+   ```text
+   combo-milestone/
+   ├── qpm.json               # Mod ID "combo-milestone" + QPM dependencies
+   ├── mod.template.json      # Scotland2 QMod manifest (lateModFiles: ["${binary}"])
+   ├── CMakeLists.txt         # Android NDK 27, C++20, CORDL_RUNTIME_FIELD_NULL_CHECKS, no -flto
+   ├── include/
+   │   └── ModConfig.hpp      # config-utils persistent settings
+   └── src/
+       └── main.cpp           # setup(), late_load(), BSML tab, and ComboController hooks
+   ```
+
+   Add `config-utils` alongside the standard Scotland2 `1.40.8_7379` dependencies (`scotland2`, `beatsaber-hook`, `bs-cordl ^4008.0.0`, `custom-types`, `paper2_scotland2`, `bsml`):
+
+   ```bash
+   qpm dependency add config-utils
+   qpm restore
+   ```
+
+   Be sure `config-utils` is also listed in `mod.template.json`'s `dependencies` array if you package a `.qmod` for other Quest players, and ensure `CMakeLists.txt` includes `include/` (`target_include_directories(${COMPILE_ID} PRIVATE include src PUBLIC ${SHARED_DIR})`).
+
+   </TabItem>
+   </Tabs>
+
+3. ### Add Persistent Configuration
+
+   Our mod needs two saved settings:
+   - `Enabled` (`bool`, default `true`) — quickly turn milestone announcements on or off.
+   - `MilestoneInterval` (`int`, default `25`) — announce at `25`, `50`, `75`, `100`, and so on (clamped safely between `5` and `100`).
+
+   For all converters, reload hooks, and crash-safe atomic JSON patterns, see [Mod Configuration & Settings Persistence](/BeatSaber-Modding-Docs/getting-started/config-and-persistence/).
+
+   <Tabs syncKey="platform">
+   <TabItem label="PC (C#)">
+
+   Create `Configuration/PluginConfig.cs`. Notice two non-negotiable BSIPA rules: the `[assembly: InternalsVisibleTo(...)]` attribute at the top of the file, and the `virtual` keyword on every saved property.
+
+   ```csharp
+   #nullable enable
+   using System;
+   using System.Runtime.CompilerServices;
+   using IPA.Config.Stores;
+
+   // Required whenever PluginConfig is `internal` so BSIPA's runtime proxy can subclass it.
+   [assembly: InternalsVisibleTo(GeneratedStore.AssemblyVisibilityTarget)]
+
+   namespace ComboMilestone.Configuration
+   {
+       internal class PluginConfig
+       {
+           public static PluginConfig Instance { get; set; } = null!;
+
+           public virtual bool Enabled { get; set; } = true;
+           public virtual int MilestoneInterval { get; set; } = 25;
+
+           /// <summary>
+           /// Runs whenever BSIPA loads or hot-reloads UserData/ComboMilestone.json from disk.
+           /// Clamping here prevents invalid manual edits (like 0 or -10) from causing divide-by-zero!
+           /// </summary>
+           public virtual void OnReload()
+           {
+               MilestoneInterval = Math.Max(5, Math.Min(100, MilestoneInterval));
+           }
+
+           public virtual void Changed() { }
+
+           public virtual void CopyFrom(PluginConfig other)
+           {
+               Enabled = other.Enabled;
+               MilestoneInterval = other.MilestoneInterval;
+           }
+       }
+   }
+   ```
+
+   BSIPA automatically saves this class to `<BeatSaberDir>/UserData/ComboMilestone.json` whenever `Enabled` or `MilestoneInterval` changes.
+
+   </TabItem>
+   <TabItem label="Quest (C++)">
+
+   Create `include/ModConfig.hpp` using `config-utils`:
+
+   ```cpp
+   #pragma once
+
+   #include <algorithm>
+   #include "config-utils/shared/config-utils.hpp"
+
+   DECLARE_CONFIG(ModConfig,
+       CONFIG_VALUE(Enabled, bool, "Enabled", true);
+       CONFIG_VALUE(MilestoneInterval, int, "MilestoneInterval", 25);
+   )
+
+   inline int getSafeMilestoneInterval() {
+       return std::clamp(getModConfig().MilestoneInterval.GetValue(), 5, 100);
+   }
+   ```
+
+   When we call `getModConfig().Init(gModInfo);` in `late_load()`, `config-utils` loads or creates `/sdcard/ModData/com.beatgames.beatsaber/Configs/combo-milestone.json`. Every `.SetValue(...)` writes the updated JSON straight to disk.
+
+   </TabItem>
+   </Tabs>
+
+4. ### Add a Gameplay Setup → Mods UI Tab
+
+   Next, let's give players a clean settings tab right inside Beat Saber's **Gameplay Setup → Mods** screen (the left panel in Solo, Party, and Multiplayer).
+
+   <Tabs syncKey="platform">
+   <TabItem label="PC (C#)">
+
+   **1. Create `UI/GameplaySetupTab.bsml`** (compiled into your DLL as an `EmbeddedResource`):
+
+   ```xml
+   <vertical xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'
+             xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'
+             child-control-height='false' child-expand-height='false'
+             child-align='UpperCenter' spacing='2' pad='2'>
+     <text text='Combo Milestone' font-size='5' color='#00E5FF' align='Center' />
+     <text text='~summary-text' font-size='3.4' color='#A8B6C8' align='Center' />
+
+     <toggle-setting text='Enable Milestones'
+                     value='enabled'
+                     apply-on-change='true'
+                     bind-value='true'
+                     hover-hint='Log a celebration whenever your combo hits a milestone.' />
+
+     <increment-setting text='Milestone Every'
+                        value='milestone-interval'
+                        min='5' max='100' increment='5'
+                        integer-only='true'
+                        apply-on-change='true'
+                        bind-value='true'
+                        hover-hint='Announce every N combo (for example, every 25 combo).' />
+   </vertical>
+   ```
+
+   **2. Create `UI/GameplaySetupHost.cs`** to register the tab in `Location.Menu` and keep the UI synchronized with `PluginConfig`:
+
+   ```csharp
+   #nullable enable
+   using System;
+   using System.ComponentModel;
+   using System.Runtime.CompilerServices;
+   using BeatSaberMarkupLanguage.Attributes;
+   using BeatSaberMarkupLanguage.GameplaySetup;
+   using ComboMilestone.Configuration;
+   using Zenject;
+
+   namespace ComboMilestone.UI
+   {
+       internal sealed class GameplaySetupHost : IInitializable, IDisposable, INotifyPropertyChanged
+       {
+           private const string TabName = "ComboMilestone";
+           private const string ResourcePath = "ComboMilestone.UI.GameplaySetupTab.bsml";
+
+           private readonly PluginConfig _config;
+
+           public event PropertyChangedEventHandler? PropertyChanged;
+
+           public GameplaySetupHost(PluginConfig config)
+           {
+               _config = config;
+           }
+
+           public void Initialize()
+           {
+               GameplaySetup.Instance.AddTab(TabName, ResourcePath, this, MenuType.All);
+           }
+
+           public void Dispose()
+           {
+               if (GameplaySetup.Instance != null)
+               {
+                   GameplaySetup.Instance.RemoveTab(TabName);
+               }
+           }
+
+           [UIValue("enabled")]
+           public bool Enabled
+           {
+               get => _config.Enabled;
+               set
+               {
+                   if (_config.Enabled == value) return;
+                   _config.Enabled = value;
+                   NotifyPropertyChanged();
+                   NotifyPropertyChanged(nameof(SummaryText));
+               }
+           }
+
+           [UIValue("milestone-interval")]
+           public int MilestoneInterval
+           {
+               get => _config.MilestoneInterval;
+               set
+               {
+                   if (_config.MilestoneInterval == value) return;
+                   _config.MilestoneInterval = value;
+                   NotifyPropertyChanged();
+                   NotifyPropertyChanged(nameof(SummaryText));
+               }
+           }
+
+           [UIValue("summary-text")]
+           public string SummaryText => _config.Enabled
+               ? $"Announcing every {_config.MilestoneInterval} combo"
+               : "Announcements paused";
+
+           private void NotifyPropertyChanged([CallerMemberName] string? propertyName = null)
+           {
+               PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+           }
+       }
+   }
+   ```
+
+   **3. Create `Installers/ComboMilestoneMenuInstaller.cs`**:
+
+   ```csharp
+   #nullable enable
+   using ComboMilestone.UI;
+   using Zenject;
+
+   namespace ComboMilestone.Installers
+   {
+       internal sealed class ComboMilestoneMenuInstaller : Installer
+       {
+           public override void InstallBindings()
+           {
+               // BindInterfacesTo ensures Zenject calls Initialize() and Dispose() automatically!
+               Container.BindInterfacesTo<GameplaySetupHost>().AsSingle();
+           }
+       }
+   }
+   ```
+
+   </TabItem>
+   <TabItem label="Quest (C++)">
+
+   On Quest, `Quest-BSML` lets you register a Gameplay Setup tab in one call using a lambda callback — no custom `ViewController` boilerplate required for simple settings! (If your tab grows larger later, you can upgrade to a `custom-types` `MonoBehaviour`; see [Quest Custom Types & Coroutines](/BeatSaber-Modding-Docs/core/quest-custom-types/).)
+
+   Add this helper in `src/main.cpp` (we will call `registerGameplayTab()` from `late_load()` in Step 5):
+
+   ```cpp
+   #include <cmath>
+   #include <exception>
+   #include <string>
+
+   #include "ModConfig.hpp"
+   #include "UnityEngine/GameObject.hpp"
+   #include "bsml/shared/BSML.hpp"
+   #include "bsml/shared/BSML-Lite.hpp"
+   #include "paper2_scotland2/shared/logger.hpp"
+
+   namespace {
+
+   void registerGameplayTab() {
+       BSML::Register::RegisterGameplaySetupTab(
+           "ComboMilestone",
+           [](UnityEngine::GameObject* container, bool firstActivation) {
+               if (!firstActivation || !container) return;
+
+               try {
+                   // CreateModifierContainer fits Beat Saber's left-hand Gameplay Setup tab cleanly
+                   auto* layout = BSML::Lite::CreateModifierContainer(container);
+                   auto* parent = layout->get_transform();
+
+                   BSML::Lite::CreateText(parent, "Combo Milestone", 5.0f);
+
+                   BSML::Lite::CreateToggle(
+                       parent,
+                       "Enable Milestones",
+                       getModConfig().Enabled.GetValue(),
+                       [](bool enabled) {
+                           getModConfig().Enabled.SetValue(enabled);
+                       });
+
+                   BSML::Lite::CreateIncrementSetting(
+                       parent,
+                       "Milestone Every",
+                       /*decimals=*/0,
+                       /*increment=*/5.0f,
+                       static_cast<float>(getSafeMilestoneInterval()),
+                       /*minValue=*/5.0f,
+                       /*maxValue=*/100.0f,
+                       [](float value) {
+                           int rounded = static_cast<int>(std::lround(value));
+                           getModConfig().MilestoneInterval.SetValue(rounded);
+                       });
+               } catch (const std::exception& e) {
+                   Paper::Logger::fmtLog<Paper::LogLevel::ERR>("ComboMilestone tab error: {}", e.what());
+               } catch (...) {
+               }
+           },
+           BSML::MenuType::All);
+   }
+
+   }  // namespace
+   ```
+
+   Notice how `if (!firstActivation || !container) return;` ensures we only build the controls **once** even if the player switches between tabs multiple times!
+
+   </TabItem>
+   </Tabs>
+
+5. ### Wire Up Gameplay Logic (`ComboController`)
+
+   Now for the fun part: hooking into Beat Saber's live combo counter during gameplay.
+
+   <Tabs syncKey="platform">
+   <TabItem label="PC (C#)">
+
+   On PC, we do **not** even need a Harmony patch! Beat Saber binds `ComboController` directly into every gameplay Zenject container (`Location.Player`, which covers Solo, Party, Campaign, and Multiplayer). We inject `ComboController`, subscribe in `Initialize()`, and clean up in `Dispose()`.
+
+   **1. Create `Gameplay/ComboMilestoneTracker.cs`**:
+
+   ```csharp
+   #nullable enable
+   using System;
+   using ComboMilestone.Configuration;
+   using SiraUtil.Logging;
+   using Zenject;
+
+   namespace ComboMilestone.Gameplay
+   {
+       internal sealed class ComboMilestoneTracker : IInitializable, IDisposable
+       {
+           private readonly ComboController _comboController;
+           private readonly PluginConfig _config;
+           private readonly SiraLog _log;
+
+           private int _lastCombo;
+           private int _highestMilestone;
+
+           public ComboMilestoneTracker(
+               ComboController comboController,
+               PluginConfig config,
+               SiraLog log)
+           {
+               _comboController = comboController;
+               _config = config;
+               _log = log;
+           }
+
+           public void Initialize()
+           {
+               _lastCombo = 0;
+               _highestMilestone = 0;
+
+               _comboController.comboDidChangeEvent += OnComboChanged;
+               _comboController.comboBreakingEventHappenedEvent += OnComboBroken;
+
+               if (_config.Enabled)
+               {
+                   _log.Info($"ComboMilestone active for this song (every {_config.MilestoneInterval} combo).");
+               }
+           }
+
+           public void Dispose()
+           {
+               _comboController.comboDidChangeEvent -= OnComboChanged;
+               _comboController.comboBreakingEventHappenedEvent -= OnComboBroken;
+
+               if (_config.Enabled && _highestMilestone > 0)
+               {
+                   _log.Info($"Song ended! Highest combo milestone reached: {_highestMilestone}x (max combo: {_comboController.maxCombo}).");
+               }
+           }
+
+           private void OnComboChanged(int combo)
+           {
+               if (!_config.Enabled)
+               {
+                   _lastCombo = combo;
+                   return;
+               }
+
+               int interval = Math.Max(5, _config.MilestoneInterval);
+               if (combo > _lastCombo && combo > 0 && combo % interval == 0)
+               {
+                   _highestMilestone = Math.Max(_highestMilestone, combo);
+                   _log.Info($"*** COMBO MILESTONE REACHED: {combo}x! ***");
+               }
+
+               _lastCombo = combo;
+           }
+
+           private void OnComboBroken()
+           {
+               if (_config.Enabled && _lastCombo > 0)
+               {
+                   _log.Info($"Combo broken after {_lastCombo}x — time to start a new streak!");
+               }
+               _lastCombo = 0;
+           }
+       }
+   }
+   ```
+
+   **2. Create `Installers/ComboMilestoneGameInstaller.cs`**:
+
+   ```csharp
+   #nullable enable
+   using ComboMilestone.Gameplay;
+   using Zenject;
+
+   namespace ComboMilestone.Installers
+   {
+       internal sealed class ComboMilestoneGameInstaller : Installer
+       {
+           public override void InstallBindings()
+           {
+               Container.BindInterfacesTo<ComboMilestoneTracker>().AsSingle();
+           }
+       }
+   }
+   ```
+
+   **3. Tie everything together in `Plugin.cs`**:
+
+   ```csharp
+   #nullable enable
+   using ComboMilestone.Configuration;
+   using ComboMilestone.Installers;
+   using IPA;
+   using IPA.Config;
+   using IPA.Config.Stores;
+   using IPA.Loader;
+   using SiraUtil.Zenject;
+   using IPALogger = IPA.Logging.Logger;
+
+   namespace ComboMilestone
+   {
+       [Plugin(RuntimeOptions.DynamicInit)]
+       public sealed class Plugin
+       {
+           [Init]
+           public Plugin(IPALogger logger, Config conf, Zenjector zenjector, PluginMetadata metadata)
+           {
+               PluginConfig.Instance = conf.Generated<PluginConfig>();
+
+               // Enables SiraLog injection in all our Zenject classes
+               zenjector.UseLogger(logger);
+
+               // Bind our config once in Location.App so Menu and Gameplay can both inject it
+               zenjector.Install(Location.App, container =>
+               {
+                   container.BindInstance(PluginConfig.Instance).AsSingle();
+               });
+
+               zenjector.Install<ComboMilestoneMenuInstaller>(Location.Menu);
+               zenjector.Install<ComboMilestoneGameInstaller>(Location.Player);
+
+               logger.Info($"{metadata.Name} v{metadata.HVersion} loaded.");
+           }
+
+           [OnEnable]
+           public void OnEnable() { }
+
+           [OnDisable]
+           public void OnDisable() { }
+       }
+   }
+   ```
+
+   </TabItem>
+   <TabItem label="Quest (C++)">
+
+   On Quest, we hook three verified `1.40.8` methods on `GlobalNamespace::ComboController` using `beatsaber-hook`'s `MAKE_HOOK_MATCH`:
+   - `ComboController::Start` — logs when a new song starts and resets per-song milestone state.
+   - `ComboController::HandleNoteWasCut` — compares `self->_combo` before and after Beat Saber processes the cut, announcing whenever the combo crosses a multiple of `MilestoneInterval`.
+   - `ComboController::HandlePlayerHeadDidEnterObstacles` — logs when walking into a wall breaks an active combo.
+
+   Here is the complete `src/main.cpp` combining `setup`, `late_load`, the BSML Gameplay Setup tab, and the hooks:
+
+   ```cpp
+   #include <algorithm>
+   #include <cmath>
+   #include <exception>
+
+   #include "GlobalNamespace/ComboController.hpp"
+   #include "GlobalNamespace/NoteController.hpp"
+   #include "GlobalNamespace/NoteCutInfo.hpp"
+   #include "ModConfig.hpp"
+   #include "UnityEngine/GameObject.hpp"
+   #include "beatsaber-hook/shared/utils/hooking.hpp"
+   #include "bsml/shared/BSML.hpp"
+   #include "bsml/shared/BSML-Lite.hpp"
+   #include "custom-types/shared/register.hpp"
+   #include "paper2_scotland2/shared/logger.hpp"
+   #include "scotland2/shared/modloader.h"
+
+   namespace {
+
+   constexpr auto Logger = Paper::ConstLoggerContext("ComboMilestone");
+   modloader::ModInfo gModInfo{MOD_ID, VERSION, 0};
+
+   bool gHooksInstalled = false;
+   int gHighestMilestone = 0;
+
+   MAKE_HOOK_MATCH(
+       ComboController_Start,
+       &GlobalNamespace::ComboController::Start,
+       void,
+       GlobalNamespace::ComboController* self) {
+       ComboController_Start(self);
+
+       try {
+           gHighestMilestone = 0;
+           if (getModConfig().Enabled.GetValue()) {
+               Logger.info("ComboMilestone active for this song (every {} combo).", getSafeMilestoneInterval());
+           }
+       } catch (const std::exception& e) {
+           Logger.error("ComboController_Start exception: {}", e.what());
+       } catch (...) {
+       }
+   }
+
+   MAKE_HOOK_MATCH(
+       ComboController_HandleNoteWasCut,
+       &GlobalNamespace::ComboController::HandleNoteWasCut,
+       void,
+       GlobalNamespace::ComboController* self,
+       GlobalNamespace::NoteController* noteController,
+       ByRef<GlobalNamespace::NoteCutInfo> noteCutInfo) {
+       int prevCombo = 0;
+       try {
+           if (self) {
+               prevCombo = self->_combo;
+           }
+       } catch (...) {
+       }
+
+       // Always call the original Beat Saber method first so _combo updates accurately
+       ComboController_HandleNoteWasCut(self, noteController, noteCutInfo);
+
+       try {
+           if (!self || !getModConfig().Enabled.GetValue()) return;
+
+           int newCombo = self->_combo;
+           int interval = getSafeMilestoneInterval();
+
+           if (newCombo > prevCombo && newCombo > 0 && (newCombo % interval) == 0) {
+               gHighestMilestone = std::max(gHighestMilestone, newCombo);
+               Logger.info("*** COMBO MILESTONE REACHED: {}x! ***", newCombo);
+           } else if (prevCombo > 0 && newCombo == 0) {
+               Logger.info("Combo broken after {}x — time to start a new streak!", prevCombo);
+           }
+       } catch (const std::exception& e) {
+           Logger.error("ComboController_HandleNoteWasCut exception: {}", e.what());
+       } catch (...) {
+       }
+   }
+
+   MAKE_HOOK_MATCH(
+       ComboController_HandlePlayerHeadDidEnterObstacles,
+       &GlobalNamespace::ComboController::HandlePlayerHeadDidEnterObstacles,
+       void,
+       GlobalNamespace::ComboController* self) {
+       int prevCombo = 0;
+       try {
+           if (self) {
+               prevCombo = self->_combo;
+           }
+       } catch (...) {
+       }
+
+       ComboController_HandlePlayerHeadDidEnterObstacles(self);
+
+       try {
+           if (self && getModConfig().Enabled.GetValue() && prevCombo > 0 && self->_combo == 0) {
+               Logger.info("Wall broke your {}x combo!", prevCombo);
+           }
+       } catch (const std::exception& e) {
+           Logger.error("ComboController_HandlePlayerHeadDidEnterObstacles exception: {}", e.what());
+       } catch (...) {
+       }
+   }
+
+   void registerGameplayTab() {
+       BSML::Register::RegisterGameplaySetupTab(
+           "ComboMilestone",
+           [](UnityEngine::GameObject* container, bool firstActivation) {
+               if (!firstActivation || !container) return;
+
+               try {
+                   auto* layout = BSML::Lite::CreateModifierContainer(container);
+                   auto* parent = layout->get_transform();
+
+                   BSML::Lite::CreateText(parent, "Combo Milestone", 5.0f);
+
+                   BSML::Lite::CreateToggle(
+                       parent,
+                       "Enable Milestones",
+                       getModConfig().Enabled.GetValue(),
+                       [](bool enabled) {
+                           getModConfig().Enabled.SetValue(enabled);
+                       });
+
+                   BSML::Lite::CreateIncrementSetting(
+                       parent,
+                       "Milestone Every",
+                       0,
+                       5.0f,
+                       static_cast<float>(getSafeMilestoneInterval()),
+                       5.0f,
+                       100.0f,
+                       [](float value) {
+                           getModConfig().MilestoneInterval.SetValue(static_cast<int>(std::lround(value)));
+                       });
+               } catch (const std::exception& e) {
+                   Logger.error("GameplaySetup tab exception: {}", e.what());
+               } catch (...) {
+               }
+           },
+           BSML::MenuType::All);
+   }
+
+   }  // namespace
+
+   extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) {
+       *info = gModInfo.to_c();
+       Paper::Logger::RegisterFileContextId(Logger.tag);
+       Logger.info("ComboMilestone v{} setup complete.", VERSION);
+   }
+
+   extern "C" __attribute__((visibility("default"))) void late_load() {
+       try {
+           il2cpp_functions::Init();
+           custom_types::Register::AutoRegister();
+           BSML::Init();
+
+           getModConfig().Init(gModInfo);
+           registerGameplayTab();
+
+           if (!gHooksInstalled) {
+               INSTALL_HOOK(Logger, ComboController_Start);
+               INSTALL_HOOK(Logger, ComboController_HandleNoteWasCut);
+               INSTALL_HOOK(Logger, ComboController_HandlePlayerHeadDidEnterObstacles);
+               gHooksInstalled = true;
+           }
+
+           Logger.info("ComboMilestone v{} late_load complete.", VERSION);
+       } catch (const std::exception& e) {
+           Logger.error("late_load exception: {}", e.what());
+       } catch (...) {
+           Logger.error("late_load unknown exception.");
+       }
+   }
+   ```
+
+   <Aside type="caution" title="Why Every Hook Has a try / catch">
+   On Meta Quest, an uncaught C++ exception crossing back into `libil2cpp.so` immediately crashes Beat Saber with `SIGABRT`. Wrapping your hook logic in `try / catch (...)` while always calling the original trampoline keeps the game rock-solid. Read [Quest IL2CPP Stability & Crash Prevention](/BeatSaber-Modding-Docs/core/quest-il2cpp-safety/) before shipping any Quest mod.
+   </Aside>
+
+   </TabItem>
+   </Tabs>
+
+6. ### Build, Deploy, and Test In-Game
+
+   Let's compile your mod, deploy it, and verify every feature — the UI tab, persistent JSON config, and live combo milestones!
+
+   <Tabs syncKey="platform">
+   <TabItem label="PC (C#)">
+
+   1. Build and auto-deploy to `<BeatSaberDir>/Plugins/ComboMilestone.dll`:
+      ```bash
+      dotnet build -c Release
+      ```
+   2. Launch Beat Saber on your desktop monitor without needing a VR headset using **FPFC** (First Person Flying Controller) and `--verbose` (see [PC Testing, FPFC, HotReload & Inspectors](/BeatSaber-Modding-Docs/testing/pc-testing-and-inspectors/)):
+      ```powershell
+      & "$env:BeatSaberDir\Beat Saber.exe" --verbose fpfc
+      ```
+   3. Click **Solo**, then look at the left-hand **Gameplay Setup** screen and click **Mods → ComboMilestone**:
+      - Change **Milestone Every** from `25` down to `5` so you hit milestones quickly while testing!
+      - Confirm `<BeatSaberDir>/UserData/ComboMilestone.json` appeared and contains `"MilestoneInterval": 5`.
+   4. Start any song (even with **No Fail** enabled), slice 5+ notes, and open `<BeatSaberDir>/Logs/_latest.log` (or watch the live console window):
+      ```text
+      [INFO @ ComboMilestone] Combo Milestone v1.0.0 loaded.
+      [INFO @ ComboMilestone] ComboMilestone active for this song (every 5 combo).
+      [INFO @ ComboMilestone] *** COMBO MILESTONE REACHED: 5x! ***
+      [INFO @ ComboMilestone] *** COMBO MILESTONE REACHED: 10x! ***
+      ```
+   5. Restart Beat Saber and open **Gameplay Setup → Mods → ComboMilestone** again — verify your `5` interval persisted!
+
+   </TabItem>
+   <TabItem label="Quest (C++)">
+
+   1. Configure and build with Android NDK 27:
+      ```bash
+      cmake -G Ninja -B build \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+        -DANDROID_ABI=arm64-v8a \
+        -DANDROID_PLATFORM=29 \
+        -DANDROID_STL=c++_static
+
+      cmake --build build --parallel
+      ```
+   2. For your **first** install (so ModsBeforeFriday / QuestPatcher installs `config-utils` and `bsml` dependencies automatically), run `qpm qmod build` and install the `.qmod`. On subsequent edits, iterate in seconds over ADB:
+      ```bash
+      adb push build/libcombo-milestone.so \
+        /sdcard/ModData/com.beatgames.beatsaber/Modloader/mods/libcombo-milestone.so
+      adb shell am force-stop com.beatgames.beatsaber
+      adb shell am start -n com.beatgames.beatsaber/com.unity3d.player.UnityPlayerActivity
+      ```
+   3. Stream your Paper2 logs in a terminal:
+      ```bash
+      adb logcat -c
+      adb logcat -v threadtime ComboMilestone:V scotland2:I AndroidRuntime:E DEBUG:V *:S
+      ```
+   4. In your headset, open **Solo → Gameplay Setup (left panel) → Mods → ComboMilestone**, lower **Milestone Every** to `5`, and slice a few notes in any song. You should see:
+      ```text
+      ComboMilestone: ComboMilestone v1.0.0 late_load complete.
+      ComboMilestone: ComboMilestone active for this song (every 5 combo).
+      ComboMilestone: *** COMBO MILESTONE REACHED: 5x! ***
+      ```
+   5. Verify persistence on-device with:
+      ```bash
+      adb shell cat /sdcard/ModData/com.beatgames.beatsaber/Configs/combo-milestone.json
+      ```
+
+   </TabItem>
+   </Tabs>
+
+</Steps>
+
+## Challenge Ideas to Extend ComboMilestone
+
+Once your first build works, try adding one of these upgrades — each teaches a core Beat Saber modding skill:
+
+1. **Show an in-world floating popup** (`"50x COMBO!"`) that fades out after 1.5 seconds using [Floating Screens & World-Space HUDs](/BeatSaber-Modding-Docs/bsml/floating-screens/) (and on Quest, a C++20 fade coroutine from [Quest Custom Types & Coroutines](/BeatSaber-Modding-Docs/core/quest-custom-types/)).
+2. **Add a custom accent color picker** saved to config (`HexColorConverter` on PC, `CreateColorPicker` on Quest) using [Mod Configuration & Settings Persistence](/BeatSaber-Modding-Docs/getting-started/config-and-persistence/).
+3. **Only trigger milestones on Expert / Expert+** by reading `GameplayCoreSceneSetupData.beatmapKey.difficulty` (see [Song Catalog, BeatmapKey & Level Launching](/BeatSaber-Modding-Docs/gameplay/levels-and-launching/)).
+
+## Where to Go Next
+
+<CardGrid>
+  <LinkCard
+    title="Mod Configuration & Settings Persistence"
+    description="Deep dive into IPA.Config.Generated converters, InternalsVisibleTo, Quest config-utils, and crash-safe atomic JSON."
+    href="/BeatSaber-Modding-Docs/getting-started/config-and-persistence/"
+  />
+  <LinkCard
+    title="Hooking & Patching (Harmony vs Scotland2)"
+    description="Learn SiraUtil IAffinity scoped patches, IPA FieldAccessor, and safe ARM64 beatsaber-hook patterns."
+    href="/BeatSaber-Modding-Docs/core/hooking-patching/"
+  />
+  <LinkCard
+    title="BSML Layouts & Sizing Pitfalls"
+    description="Avoid clipped text, broken scroll views, and zero-height rows when building Beat Saber VR menus."
+    href="/BeatSaber-Modding-Docs/bsml/layouts-and-pitfalls/"
+  />
+  <LinkCard
+    title="PC Testing, FPFC, HotReload & Inspectors"
+    description="Iterate in seconds with FPFC flatscreen mode, BSML HotReload, and runtime Unity inspectors."
+    href="/BeatSaber-Modding-Docs/testing/pc-testing-and-inspectors/"
+  />
+  <LinkCard
+    title="Quest Custom Types & Coroutines"
+    description="Register custom IL2CPP MonoBehaviours, HMUI ViewControllers, interfaces, and C++20 Unity coroutines."
+    href="/BeatSaber-Modding-Docs/core/quest-custom-types/"
+  />
+  <LinkCard
+    title="1.40.8 API Reference"
+    description="Browse verified PC C# & Quest bs-cordl signatures for Beat Saber, BSML, SiraUtil, and SongCore."
+    href="/BeatSaber-Modding-Docs/api/"
+  />
+</CardGrid>

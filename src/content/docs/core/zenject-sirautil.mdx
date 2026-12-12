@@ -9,7 +9,24 @@ import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Beat Saber is built end-to-end on **Extenject (Zenject)** dependency injection. Nearly every core service — [`BeatmapLevelsModel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevelsmodel/), [`MainFlowCoordinator`](/BeatSaber-Modding-Docs/api/game-ui/mainflowcoordinator/), [`MenuTransitionsHelper`](/BeatSaber-Modding-Docs/api/game-levels/menutransitionshelper/), [`AudioTimeSyncController`](/BeatSaber-Modding-Docs/api/game-gameplay/audiotimesynccontroller/), [`ScoreController`](/BeatSaber-Modding-Docs/api/game-gameplay/scorecontroller/), and [`SaberManager`](/BeatSaber-Modding-Docs/api/game-gameplay/sabermanager/) — is created and wired through hierarchical **Zenject scene containers**.
 
-Using Zenject properly eliminates brittle `GameObject.Find(...)` calls, gives you automatic cleanup when scenes unload, and avoids static mutable state leaks across soft restarts.
+## What Is Dependency Injection (In 30 Seconds)?
+
+Without dependency injection, a class has to go hunt for every game object it needs (`GameObject.Find(...)`, `Resources.FindObjectsOfTypeAll<T>()`, or static singletons) — which breaks whenever scenes reload or objects spawn slightly later.
+
+With **Dependency Injection (DI)**, you simply **declare what your class needs** (usually as constructor parameters), and Zenject automatically hands you the exact live instances for that scene when constructing your class — then automatically calls `Dispose()` when the scene unloads.
+
+### Injection Styles on PC (Zenject)
+
+| Style | When to Use | Example |
+| --- | --- | --- |
+| **Constructor injection** *(preferred)* | Pure C# classes (`IInitializable`, `ITickable`, `IDisposable`, services) | `public MyTracker(ScoreController score, SiraLog log)` |
+| **`[Inject]` method** | `MonoBehaviour` / `ViewController` subclasses (Unity forbids custom constructors!) | `[Inject] private void Construct(MainFlowCoordinator main, PluginConfig cfg)` |
+| **`[Inject]` field / property** | Quick `MonoBehaviour` bindings (`[Inject] private readonly PluginConfig _cfg = null!;`) | Avoid in pure C# classes — constructors make dependencies explicit & testable |
+| **`[InjectOptional]`** | Dependencies that may not exist in every scene (e.g., multiplayer vs solo) | `[InjectOptional] private readonly PauseController? _pause;` |
+
+<Aside type="tip" title="Never Use Constructors on MonoBehaviours or ViewControllers">
+Unity creates `MonoBehaviour` and `HMUI.ViewController` components via native engine instantiation rather than `new()`. Use an `[Inject] private void Construct(...)` method (or `[Inject]` fields) instead, and bind them with `Container.Bind<MyView>().FromNewComponentAsViewController().AsSingle()`.
+</Aside>
 
 ## Beat Saber's Zenject Container Hierarchy
 
@@ -180,6 +197,34 @@ Sometimes a component exists in Beat Saber's Unity scene hierarchy (for example,
 
 - **`zenjector.Expose<TargetType>("ContractName")`**: Finds an existing component on the named `SceneDecoratorContext` and binds it into the container so your services can inject it normally.
 - **`zenjector.Mutate<TargetType>("ContractName", (ctx, instance) => { ... })`**: Runs a mutation callback against an existing scene component during scene setup without needing a custom patch.
+
+### Decorating Beat Saber Prefabs (`RegisterRedecorator`)
+
+Want to customize every spawned **note**, **bomb**, **burst slider**, **debris**, or **obstacle** prefab without Harmony-patching Beat Saber's object pools? SiraUtil's **Object Redecorating** (`Container.RegisterRedecorator(...)`) lets you modify or replace a prefab once when the gameplay pool initializes:
+
+```csharp
+using SiraUtil.Objects;
+using SiraUtil.Objects.Beatmap;
+using Zenject;
+
+internal sealed class CustomNoteInstaller : Installer
+{
+    public override void InstallBindings()
+    {
+        // Modify every standard GameNoteController prefab before the pool spawns notes
+        Container.RegisterRedecorator(new BasicNoteRegistration(DecorateNote, priority: 0));
+    }
+
+    private GameNoteController DecorateNote(GameNoteController original)
+    {
+        // Attach a custom component or tweak visuals on the pooled prefab
+        original.gameObject.AddComponent<MyNoteVisualTweaker>();
+        return original;
+    }
+}
+```
+
+Available registrations under `SiraUtil.Objects.Beatmap` include `BasicNoteRegistration`, `BombNoteRegistration`, `BurstSliderNoteRegistration`, `BurstSliderHeadNoteRegistration`, `ObstacleRegistration`, and `DebrisRegistration` (plus multiplayer variants). Because redecorators run during pool construction, they have **zero per-note runtime overhead** and compose cleanly with other mods using `priority`.
 
 ## Quest Side: Lapiz Zenject vs Safe Runtime Lookups
 

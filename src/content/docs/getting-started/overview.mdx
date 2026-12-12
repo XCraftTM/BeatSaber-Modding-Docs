@@ -86,9 +86,32 @@ Best for multiplayer mods, social/HUD mods, gameplay modifiers, and song utiliti
 - Keep all business logic, config schemas, and networking protocols in platform-neutral code with thin Beat Saber adapter layers.
 - Follow [Cross-Platform Architecture](/BeatSaber-Modding-Docs/getting-started/cross-platform/) from day one so features never drift between C# and C++.
 
+## Recommended Beginner Learning Path
+
+If you are brand new to Beat Saber modding, follow these five guides in order — you will go from an empty folder to a working mod with in-game settings and live debugging tools:
+
+1. **Set up your toolchain:** [PC Mod Setup (BSIPA + SiraUtil)](/BeatSaber-Modding-Docs/getting-started/pc-setup/) or [Quest Mod Setup (Scotland2 + QPM)](/BeatSaber-Modding-Docs/getting-started/quest-setup/).
+2. **Learn how to inspect Beat Saber's APIs:** [Exploring Beat Saber's Code (ILSpy, dnSpy & bs-cordl)](/BeatSaber-Modding-Docs/testing/exploring-game-code/).
+3. **Build your first complete mod end-to-end:** [Your First Mod: End-to-End Walkthrough](/BeatSaber-Modding-Docs/getting-started/first-mod-walkthrough/).
+4. **Master config & fast iteration:** [Mod Configuration & Settings Persistence](/BeatSaber-Modding-Docs/getting-started/config-and-persistence/) and [PC Testing, FPFC, HotReload & Inspectors](/BeatSaber-Modding-Docs/testing/pc-testing-and-inspectors/) (or [Quest Custom Types & Coroutines](/BeatSaber-Modding-Docs/core/quest-custom-types/) on Quest).
+5. **Dive into UI & gameplay:** [BSML Fundamentals](/BeatSaber-Modding-Docs/bsml/fundamentals/) and the [1.40.8 API Reference](/BeatSaber-Modding-Docs/api/).
+
+## Community Resources
+
+These docs focus on verified **Beat Saber 1.40.8+ PC & Quest** engineering patterns and auto-extracted APIs. For broader community guides, Discord help channels, and historical references, also bookmark:
+
+- **[BSMG Modding Wiki](https://bsmg.wiki/modding/pc/setup.html)** — Official Beat Saber Modding Group community wiki with beginner guides and modding ecosystem links.
+- **[BSML GitHub Documentation](https://monkeymanboy.github.io/BSML-Docs/)** — Upstream PC BSML maintainer reference.
+- **[QuestPackageManager (QPM)](https://github.com/QuestPackageManager/QPM.CLI)** — Package manager powering modern Scotland2 Quest mods.
+
 ## Next Steps
 
 <CardGrid>
+  <LinkCard
+    title="Your First Mod: End-to-End Walkthrough"
+    description="Build a complete working 1.40.8 mod with config, GameplaySetup UI, and gameplay hooks step-by-step."
+    href="/BeatSaber-Modding-Docs/getting-started/first-mod-walkthrough/"
+  />
   <LinkCard
     title="PC Mod Setup (BSIPA + SiraUtil)"
     description="Configure a clean net472 .csproj, manifest.json, IPA config, and automated Plugins/ deployment."
@@ -100,13 +123,8 @@ Best for multiplayer mods, social/HUD mods, gameplay modifiers, and song utiliti
     href="/BeatSaber-Modding-Docs/getting-started/quest-setup/"
   />
   <LinkCard
-    title="Cross-Platform Architecture"
-    description="Design shared state machines, adapter interfaces, unified JSON configs, and parity workflows."
-    href="/BeatSaber-Modding-Docs/getting-started/cross-platform/"
-  />
-  <LinkCard
-    title="Browse 1.40.8 API Reference"
-    description="Inspect verified Beat Saber, BSML, SiraUtil, and SongCore signatures and bs-cordl headers."
-    href="/BeatSaber-Modding-Docs/api/"
+    title="Exploring Beat Saber's Code"
+    description="Use ILSpy, dnSpyEx, and Quest bs-cordl headers to discover classes, events, and private fields."
+    href="/BeatSaber-Modding-Docs/testing/exploring-game-code/"
   />
 </CardGrid>

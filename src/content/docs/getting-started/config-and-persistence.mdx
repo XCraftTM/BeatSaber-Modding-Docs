@@ -1,0 +1,516 @@
+---
+title: "Mod Configuration & Settings Persistence"
+description: "Store, validate, and reload user settings safely in Beat Saber 1.40.8+ mods on PC (BSIPA IPA.Config.Generated) and Meta Quest (config-utils & crash-safe atomic JSON)."
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC BSIPA Config</span> <span class="badge-quest">Quest config-utils / JSON</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Almost every Beat Saber mod eventually needs to remember user preferences — whether a feature is toggled on, where a HUD panel sits, which color preset the player chose, or which songs they favorited. Saving settings seems simple until a missing `virtual` keyword silently discards user changes, or a Quest battery shutdown mid-write leaves a zero-byte JSON file that wipes the player's configuration.
+
+This guide covers the verified, battle-tested persistence workflows for both **PC (`IPA.Config.Generated`)** and **Meta Quest (`config-utils` and crash-safe atomic JSON)**.
+
+## At a Glance: PC vs Quest Persistence
+
+| Aspect | PC (`BSIPA IPA.Config.Generated`) | Quest (`config-utils`) | Quest (Manual Atomic JSON) |
+| --- | --- | --- | --- |
+| **Default File Path** | `<BeatSaberDir>/UserData/<ModName>.json` | `/sdcard/ModData/com.beatgames.beatsaber/Configs/<ModId>.json` | `/sdcard/ModData/<appId>/Configs/<ModId>.json` |
+| **Extra Dependency** | Built into BSIPA (`IPA.Loader.dll`) | Requires `config-utils` (`qpm` + `.qmod` dependency) | None (header-only `nlohmann::json` or bundled `rapidjson`) |
+| **Auto-Save on Property Change** | Yes (via generated runtime proxy) | Yes (`SetValue(val)` writes immediately) | Explicit `save()` call (easy to debounce) |
+| **Hot-Reload Disk Edits** | Built in (`OnReload()` fires on external edit) | Manual (`Reload()`) | Manual (`load()`) |
+| **Best For** | 95% of PC mods | Simple flat settings on Quest | Complex nested structs, schema migrations, shared PC/Quest schemas |
+
+---
+
+## PC: BSIPA `IPA.Config.Generated`
+
+BSIPA 4 includes a built-in runtime proxy generator under `IPA.Config.Stores`. Instead of manually reading and writing JSON files with `File.ReadAllText`, you write a plain C# class with `virtual` properties, and BSIPA generates a subclass in memory at startup that intercepts every property setter, queues an asynchronous write to disk, and watches the file for manual edits.
+
+### Where Files Live on PC
+
+By default, BSIPA saves your mod's configuration to:
+
+```text
+<BeatSaberDir>/UserData/<PluginName>.json
+```
+
+`<PluginName>` comes from your embedded `manifest.json` (`"name"`, sanitized for filenames). If your mod also needs auxiliary files (like cached thumbnails, presets, or SQLite databases), store them inside a dedicated subfolder under `IPA.Utilities.UnityGame.UserDataPath`:
+
+```csharp
+string modDataDir = Path.Combine(IPA.Utilities.UnityGame.UserDataPath, "MyMod");
+```
+
+### The Two Mandatory Rules: `InternalsVisibleTo` and `public virtual`
+
+Before looking at a full config class, understand the **two rules that trip up almost every PC beginner**:
+
+1. **Include `[assembly: InternalsVisibleTo(GeneratedStore.AssemblyVisibilityTarget)]`** whenever your `PluginConfig` class is `internal` (the standard convention in Beat Saber mods).
+   - **Why forgetting it causes a runtime crash:** At startup, `config.Generated<PluginConfig>()` dynamically emits a proxy subclass inside a **separate runtime assembly** named `IPA.Config.Generated`. If `PluginConfig` is `internal` and your assembly does not grant visibility to `GeneratedStore.AssemblyVisibilityTarget`, the CLR refuses to let the generated assembly inherit `PluginConfig` and throws an exception right inside `[Init]` — causing BSIPA to abort loading your plugin! (Because `[Init]` failures can be missed if you aren't watching `Logs/_latest.log`, your mod appears to "silently vanish" in-game.)
+   - *(Making `PluginConfig` `public` also works, but keeping it `internal` with `[assembly: InternalsVisibleTo(GeneratedStore.AssemblyVisibilityTarget)]` keeps your plugin API encapsulated and matches Beat Saber community standards.)*
+2. **Every persisted property MUST be `public virtual`.**
+   - BSIPA's generated proxy subclasses your `PluginConfig` and **overrides** each property's getter and setter to detect mutations and trigger saving.
+   - If you forget `virtual` (`public bool Enabled { get; set; }`), C# cannot override it. Your mod compiles cleanly, runs without errors, and **silently fails to save any change to that property!**
+
+### Complete `PluginConfig.cs` With Converters & Lifecycle Hooks
+
+BSIPA `4.3.6` (verified against `1.40.8`'s `IPA.Loader.dll`) ships built-in converters under `IPA.Config.Stores.Converters` for lists, dictionaries, enums, and `UnityEngine.Color`:
+
+```csharp
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using IPA.Config.Stores;
+using IPA.Config.Stores.Attributes;
+using IPA.Config.Stores.Converters;
+using UnityEngine;
+
+// MANDATORY when PluginConfig is internal!
+[assembly: InternalsVisibleTo(GeneratedStore.AssemblyVisibilityTarget)]
+
+namespace MyMod.Configuration
+{
+    internal enum AnnouncementStyle
+    {
+        LogOnly,
+        FloatingBanner,
+        Both
+    }
+
+    internal class PluginConfig
+    {
+        public static PluginConfig Instance { get; set; } = null!;
+
+        // 1. Primitives & strings — supported natively, must be public virtual
+        public virtual bool Enabled { get; set; } = true;
+        public virtual int MilestoneInterval { get; set; } = 25;
+        public virtual float BannerScale { get; set; } = 1.0f;
+
+        // 2. Rename JSON key (handy for matching a camelCase Quest JSON schema!)
+        [SerializedName("playerTag")]
+        public virtual string PlayerTag { get; set; } = "Default";
+
+        // 3. Enums — serialize as readable strings ("FloatingBanner") instead of raw integers
+        [UseConverter(typeof(EnumConverter<AnnouncementStyle>))]
+        public virtual AnnouncementStyle Style { get; set; } = AnnouncementStyle.FloatingBanner;
+
+        // 4. UnityEngine.Color — built-in HexColorConverter serializes as "#RRGGBBAA"
+        [UseConverter(typeof(HexColorConverter))]
+        public virtual Color AccentColor { get; set; } = new Color(0.0f, 0.9f, 1.0f, 1.0f);
+
+        // 5. Lists — always combine [NonNullable] with ListConverter<T>
+        [NonNullable]
+        [UseConverter(typeof(ListConverter<string>))]
+        public virtual List<string> FavoriteLevelIds { get; set; } = new List<string>();
+
+        // 6. Dictionaries (string keys) — combine [NonNullable] with DictionaryConverter<TValue>
+        [NonNullable]
+        [UseConverter(typeof(DictionaryConverter<float>))]
+        public virtual Dictionary<string, float> PerDifficultyScale { get; set; } = new Dictionary<string, float>
+        {
+            ["Expert"] = 1.0f,
+            ["ExpertPlus"] = 0.85f
+        };
+
+        // 7. Runtime-only cached state — excluded from JSON completely
+        [Ignore]
+        public virtual int SessionMilestonesHit { get; set; }
+
+        /// <summary>
+        /// Called automatically by BSIPA after loading UserData/MyMod.json on boot
+        /// AND whenever the file is edited externally while Beat Saber is running.
+        /// Use this to clamp values and enforce invariants.
+        /// </summary>
+        public virtual void OnReload()
+        {
+            MilestoneInterval = Math.Max(5, Math.Min(100, MilestoneInterval));
+            BannerScale = Mathf.Clamp(BannerScale, 0.25f, 3.0f);
+            if (string.IsNullOrWhiteSpace(PlayerTag))
+            {
+                PlayerTag = "Default";
+            }
+        }
+
+        /// <summary>
+        /// BSIPA overrides this method in the generated proxy.
+        /// Call Config.Changed() manually whenever you mutate a List or Dictionary in place
+        /// (for example, after FavoriteLevelIds.Add(id)) so BSIPA flushes the file to disk!
+        /// </summary>
+        public virtual void Changed() { }
+
+        /// <summary>
+        /// Called by BSIPA when copying values from a freshly deserialized instance
+        /// into the live proxy during reloads.
+        /// </summary>
+        public virtual void CopyFrom(PluginConfig other)
+        {
+            Enabled = other.Enabled;
+            MilestoneInterval = other.MilestoneInterval;
+            BannerScale = other.BannerScale;
+            PlayerTag = other.PlayerTag;
+            Style = other.Style;
+            AccentColor = other.AccentColor;
+            FavoriteLevelIds = new List<string>(other.FavoriteLevelIds);
+            PerDifficultyScale = new Dictionary<string, float>(other.PerDifficultyScale);
+        }
+    }
+}
+```
+
+### Handy Built-In BSIPA Attributes & Converters
+
+| Attribute / Converter | Namespace | What It Does |
+| --- | --- | --- |
+| `[NonNullable]` | `IPA.Config.Stores.Attributes` | Ignores `null` values in JSON instead of overwriting your property with `null` (prevents `NullReferenceException` on `List<T>` / `string`). |
+| `[Ignore]` | `IPA.Config.Stores.Attributes` | Keeps a property in memory without serializing or reading it from JSON. |
+| `[SerializedName("key")]` | `IPA.Config.Stores.Attributes` | Uses `"key"` in the JSON file instead of the C# property name. |
+| `[NotifyPropertyChanges]` | `IPA.Config.Stores.Attributes` | Tells BSIPA's generated proxy to implement `INotifyPropertyChanged` automatically. |
+| `ListConverter<T>` / `ListConverter<T, TConv>` | `IPA.Config.Stores.Converters` | Serializes `List<T>` (use the 2-arg form when elements need their own converter, e.g., `ListConverter<Color, HexColorConverter>`). |
+| `DictionaryConverter<TVal>` | `IPA.Config.Stores.Converters` | Serializes `Dictionary<string, TVal>` as a JSON object. |
+| `EnumConverter<T>` / `CaseInsensitiveEnumConverter<T>` | `IPA.Config.Stores.Converters` | Serializes enums by name instead of fragile integer indices. |
+| `HexColorConverter` | `IPA.Config.Stores.Converters` | Serializes `UnityEngine.Color` as clean hex strings (`"#00E5FFFF"`). |
+
+### Initializing in `[Init]` and Injecting via Zenject
+
+Initialize the store once inside your BSIPA `[Init]` constructor by accepting `IPA.Config.Config`, calling `config.Generated<PluginConfig>()`, and binding that instance into SiraUtil's `Location.App` container:
+
+```csharp
+#nullable enable
+using IPA;
+using IPA.Config;
+using IPA.Config.Stores;
+using MyMod.Configuration;
+using SiraUtil.Zenject;
+using IPALogger = IPA.Logging.Logger;
+
+namespace MyMod
+{
+    [Plugin(RuntimeOptions.DynamicInit)]
+    public sealed class Plugin
+    {
+        [Init]
+        public Plugin(IPALogger logger, Config config, Zenjector zenjector)
+        {
+            // Generates the proxy, reads UserData/MyMod.json (or creates it with defaults),
+            // and calls OnReload() immediately.
+            PluginConfig.Instance = config.Generated<PluginConfig>();
+
+            zenjector.UseLogger(logger);
+
+            // Bind once in Location.App so Menu and Gameplay classes receive PluginConfig
+            // cleanly via constructor injection instead of static globals!
+            zenjector.Install(Location.App, container =>
+            {
+                container.BindInstance(PluginConfig.Instance).AsSingle();
+            });
+        }
+    }
+}
+```
+
+Now any menu ViewController, BSML host, or gameplay `IInitializable` service simply asks for `PluginConfig` in its constructor:
+
+```csharp
+public MyGameplayService(PluginConfig config, SiraLog log)
+{
+    _config = config;
+    _log = log;
+}
+```
+
+<Aside type="tip" title="Remember to Call Changed() After Mutating Collections">
+Assigning `_config.Enabled = false;` invokes the generated setter and auto-saves. Calling `_config.FavoriteLevelIds.Add(levelId);` mutates the existing `List<string>` object **without** calling the property setter — so BSIPA does not know anything changed until you call `_config.Changed();`!
+</Aside>
+
+---
+
+## Meta Quest: `config-utils` vs Manual Atomic JSON
+
+On Meta Quest (Scotland2), mod configuration files live on shared storage under the Beat Saber `ModData` tree:
+
+```text
+/sdcard/ModData/com.beatgames.beatsaber/Configs/<ModId>.json
+```
+
+Always query `modloader::get_application_id()` (falling back to `"com.beatgames.beatsaber"`) if you build paths manually so your mod works seamlessly even under patched package IDs.
+
+You have **two great options** on Quest depending on how complex your settings are:
+
+<Tabs>
+<TabItem label="Option A: config-utils (Fastest for Simple Settings)">
+
+### Installing `config-utils` with QPM
+
+[`config-utils`](https://github.com/darknight1050/config-utils) is the standard community helper for flat Quest settings (booleans, numbers, strings, colors, and simple vectors). Install it with QPM:
+
+```bash
+qpm dependency add config-utils
+qpm restore
+```
+
+Remember to also add `config-utils` to `mod.template.json`'s `dependencies` list when packaging a `.qmod` so ModsBeforeFriday / QuestPatcher installs it alongside your mod.
+
+### Declaring & Using `ModConfig`
+
+Create `include/ModConfig.hpp`:
+
+```cpp
+#pragma once
+
+#include <string>
+#include "config-utils/shared/config-utils.hpp"
+
+DECLARE_CONFIG(ModConfig,
+    CONFIG_VALUE(Enabled, bool, "Enabled", true);
+    CONFIG_VALUE(MilestoneInterval, int, "MilestoneInterval", 25);
+    CONFIG_VALUE(BannerScale, float, "BannerScale", 1.0f);
+    CONFIG_VALUE(PlayerTag, std::string, "PlayerTag", "Default");
+)
+```
+
+Initialize it **once** inside `late_load()` (passing your `modloader::ModInfo`), then read and write values from anywhere:
+
+```cpp
+#include "ModConfig.hpp"
+#include "scotland2/shared/modloader.h"
+
+modloader::ModInfo gModInfo{MOD_ID, VERSION, 0};
+
+extern "C" __attribute__((visibility("default"))) void late_load() {
+    il2cpp_functions::Init();
+    // Loads /sdcard/ModData/com.beatgames.beatsaber/Configs/<MOD_ID>.json
+    // or creates it with your default values on first launch.
+    getModConfig().Init(gModInfo);
+}
+
+void exampleUsage() {
+    bool enabled = getModConfig().Enabled.GetValue();
+    int interval = getModConfig().MilestoneInterval.GetValue();
+
+    // SetValue updates the value AND immediately writes JSON to disk
+    getModConfig().MilestoneInterval.SetValue(50);
+
+    // When changing several fields at once, pass save=false until the final write!
+    getModConfig().Enabled.SetValue(true, /*save=*/false);
+    getModConfig().BannerScale.SetValue(1.2f, /*save=*/true);
+}
+```
+
+</TabItem>
+<TabItem label="Option B: Manual Atomic JSON (Complex or Cross-Platform)">
+
+### When to Choose Manual Atomic JSON Over `config-utils`
+
+Switch to a dedicated C++ config store backed by **`nlohmann::json`** (header-only) or **`rapidjson`** (already pulled in by `beatsaber-hook`) when:
+
+- Your config contains **nested objects, arrays of custom structs, or versioned migrations** (`"schemaVersion": 2`).
+- You want **zero extra runtime `.qmod` dependencies** for end users.
+- You ship on **both PC and Quest** and want a **byte-for-byte identical JSON schema** so players can copy config files between headset and PC (see [Cross-Platform Architecture](/BeatSaber-Modding-Docs/getting-started/cross-platform/)).
+
+### Why Atomic Writes (`.tmp` + `fsync` + `rename`) Matter on Quest
+
+On Android / Meta Quest, players frequently exit Beat Saber by hitting the Oculus button and quitting, putting the headset to sleep mid-frame, or running out of battery. If your mod writes straight to `my-mod.json` using `std::ofstream(path, std::ios::trunc)`:
+
+1. The OS truncates `my-mod.json` to **0 bytes**.
+2. Power drops or the app is killed before buffered pages flush to flash storage.
+3. On next launch, `my-mod.json` is empty or half-written — your parser fails and **wipes every user setting back to defaults**.
+
+The fix is the classic POSIX **write-temp → flush & `fsync` → atomic `rename`** pattern:
+
+```cpp
+#pragma once
+
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include <fcntl.h>
+#include <unistd.h>
+
+#include <nlohmann/json.hpp>
+#include "paper2_scotland2/shared/logger.hpp"
+#include "scotland2/shared/modloader.h"
+
+namespace mymod {
+
+struct ModSettings {
+    int schemaVersion = 1;
+    bool enabled = true;
+    int milestoneInterval = 25;
+    float bannerScale = 1.0f;
+    std::vector<std::string> favoriteLevelIds;
+};
+
+class ConfigStore {
+public:
+    explicit ConfigStore(std::string modId) : _modId(std::move(modId)) {}
+
+    std::filesystem::path configPath() const {
+        std::string appId = modloader::get_application_id();
+        if (appId.empty()) appId = "com.beatgames.beatsaber";
+        return std::filesystem::path("/sdcard/ModData") / appId / "Configs" / (_modId + ".json");
+    }
+
+    ModSettings snapshot() const {
+        std::lock_guard<std::mutex> lock(_mutex);
+        return _settings;
+    }
+
+    bool load() {
+        std::lock_guard<std::mutex> lock(_mutex);
+        const auto path = configPath();
+
+        if (!std::filesystem::exists(path)) {
+            clampLocked();
+            return saveLocked(path);  // Create default config file on first run
+        }
+
+        try {
+            std::ifstream in(path);
+            if (!in.is_open()) return false;
+
+            nlohmann::json j = nlohmann::json::parse(in);
+            _settings.schemaVersion = j.value("schemaVersion", 1);
+            _settings.enabled = j.value("enabled", true);
+            _settings.milestoneInterval = j.value("milestoneInterval", 25);
+            _settings.bannerScale = j.value("bannerScale", 1.0f);
+
+            _settings.favoriteLevelIds.clear();
+            if (j.contains("favoriteLevelIds") && j["favoriteLevelIds"].is_array()) {
+                for (const auto& item : j["favoriteLevelIds"]) {
+                    if (item.is_string()) {
+                        _settings.favoriteLevelIds.push_back(item.get<std::string>());
+                    }
+                }
+            }
+
+            clampLocked();
+            return true;
+        } catch (const std::exception& e) {
+            Paper::Logger::fmtLog<Paper::LogLevel::WRN>(
+                "Config parse failed ({}); keeping defaults.", e.what());
+            _settings = ModSettings{};
+            clampLocked();
+            return false;
+        }
+    }
+
+    bool update(const std::function<void(ModSettings&)>& mutator) {
+        std::lock_guard<std::mutex> lock(_mutex);
+        mutator(_settings);
+        clampLocked();
+        return saveLocked(configPath());
+    }
+
+private:
+    void clampLocked() {
+        _settings.milestoneInterval = std::clamp(_settings.milestoneInterval, 5, 100);
+        _settings.bannerScale = std::clamp(_settings.bannerScale, 0.25f, 3.0f);
+    }
+
+    bool saveLocked(const std::filesystem::path& path) const {
+        try {
+            std::error_code ec;
+            std::filesystem::create_directories(path.parent_path(), ec);
+
+            nlohmann::json j{
+                {"schemaVersion", _settings.schemaVersion},
+                {"enabled", _settings.enabled},
+                {"milestoneInterval", _settings.milestoneInterval},
+                {"bannerScale", _settings.bannerScale},
+                {"favoriteLevelIds", _settings.favoriteLevelIds},
+            };
+            const std::string payload = j.dump(2) + "\n";
+
+            // 1. Write complete payload to sibling .tmp file
+            const auto tmpPath = path.string() + ".tmp";
+            int fd = ::open(tmpPath.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd < 0) return false;
+
+            const char* data = payload.data();
+            size_t remaining = payload.size();
+            while (remaining > 0) {
+                ssize_t written = ::write(fd, data, remaining);
+                if (written <= 0) {
+                    ::close(fd);
+                    return false;
+                }
+                data += written;
+                remaining -= static_cast<size_t>(written);
+            }
+
+            // 2. Flush kernel buffers to flash storage before swapping
+            ::fsync(fd);
+            ::close(fd);
+
+            // 3. Atomically replace the real config file
+            if (std::rename(tmpPath.c_str(), path.c_str()) != 0) {
+                std::remove(tmpPath.c_str());
+                return false;
+            }
+            return true;
+        } catch (...) {
+            return false;
+        }
+    }
+
+    std::string _modId;
+    mutable std::mutex _mutex;
+    ModSettings _settings;
+};
+
+}  // namespace mymod
+```
+
+Because `std::rename()` within the same directory is atomic on Android's filesystem, either the old valid config or the new valid config is **always** on disk — never a half-written file.
+
+</TabItem>
+</Tabs>
+
+---
+
+## Common Beginner Pitfalls
+
+### 1. Forgetting `virtual` on PC BSIPA Properties
+
+```csharp
+// WRONG: BSIPA's proxy cannot override a non-virtual property — edits never save!
+public int MilestoneInterval { get; set; } = 25;
+
+// RIGHT: public virtual lets IPA.Config.Generated intercept every write
+public virtual int MilestoneInterval { get; set; } = 25;
+```
+
+Always check your `UserData/<ModName>.json` file after toggling a setting during your first test run. If a property is missing from the JSON or reverts on restart, check for missing `virtual` (or a missing `Config.Changed()` call after mutating a collection).
+
+### 2. Writing to Disk on Every Slider Drag Tick
+
+Dragging a VR slider from `0` to `100` fires dozens of value updates per second. Writing JSON to disk on every single tick causes micro-stutters on PC and noticeable frame drops (plus flash wear) on Quest:
+
+- **On PC BSML:** Either omit `apply-on-change='true'` when users click an **Apply / OK** button, or if you want live preview while dragging, update your in-memory preview immediately and debounce the config write (for example, flushing after `0.25s` of inactivity or in `DidDeactivate`).
+- **On Quest BSML (`BSML::Lite::CreateSliderSetting`):** Use the `applyValueTime` parameter (e.g., `0.15f`–`0.25f` seconds) so the callback fires shortly **after** the user stops moving the slider handle instead of every frame.
+
+### 3. Thread-Unsafe Access from Background Threads
+
+Network listeners, audio capture threads, and BeatSaver download workers all run **off Unity's main thread**, while BSML UI callbacks run **on the main thread**:
+
+- **On PC:** BSIPA's file watcher can invoke `PluginConfig.OnReload()` on a **background thread**! Never touch Unity `GameObject`s, `TextMeshProUGUI`, or BSML UI controls directly inside `OnReload()`. Instead, validate/clamp values in `OnReload()`, raise a plain event, and marshal any UI updates onto Unity's main thread (see [Async, Tasks & Main-Thread Scheduling](/BeatSaber-Modding-Docs/core/async-and-threading/)).
+- **On Quest:** `config-utils` `GetValue()` / `SetValue()` is **not** designed for lock-free concurrent writes from arbitrary `std::thread`s. Either snapshot values into a `std::mutex`-protected struct (like `ConfigStore::snapshot()` above) or keep all `SetValue()` calls strictly on the main thread via `BSML::MainThreadScheduler::Schedule(...)`.
+
+### 4. Failing to Clamp User-Edited JSON Values
+
+Players *will* open your JSON file in Notepad and type `"MilestoneInterval": 0`, `"HudScale": -5`, or `"ServerUrl": ""`. Always clamp numeric ranges and validate strings inside `OnReload()` (PC) or `load()` (Quest) so an invalid config never causes a `DivideByZeroException` or places a UI panel 100 meters behind the player.
+
+---
+
+## Next Steps
+
+- See `PluginConfig` and `config-utils` wired into a live mod in [Your First Mod: End-to-End Walkthrough](/BeatSaber-Modding-Docs/getting-started/first-mod-walkthrough/).
+- Keep PC and Quest JSON files 100% compatible in [Cross-Platform Architecture](/BeatSaber-Modding-Docs/getting-started/cross-platform/).
+- Marshal background config reloads safely to UI in [Async, Tasks & Main-Thread Scheduling](/BeatSaber-Modding-Docs/core/async-and-threading/).

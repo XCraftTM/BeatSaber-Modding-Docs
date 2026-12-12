@@ -1,0 +1,470 @@
+---
+title: "Quest Custom Types & Coroutines"
+description: "Complete beginner-to-intermediate guide to Quest custom-types on Beat Saber 1.40.8 / Scotland2: DECLARE_CLASS_CODEGEN, IL2CPP interfaces, AutoRegister, C++20 Unity coroutines, and GC safety rules."
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+<span class="badge-quest">Quest C++20 / IL2CPP</span> <span class="badge-ver">Verified 1.40.8_7379</span>
+
+When you write a Beat Saber mod on PC in C#, creating a custom Unity component or menu screen is one line: `class MyComponent : MonoBehaviour`. On Meta Quest, however, Beat Saber runs on Unity's ahead-of-time **IL2CPP** runtime (`libil2cpp.so`), and your mod is compiled as native ARM64 C++20.
+
+This guide explains **why `custom-types` exists**, how to declare and register custom `MonoBehaviour`s, `HMUI::ViewController`s, and IL2CPP interfaces cleanly, and how to write crash-safe **Unity coroutines in C++20**.
+
+---
+
+## 1. Why `custom-types` Exists
+
+Plain C++ classes only exist in your `.so` library's native machine code. Unity's engine internals — `GameObject::AddComponent<T>()`, `HMUI::ViewController`, `HMUI::TableView::IDataSource`, `BSML::Register::RegisterMainMenu<T>()`, and Lapiz/Zenject — **cannot instantiate a plain C++ class** because they all ask IL2CPP for an **`Il2CppClass*`** runtime metadata table describing:
+
+- The class's base type (`MonoBehaviour`, `HMUI::ViewController`, `System::Object`) and implemented interfaces.
+- Every managed field's byte offset and IL2CPP type (so the **Boehm garbage collector** knows which fields contain managed references to scan).
+- Every method's signature and vtable slot (so Unity and C# code can call `DidActivate`, `Update`, `Initialize`, or `CellForIdx`).
+
+```mermaid
+flowchart LR
+    Cpp["C++ Header (DECLARE_CLASS_CODEGEN)"] --> Define["C++ Source (DEFINE_TYPE)"]
+    Define --> AutoReg["late_load: custom_types::Register::AutoRegister()"]
+    AutoReg --> Il2Cpp["Synthesizes Il2CppClass* + Fields + VTable"]
+    Il2Cpp --> Unity["Unity AddComponent / HMUI / BSML / Zenject"]
+```
+
+The **`custom-types`** library (`custom-types ^0.18.4` on Beat Saber `1.40.8_7379`) bridges this gap by generating real `Il2CppClass*` definitions at runtime and hooking IL2CPP's reflection/type lookups so Unity treats your C++ class identically to a compiled C# class.
+
+---
+
+## 2. Declaring a Custom `MonoBehaviour` or `HMUI::ViewController`
+
+Include `"custom-types/shared/macros.hpp"` in your header and wrap your class with `DECLARE_CLASS_CODEGEN(Namespace, ClassName, BaseClass)`.
+
+### Core `custom-types` Macros (Verified from `macros.hpp`)
+
+| Macro | Purpose | Key Notes |
+| --- | --- | --- |
+| `DECLARE_CLASS_CODEGEN(Ns, Name, Base)` | Declares an IL2CPP subclass inheriting a `bs-cordl` base class (e.g., `UnityEngine::MonoBehaviour` or `HMUI::ViewController`). | To inherit from *another* custom type you declared, use `DECLARE_CLASS_CUSTOM(Ns, Name, BaseCustom)`. |
+| `DECLARE_INSTANCE_FIELD(Type, name)` | Declares a public GC-aware IL2CPP field (zero-initialized by IL2CPP allocation). | Use **only** for IL2CPP/primitive types (`int`, `float`, `bool`, `StringW`, `ArrayW<T>`, `ListW<T>`, `UnityEngine::Object*`). Also has `DECLARE_INSTANCE_FIELD_PRIVATE`. |
+| `DECLARE_INSTANCE_FIELD_DEFAULT(Type, name, val)` | Declares a GC-aware IL2CPP field with a default value. | Default value **only runs if the C++ constructor is invoked** via `DECLARE_DEFAULT_CTOR()` or `INVOKE_CTOR()`! |
+| `DECLARE_DEFAULT_CTOR()` | Emits a 0-arg C# `.ctor` that runs `INVOKE_CTOR()` (C++ member initializers) + `INVOKE_BASE_CTOR(...)` and generates `Name::New_ctor()`. | Best default choice when your class has a 0-arg base constructor (like `MonoBehaviour` or `System::Object`). |
+| `DECLARE_CTOR(ctor, Args...)` | Declares a custom C# `.ctor` taking parameters and generates `Name::New_ctor(args...)`. | Call `INVOKE_CTOR();` inside your implementation if you have default field initializers or C++ members like `std::vector`. |
+| `DECLARE_SIMPLE_DTOR()` | Overrides `System.Object.Finalize` to invoke your C++ destructor `~ClassName()`. | **Essential** if your custom type stores plain C++ members (`std::string`, `std::vector`, `std::mutex`) so they do not leak when GC collects the object! |
+| `DECLARE_INSTANCE_METHOD(Ret, Name, Args...)` | Registers a non-override IL2CPP method visible to Unity reflection and BSML. | **Use this for Unity `MonoBehaviour` messages** (`Awake`, `Start`, `Update`, `LateUpdate`, `OnEnable`, `OnDisable`, `OnDestroy`). |
+| `DECLARE_OVERRIDE_METHOD_MATCH(Ret, Name, &Base::Method, Args...)` | Overrides a `virtual` C# method or interface method, verifying its signature against `bs-cordl` at compile time. | **Use this for `HMUI::ViewController` (`DidActivate`, `DidDeactivate`, `OnDestroy`)** and interface methods. |
+
+<Aside type="caution" title="DECLARE_INSTANCE_METHOD vs DECLARE_OVERRIDE_METHOD_MATCH">
+A very common beginner compiler error is trying to use `DECLARE_OVERRIDE_METHOD_MATCH` for `UnityEngine::MonoBehaviour::Update` or `Awake`. In Unity, `MonoBehaviour` does **not** declare virtual `Awake`/`Start`/`Update`/`OnDestroy` methods — Unity discovers them by name via reflection!
+- Inheriting **`UnityEngine::MonoBehaviour`** → use **`DECLARE_INSTANCE_METHOD(void, Update)`** and **`DECLARE_INSTANCE_METHOD(void, OnDestroy)`**.
+- Inheriting **`HMUI::ViewController`** → `DidActivate`, `DidDeactivate`, and `OnDestroy` **are** virtual methods on `HMUI::ViewController`, so use **`DECLARE_OVERRIDE_METHOD_MATCH`**.
+</Aside>
+
+### Example A: Custom `UnityEngine::MonoBehaviour`
+
+**`include/BannerPulseBehaviour.hpp`**
+
+```cpp
+#pragma once
+
+#include <string>
+
+#include "TMPro/TextMeshProUGUI.hpp"
+#include "UnityEngine/MonoBehaviour.hpp"
+#include "custom-types/shared/macros.hpp"
+
+DECLARE_CLASS_CODEGEN(MyMod, BannerPulseBehaviour, UnityEngine::MonoBehaviour) {
+    // Managed IL2CPP fields (GC-tracked)
+    DECLARE_INSTANCE_FIELD(TMPro::TextMeshProUGUI*, label);
+    DECLARE_INSTANCE_FIELD_DEFAULT(float, pulseSpeed, 3.0f);
+    DECLARE_INSTANCE_FIELD_DEFAULT(float, elapsed, 0.0f);
+
+    // Runs C++ default initializers + base constructor
+    DECLARE_DEFAULT_CTOR();
+    // Ensures plain C++ members below (like _cachedPrefix) are properly destroyed on Finalize
+    DECLARE_SIMPLE_DTOR();
+
+    // Unity lifecycle messages on MonoBehaviour use DECLARE_INSTANCE_METHOD
+    DECLARE_INSTANCE_METHOD(void, Awake);
+    DECLARE_INSTANCE_METHOD(void, Update);
+    DECLARE_INSTANCE_METHOD(void, OnDestroy);
+
+    // Plain C++ members live OUTSIDE DECLARE_INSTANCE_FIELD (never let IL2CPP GC scan std::string!)
+private:
+    std::string _cachedPrefix = "Combo: ";
+};
+```
+
+**`src/BannerPulseBehaviour.cpp`**
+
+```cpp
+#include "BannerPulseBehaviour.hpp"
+
+#include <cmath>
+#include <exception>
+
+#include "UnityEngine/Time.hpp"
+#include "UnityEngine/Transform.hpp"
+#include "UnityEngine/Vector3.hpp"
+#include "paper2_scotland2/shared/logger.hpp"
+
+// Required in exactly ONE .cpp file per custom type!
+DEFINE_TYPE(MyMod, BannerPulseBehaviour);
+
+void MyMod::BannerPulseBehaviour::Awake() {
+    elapsed = 0.0f;
+}
+
+void MyMod::BannerPulseBehaviour::Update() {
+    try {
+        elapsed += UnityEngine::Time::get_deltaTime();
+        float scale = 1.0f + 0.08f * std::sin(elapsed * pulseSpeed);
+        if (auto* tr = this->get_transform()) {
+            tr->set_localScale(UnityEngine::Vector3(scale, scale, scale));
+        }
+    } catch (const std::exception& e) {
+        Paper::Logger::fmtLog<Paper::LogLevel::ERR>("BannerPulseBehaviour::Update error: {}", e.what());
+    } catch (...) {
+    }
+}
+
+void MyMod::BannerPulseBehaviour::OnDestroy() {
+    label = nullptr;
+}
+```
+
+Once registered, attach it to any Unity `GameObject` just like in C#:
+
+```cpp
+auto* pulse = bannerGameObject->AddComponent<MyMod::BannerPulseBehaviour*>();
+pulse->label = myTextComponent;
+pulse->pulseSpeed = 4.0f;
+```
+
+### Example B: Custom `HMUI::ViewController`
+
+**`include/DemoViewController.hpp`**
+
+```cpp
+#pragma once
+
+#include "HMUI/CurvedTextMeshPro.hpp"
+#include "HMUI/ViewController.hpp"
+#include "custom-types/shared/macros.hpp"
+
+DECLARE_CLASS_CODEGEN(MyMod, DemoViewController, HMUI::ViewController) {
+    DECLARE_INSTANCE_FIELD(HMUI::CurvedTextMeshPro*, statusLabel);
+
+    // Virtual methods on HMUI::ViewController use DECLARE_OVERRIDE_METHOD_MATCH
+    DECLARE_OVERRIDE_METHOD_MATCH(
+        void,
+        DidActivate,
+        &HMUI::ViewController::DidActivate,
+        bool firstActivation,
+        bool addedToHierarchy,
+        bool screenSystemEnabling);
+
+    DECLARE_OVERRIDE_METHOD_MATCH(
+        void,
+        DidDeactivate,
+        &HMUI::ViewController::DidDeactivate,
+        bool removedFromHierarchy,
+        bool screenSystemDisabling);
+
+    DECLARE_OVERRIDE_METHOD_MATCH(
+        void,
+        OnDestroy,
+        &HMUI::ViewController::OnDestroy);
+};
+```
+
+In your `.cpp`, remember to call `DEFINE_TYPE(MyMod, DemoViewController);`, construct UI controls only when `firstActivation` is `true`, and wrap every override body in `try / catch (...)` so C++ exceptions never unwind into `libil2cpp.so`.
+
+---
+
+## 3. Implementing IL2CPP Interfaces (`DECLARE_CLASS_CODEGEN_INTERFACES`)
+
+When Unity, HMUI, or Lapiz/Zenject expects your custom class to implement one or more C# interfaces — such as `Zenject::IInitializable`, `System::IDisposable`, or `HMUI::TableView::IDataSource` — use **`DECLARE_CLASS_CODEGEN_INTERFACES`**, passing each interface as its **`bs-cordl` pointer type** (e.g., `Zenject::IInitializable*`):
+
+### Example A: Lapiz Zenject Service (`Zenject::IInitializable` + `System::IDisposable`)
+
+```cpp
+#pragma once
+
+#include "System/IDisposable.hpp"
+#include "System/Object.hpp"
+#include "Zenject/IInitializable.hpp"
+#include "custom-types/shared/macros.hpp"
+
+DECLARE_CLASS_CODEGEN_INTERFACES(
+    MyMod,
+    SessionLifecycleService,
+    System::Object,
+    Zenject::IInitializable*,
+    System::IDisposable*) {
+    DECLARE_DEFAULT_CTOR();
+
+    DECLARE_OVERRIDE_METHOD_MATCH(void, Initialize, &Zenject::IInitializable::Initialize);
+    DECLARE_OVERRIDE_METHOD_MATCH(void, Dispose, &System::IDisposable::Dispose);
+};
+```
+
+### Example B: Custom Table Data Source (`HMUI::TableView::IDataSource`)
+
+In Beat Saber `1.40.8`, `HMUI::TableView::IDataSource` requires three verified methods (`CellSize(int idx)`, `NumberOfCells()`, and `CellForIdx(HMUI::TableView*, int)`):
+
+```cpp
+#pragma once
+
+#include "HMUI/TableCell.hpp"
+#include "HMUI/TableView.hpp"
+#include "UnityEngine/MonoBehaviour.hpp"
+#include "custom-types/shared/macros.hpp"
+
+DECLARE_CLASS_CODEGEN_INTERFACES(
+    MyMod,
+    SimpleListDataSource,
+    UnityEngine::MonoBehaviour,
+    HMUI::TableView::IDataSource*) {
+    DECLARE_INSTANCE_FIELD(HMUI::TableView*, tableView);
+    DECLARE_DEFAULT_CTOR();
+
+    DECLARE_OVERRIDE_METHOD_MATCH(float, CellSize, &HMUI::TableView::IDataSource::CellSize, int idx);
+    DECLARE_OVERRIDE_METHOD_MATCH(int, NumberOfCells, &HMUI::TableView::IDataSource::NumberOfCells);
+    DECLARE_OVERRIDE_METHOD_MATCH(
+        HMUI::TableCell*,
+        CellForIdx,
+        &HMUI::TableView::IDataSource::CellForIdx,
+        HMUI::TableView* tableView,
+        int idx);
+
+public:
+    // Helper cast: C++ does not auto-generate conversion operators for IL2CPP interfaces
+    HMUI::TableView::IDataSource* asDataSource() noexcept {
+        return reinterpret_cast<HMUI::TableView::IDataSource*>(this);
+    }
+};
+```
+
+<Aside type="note" title="Casting Custom Types to Their Interface Pointer">
+`DECLARE_CLASS_CODEGEN_INTERFACES` registers the interface in **IL2CPP's runtime metadata**, not in C++ multiple inheritance. When passing your custom object to a method expecting `HMUI::TableView::IDataSource*` (for example, `tableView->SetDataSource(dataSource->asDataSource(), true)`), cast via `reinterpret_cast<HMUI::TableView::IDataSource*>(this)`.
+</Aside>
+
+---
+
+## 4. Defining & Registering Types (`DEFINE_TYPE` & `AutoRegister`)
+
+Declaring a class in a header is only half the setup — two runtime pieces make it visible to IL2CPP:
+
+<Steps>
+
+1. **Add `DEFINE_TYPE(Namespace, ClassName);` in exactly ONE `.cpp` file** for every declared custom type:
+   ```cpp
+   // src/DemoViewController.cpp
+   #include "DemoViewController.hpp"
+
+   DEFINE_TYPE(MyMod, DemoViewController);
+   ```
+   `DEFINE_TYPE` instantiates the static `___TypeRegistration` object whose constructor appends your class to `custom_types::Register`'s pending list when your `.so` loads.
+
+2. **Call `custom_types::Register::AutoRegister();` inside `late_load()`** (right after `il2cpp_functions::Init()` and **before** `BSML::Init()`, `INSTALL_HOOK`, or any `AddComponent` / `New_ctor` call):
+   ```cpp
+   #include "bsml/shared/BSML.hpp"
+   #include "custom-types/shared/register.hpp"
+   #include "scotland2/shared/modloader.h"
+
+   extern "C" __attribute__((visibility("default"))) void late_load() {
+       il2cpp_functions::Init();
+       custom_types::Register::AutoRegister();  // Registers every DEFINE_TYPE class with IL2CPP!
+       BSML::Init();
+
+       // Now safe to register BSML ViewControllers and install hooks
+       BSML::Register::RegisterMainMenu<MyMod::DemoViewController*>(
+           "Demo Screen", "My Mod", "Open demo screen");
+   }
+   ```
+
+</Steps>
+
+<Aside type="danger" title="Never Forget AutoRegister()!">
+If you forget to call `custom_types::Register::AutoRegister()` — or call `AddComponent<MyType*>()`, `New_ctor()`, or `csTypeOf(MyType*)` **before** `AutoRegister()` runs — `___TypeRegistration::klass_ptr` is still `nullptr`. `AddComponent` will silently fail or crash immediately with `SIGSEGV` inside `libil2cpp.so`.
+</Aside>
+
+---
+
+## 5. Unity Coroutines in C++20
+
+Unity coroutines let you run multi-frame logic (fade animations, delayed popups, staggered spawning) cleanly on Unity's main thread without blocking rendering. `custom-types` maps **C++20 coroutines** (`co_yield` / `co_return`) directly onto IL2CPP `System.Collections.IEnumerator`!
+
+### Coroutine Building Blocks (Verified from `coroutine.hpp`)
+
+- **Header:** `#include "custom-types/shared/coroutine.hpp"`
+- **Return type:** `custom_types::Helpers::Coroutine`
+- **Yield until next frame:** `co_yield nullptr;`
+- **Yield for N seconds (scaled game time):**
+  ```cpp
+  co_yield reinterpret_cast<System::Collections::IEnumerator*>(
+      UnityEngine::WaitForSeconds::New_ctor(1.5f));
+  ```
+- **Yield for N real-world seconds (ignores pause/timeScale):**
+  ```cpp
+  co_yield reinterpret_cast<System::Collections::IEnumerator*>(
+      UnityEngine::WaitForSecondsRealtime::New_ctor(1.5f));
+  ```
+- **Yield until end of current frame:**
+  ```cpp
+  co_yield reinterpret_cast<System::Collections::IEnumerator*>(
+      UnityEngine::WaitForEndOfFrame::New_ctor());
+  ```
+- **Yield a nested coroutine:**
+  ```cpp
+  co_yield custom_types::Helpers::CoroutineHelper::New(ChildRoutine());
+  ```
+- **Exit early:** `co_return;`
+- **Start on any active `MonoBehaviour`:**
+  ```cpp
+  monoBehaviour->StartCoroutine(
+      custom_types::Helpers::CoroutineHelper::New(MyRoutine(target, 2.0f)));
+  // Shorthand alias provided in coroutine.hpp:
+  // monoBehaviour->StartCoroutine(custom_types::Helpers::new_coro(MyRoutine(target, 2.0f)));
+  ```
+
+<Aside type="note" title="Use co_yield, Never co_await">
+In `custom-types`, `generator_promise::await_transform` is intentionally `= delete`. Unity coroutines drive a state machine via `IEnumerator.MoveNext()` / `Current`, which maps to **`co_yield`** and **`co_return`** — not `co_await`.
+</Aside>
+
+### Complete, Crash-Safe Coroutine Example
+
+Notice how every Unity pointer is wrapped in `UnityW<T>` (or `SafePtrUnity<T>`), checked **after every `co_yield`**, and guarded with `try / catch (...)`:
+
+```cpp
+#include <algorithm>
+#include <exception>
+#include <string>
+
+#include "System/Collections/IEnumerator.hpp"
+#include "TMPro/TextMeshProUGUI.hpp"
+#include "UnityEngine/Color.hpp"
+#include "UnityEngine/MonoBehaviour.hpp"
+#include "UnityEngine/Time.hpp"
+#include "UnityEngine/WaitForSeconds.hpp"
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+#include "custom-types/shared/coroutine.hpp"
+#include "paper2_scotland2/shared/logger.hpp"
+
+namespace MyMod {
+
+// Notice: pass UnityW<T> (or SafePtrUnity<T>) by value, NEVER a raw T* pointer!
+custom_types::Helpers::Coroutine ShowAndFadeMilestone(
+    UnityW<TMPro::TextMeshProUGUI> text,
+    std::string message,
+    float holdSeconds,
+    float fadeSeconds) {
+    try {
+        // 1. Validate before touching Unity
+        if (!text) co_return;
+
+        text->set_text(message);
+        UnityEngine::Color color = text->get_color();
+        color.a = 1.0f;
+        text->set_color(color);
+
+        // 2. Suspend for `holdSeconds` without blocking Unity's render loop
+        co_yield reinterpret_cast<System::Collections::IEnumerator*>(
+            UnityEngine::WaitForSeconds::New_ctor(holdSeconds));
+
+        // CRITICAL: The song may have ended or the scene unloaded while we waited!
+        // Re-check `if (!text)` (checks both nullptr AND Unity's m_CachedPtr) after EVERY co_yield!
+        if (!text) co_return;
+
+        // 3. Smoothly fade alpha over multiple frames
+        float elapsed = 0.0f;
+        while (elapsed < fadeSeconds) {
+            elapsed += UnityEngine::Time::get_deltaTime();
+            float alpha = 1.0f - std::min(1.0f, elapsed / fadeSeconds);
+
+            color = text->get_color();
+            color.a = alpha;
+            text->set_color(color);
+
+            // Yield one frame
+            co_yield nullptr;
+
+            // Re-validate again on the next frame!
+            if (!text) co_return;
+        }
+
+        text->set_text("");
+    } catch (const std::exception& e) {
+        Paper::Logger::fmtLog<Paper::LogLevel::ERR>("ShowAndFadeMilestone error: {}", e.what());
+    } catch (...) {
+    }
+}
+
+void triggerMilestonePopup(
+    UnityEngine::MonoBehaviour* host,
+    TMPro::TextMeshProUGUI* text,
+    int combo) {
+    if (!host || !text) return;
+
+    std::string msg = std::to_string(combo) + "x COMBO!";
+    host->StartCoroutine(
+        custom_types::Helpers::CoroutineHelper::New(
+            ShowAndFadeMilestone(UnityW<TMPro::TextMeshProUGUI>(text), std::move(msg), 1.0f, 0.5f)));
+}
+
+}  // namespace MyMod
+```
+
+### Coroutine Safety Rules (Memorize These!)
+
+1. **Re-check Unity liveness after EVERY `co_yield`:** Between frames, the player can quit the level, dismiss a menu, or soft-restart Beat Saber. Unity frees the native C++ object and zeroes `m_CachedPtr`. Checking `if (!unityWrapper)` (where `unityWrapper` is `UnityW<T>` or `SafePtrUnity<T>`) safely detects both `nullptr` and destroyed Unity objects.
+2. **Never hold references (`const std::string&`) to temporary caller stack variables:** A coroutine suspends and returns to the caller on its first `co_yield`, destroying the caller's stack frame! Pass `std::string`, `UnityW<T>`, `SafePtrUnity<T>`, `SafePtr<T>`, and primitives **by value** into coroutine functions.
+3. **Only start coroutines on an active `MonoBehaviour`:** Calling `StartCoroutine` on an inactive `GameObject` logs a Unity error and never runs. If you just need a simple delayed callback or predicate wait without owning a `MonoBehaviour`, `BSML::MainThreadScheduler::ScheduleAfterTime(...)` and `ScheduleUntil(...)` are often even simpler (see [Async, Tasks & Main-Thread Scheduling](/BeatSaber-Modding-Docs/core/async-and-threading/)).
+
+---
+
+## 6. Common Pitfalls & Quick Troubleshooting
+
+### 1. Putting `std::string` or `std::vector` Inside `DECLARE_INSTANCE_FIELD`
+
+```cpp
+// WRONG! IL2CPP's GC and field registrator expect IL2CPP types, NOT STL containers!
+DECLARE_INSTANCE_FIELD(std::string, playerName);      // Compile error or GC corruption!
+DECLARE_INSTANCE_FIELD(std::vector<int>, scores);     // Compile error or GC corruption!
+
+// RIGHT (Option A): Use IL2CPP managed types inside DECLARE_INSTANCE_FIELD
+DECLARE_INSTANCE_FIELD(StringW, playerName);
+DECLARE_INSTANCE_FIELD(ListW<int>, scores);
+
+// RIGHT (Option B): Keep pure C++ STL members OUTSIDE DECLARE_INSTANCE_FIELD
+// and include DECLARE_DEFAULT_CTOR() + DECLARE_SIMPLE_DTOR()!
+DECLARE_DEFAULT_CTOR();
+DECLARE_SIMPLE_DTOR();
+private:
+    std::string _playerName;
+    std::vector<int> _scores;
+```
+
+Remember: `DECLARE_INSTANCE_FIELD` exists so IL2CPP metadata knows where **managed GC references** live (and so BSML XML attributes like `id="myField"` can bind to them). Pure C++ types like `std::string`, `std::vector`, and `std::mutex` belong as normal C++ fields paired with `DECLARE_DEFAULT_CTOR()` (or `INVOKE_CTOR()`) and `DECLARE_SIMPLE_DTOR()`.
+
+### 2. Forgetting `DEFINE_TYPE(Namespace, ClassName)`
+
+**Symptom:** Linker errors like `undefined reference to MyMod::MyClass::___TypeRegistration::klass_ptr` or `size()`.
+**Fix:** Add `DEFINE_TYPE(MyMod, MyClass);` at global scope inside exactly one `.cpp` file (never inside a `.hpp` header, which would create duplicate symbols).
+
+### 3. Instantiating Before `AutoRegister()`
+
+**Symptom:** `AddComponent<MyClass*>()` returns `nullptr`, `New_ctor()` crashes with `SIGSEGV`, or `BSML::Register::RegisterMainMenu<MyView*>()` fails at boot.
+**Fix:** Ensure `custom_types::Register::AutoRegister();` runs inside `late_load()` **after** `il2cpp_functions::Init()` and **before** any BSML registration, hook installation, or `New_ctor()` call — and never touch `custom-types` inside `setup(CModInfo*)` or an early mod (`modFiles`).
+
+### 4. Storing Non-Unity Managed Objects in Plain C++ Members Without `SafePtr<T>`
+
+If you store an IL2CPP object pointer (`GlobalNamespace::BeatmapLevel*`, `System::Action*`, `StringW`) as a **normal** C++ member (outside `DECLARE_INSTANCE_FIELD`), IL2CPP's Boehm GC **cannot see it** and may collect it mid-frame. Either:
+- Declare it with `DECLARE_INSTANCE_FIELD(Type, name)` (so IL2CPP's GC scans it automatically), **or**
+- Wrap it in `SafePtr<T>` / `SafePtrUnity<T>` (and add `DECLARE_DEFAULT_CTOR()` + `DECLARE_SIMPLE_DTOR()` so the GC handle is acquired and released cleanly).
+
+---
+
+## Next Steps
+
+- Master all seven Quest IL2CPP crash traps in [Quest IL2CPP Stability & Crash Prevention](/BeatSaber-Modding-Docs/core/quest-il2cpp-safety/).
+- Build complete Quest menus with `HMUI::ViewController` + `BSML::Lite` in [BSML Fundamentals (PC & Quest)](/BeatSaber-Modding-Docs/bsml/fundamentals/).
+- Combine `custom-types` with `BSML::MainThreadScheduler` in [Async, Tasks & Main-Thread Scheduling](/BeatSaber-Modding-Docs/core/async-and-threading/).
+- Check verified Quest `bs-cordl` APIs for [`HMUI.ViewController`](/BeatSaber-Modding-Docs/api/game-ui/hmui-viewcontroller/) and [`HMUI.TableView`](/BeatSaber-Modding-Docs/api/game-ui/hmui-tableview/).

@@ -1,0 +1,258 @@
+---
+title: PC Testing, FPFC, HotReload & Runtime Inspectors
+description: Fast PC Beat Saber 1.40.8+ modding workflow — flat-screen FPFC launch flags, live BSIPA log tailing, BSML [HotReload], inspecting live Unity scenes with Runtime Unity Editor / UnityExplorer, optional C# debugging, and a pre-release test checklist.
+---
+
+import { Aside, Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Putting on a VR headset, picking up controllers, clicking through three menus, spotting a misaligned button, taking the headset off, recompiling, and repeating is the fastest way to burn out while modding Beat Saber.
+
+On PC, you can do **90% of your daily development and debugging directly on your desktop monitor** using four tools together: **`fpfc` flat-screen mode**, **live BSIPA log tailing**, **BSML `[HotReload]`**, and a **runtime Unity scene inspector**.
+
+---
+
+## Launching Without a Headset (`fpfc` & Dev Launch Flags)
+
+Beat Saber ships with a built-in **First-Person Flying Controller (`fpfc`)** mode that runs the full game in a standard desktop window—no VR headset, SteamVR, or Oculus/Meta Link runtime required.
+
+### Useful Launch Arguments
+
+| Flag | Leading Dashes? | What It Does |
+| --- | --- | --- |
+| `fpfc` | **None!** (literal `fpfc`) | Launches Beat Saber in desktop First-Person Flying Controller mode instead of initializing a VR headset. |
+| `--verbose` | Double (`--`) | Enables BSIPA `Debug`-level logging and opens BSIPA's live console window alongside the game (configurable in `UserData/Beat Saber IPA.json`). |
+| `--debug` | Double (`--`) | Enables Unity / BSIPA debug-mode hooks and richer diagnostic output when attaching a managed debugger or investigating loader/patch issues. |
+
+<Aside type="tip" title="Watch the Dashes on fpfc!">
+Beat Saber checks for literal `fpfc` with **no dashes**, while BSIPA flags use double dashes (`--verbose`, `--debug`). Typing `--fpfc` by habit is a classic mistake that causes Beat Saber to ignore the flag and try to launch VR!
+</Aside>
+
+### FPFC Controls Quick Reference
+
+| Input | Action in `fpfc` |
+| --- | --- |
+| **Mouse move** | Look around and aim the center virtual UI laser pointer. |
+| **`W` / `A` / `S` / `D`** | Fly forward, left, backward, and right around the menu or gameplay stage. |
+| **Left-click** | Trigger / click the UI button aimed at by the laser pointer. |
+| **Right-click** | Secondary button / hold interaction (useful for dragging or alternating saber/pointer actions, depending on context and FPFC helper mods). |
+| **Mouse wheel (Scroll)** | Scroll `HMUI.ScrollView` and `HMUI.TableView` lists (such as the song list or mod settings) and adjust distance/pointer depth. |
+| **`Esc` / `Alt+Tab`** | Pause gameplay (`Esc`) or release cursor lock (`Alt+Tab`). Installing the lightweight community mod **`FPFCEscape`** lets you press **`Esc`** in menus to cleanly unlock and relock the cursor—essential when clicking inside runtime Unity inspectors or your IDE! |
+
+### How to Configure Launch Flags
+
+Keep a dedicated **Dev** Beat Saber 1.40.8 instance if you use BSManager so your normal VR install stays clean and untouched.
+
+<Tabs>
+  <TabItem label="BSManager (Recommended)">
+1. Select your **1.40.8** instance in BSManager.
+2. Open the launch-options panel (sliders/gear icon next to **Launch**).
+3. Toggle **FPFC** and **Verbose / Debug** on (or enter `fpfc --verbose` in custom launch arguments).
+4. Click **Launch**—BSManager passes the flags automatically without touching your Steam settings.
+  </TabItem>
+  <TabItem label="Steam Launch Options">
+1. Right-click **Beat Saber** in Steam and choose **Properties**.
+2. Under **General -> Launch Options**, enter:
+   ```text
+   fpfc --verbose
+   ```
+3. Remember to remove `fpfc` before launching Beat Saber normally in VR.
+  </TabItem>
+  <TabItem label="Quick .bat / Shortcut">
+Create a small `launch_fpfc.bat` file in your dev workspace (or a desktop shortcut) so you never have to keep editing Steam options:
+
+```bat
+@echo off
+set "BEATSABER_DIR=C:\Program Files (x86)\Steam\steamapps\common\Beat Saber"
+start "" "%BEATSABER_DIR%\Beat Saber.exe" fpfc --verbose
+```
+
+Or launch directly from a PowerShell terminal:
+
+```powershell
+& "$env:BEATSABER_DIR\Beat Saber.exe" fpfc --verbose
+```
+  </TabItem>
+</Tabs>
+
+### Reading BSIPA Logs Live
+
+Every run of PC Beat Saber writes a full BSIPA log under `<BeatSaberDir>\Logs\` and automatically updates `<BeatSaberDir>\Logs\_latest.log` to point at the active session (per-mod logs also appear under `<BeatSaberDir>\Logs\<ModName>\`).
+
+Instead of hunting for `.log` files in Explorer after every crash, keep a terminal split open and stream `_latest.log` live in PowerShell:
+
+```powershell
+# Stream the last 60 lines and follow new log entries in real time
+Get-Content "$env:BEATSABER_DIR\Logs\_latest.log" -Wait -Tail 60
+```
+
+To cut through startup noise and watch only your mod plus errors and exceptions:
+
+```powershell
+Get-Content "$env:BEATSABER_DIR\Logs\_latest.log" -Wait |
+    Select-String -Pattern "MyMod|ERROR|CRITICAL|Exception"
+```
+
+<Aside type="caution" title="FPFC Does Not Replace a Real VR Pass!">
+`fpfc` is unbeatable for rapid iteration, but **always put on a real VR headset before releasing your mod**. A flat desktop monitor hides four major VR issues:
+- **Eye-level scale & depth**: Text that looks crisp on a 27" monitor can feel uncomfortably close, tiny, or hard to read in stereo 3D.
+- **Curved canvas comfort**: Beat Saber's native `ScreenSystem` curves around the player; floating panels placed at the wrong Z-depth or angle can clip into native screens or strain the eyes.
+- **Controller grab handles**: Positioning, dragging, and rotating a BSML `FloatingScreen` handle behaves very differently with 6DoF controllers than with a desktop mouse.
+- **Laser raycast feel**: Small buttons, tight padding, and VR keyboard ergonomics feel easy with a steady mouse pointer but frustrating with a naturally moving VR hand.
+</Aside>
+
+---
+
+## Live UI Editing with BSML `[HotReload]`
+
+Tuning BSML padding, spacing, colors, font sizes, and layout containers by rebuilding and restarting Beat Saber every time is painfully slow. PC BSML solves this with the **`[HotReload]`** attribute on any [`BSMLAutomaticViewController`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-viewcontrollers-bsmlautomaticviewcontroller/).
+
+```csharp
+using BeatSaberMarkupLanguage.Attributes;
+using BeatSaberMarkupLanguage.ViewControllers;
+
+namespace MyMod.UI
+{
+    [ViewDefinition("MyMod.UI.MyView.bsml")]
+    [HotReload(RelativePathToLayout = @"..\UI\MyView.bsml")]
+    internal sealed class MyViewController : BSMLAutomaticViewController
+    {
+        [UIValue("header-text")]
+        private string HeaderText => "My Mod Settings";
+    }
+}
+```
+
+### How `RelativePathToLayout` Works
+
+`[HotReload]` uses the C# compiler's `[CallerFilePath]` attribute to remember the folder containing the `.cs` file on your dev machine, and resolves `RelativePathToLayout` **relative to that `.cs` file's directory**:
+
+- If `MyViewController.cs` is in `MyMod/Views/MyViewController.cs` and the template is in `MyMod/UI/MyView.bsml`, use `RelativePathToLayout = @"..\UI\MyView.bsml"`.
+- If both files sit side-by-side in `MyMod/UI/`, use `RelativePathToLayout = @"MyView.bsml"`.
+
+While Beat Saber is running and your `ViewController` is visible on screen:
+
+1. Edit `MyView.bsml` in Visual Studio, Rider, or VS Code.
+2. Press **`Ctrl+S`**.
+3. BSML's file watcher detects the save, tears down the previous parsed children, and immediately re-parses the updated `.bsml` live in the Beat Saber window—usually in under half a second!
+
+### What Reloads Live vs. What Needs a Rebuild
+
+| Change | Instant `[HotReload]`? | Notes |
+| --- | --- | --- |
+| Tags, nesting, `pad-*`, `spacing`, `pref-width`, `pref-height`, `font-size`, colors, `bg`, static text | **Yes** | Just save the `.bsml` file and look at Beat Saber. |
+| Rewiring existing `[UIValue]` / `[UIAction]` / `[UIComponent]` bindings | **Yes** | As long as the C# member already exists on the ViewController. |
+| Adding brand-new C# properties, click handlers, or config fields | **No** | Requires compiling the updated DLL and restarting Beat Saber. |
+
+<Aside type="tip" title="Safe in Release Builds (or Gate With #if DEBUG)">
+On a player's computer where your local source path does not exist, BSML automatically ignores `[HotReload]` and loads the compiled `[ViewDefinition]` embedded resource instead. If you prefer not to embed local dev paths in release assemblies at all, wrap the attribute in `#if DEBUG`:
+
+```csharp
+[ViewDefinition("MyMod.UI.MyView.bsml")]
+#if DEBUG
+[HotReload(RelativePathToLayout = @"..\UI\MyView.bsml")]
+#endif
+internal sealed class MyViewController : BSMLAutomaticViewController { }
+```
+</Aside>
+
+---
+
+## Inspecting Live Unity Scenes (Runtime Unity Editor & UnityExplorer)
+
+When a UI element vanishes off-screen, refuses to register clicks, or stretches to twice the expected width, guessing in code wastes hours. A **runtime Unity scene inspector** gives you a live Unity Editor-style Hierarchy and Inspector overlay right inside running Beat Saber!
+
+### Why Runtime Inspectors Are a Modding Superpower
+
+With an inspector open inside `fpfc`, you can:
+
+- **Browse the live `ScreenSystem` hierarchy**: Expand `Wrapper -> MenuCore -> UI -> ScreenSystem` to see `MainScreen`, `LeftScreen`, `RightScreen`, `TopScreen`, and `BottomScreen`, plus every active `ViewController` nested underneath them.
+- **Inspect exact `RectTransform` geometry**: Check `anchoredPosition`, `sizeDelta`, `anchorMin`, `anchorMax`, `pivot`, and world scale without printing 15 debug log lines.
+- **Fix "unclickable button" bugs in 10 seconds**: Walk up the parent chain looking for `CanvasGroup.blocksRaycasts == false`, `CanvasGroup.interactable == false`, a missing `VRGraphicRaycaster` / `HMUI.Touchable`, or an invisible sibling `ImageView` with `raycastTarget = true` sitting on top of your button and absorbing the laser!
+- **Tune `LayoutGroup` settings live**: Toggle `childControlWidth`, `childForceExpandWidth`, `padding`, `spacing`, and `ContentSizeFitter` live on your running panel until it looks pixel-perfect, then copy those exact settings back into your `.bsml` (see [Layout System & Sizing Pitfalls](/BeatSaber-Modding-Docs/bsml/layouts-and-pitfalls/)).
+- **Inspect `DontDestroyOnLoad` & runtime singletons**: Verify whether your Zenject-bound `MonoBehaviour`, `FloatingScreen`, or audio object cleaned up properly after leaving a song or dismissing a FlowCoordinator.
+
+### Choosing & Installing an Inspector Safely
+
+Two runtime inspectors are widely used in Beat Saber PC modding:
+
+| Tool | Strengths | Default Toggle Key |
+| --- | --- | --- |
+| **Runtime Unity Editor (RUE)** | Lightweight, fast scene hierarchy & component inspector, built-in C# REPL; very popular across the Beat Saber modding community. | `F12` (configurable) |
+| **UnityExplorer** (Mono / BSIPA build) | Rich object explorer, live **Mouse Inspect** (hover over any UI element or 3D mesh to jump straight to its `GameObject`), C# console, and `Hook` / search tools. | `F7` (configurable) |
+
+<Aside type="caution" title="Dev Profiles Only — Disable Before Normal Play or Profiling!">
+Runtime inspectors inject overlays, hook input, and walk Unity's object graph. **Never leave Runtime Unity Editor or UnityExplorer enabled during regular VR play, score chasing, or framerate benchmarking**, and never list them as dependencies in your mod's `manifest.json`. Keep them inside a dedicated BSManager **Dev** instance (or move their DLLs out of `Plugins/` when finished).
+</Aside>
+
+### Walkthrough: Copying a Native Beat Saber Button or Panel Setup
+
+Want your custom panel to look indistinguishable from Beat Saber's native UI? Inspect a real vanilla widget live before writing a single line of layout code:
+
+<Steps>
+1. **Launch your Dev profile in `fpfc`** (ideally with `FPFCEscape` installed so `Esc` frees your mouse cursor) and navigate to a screen containing the native style you want—for instance, Solo song selection (`StandardLevelDetailViewController`) or the Gameplay Pause menu.
+2. **Open the inspector** (`F12` in RUE or `F7` in UnityExplorer).
+3. **Locate the widget in the hierarchy**:
+   - In **UnityExplorer**, turn on **Mouse Inspect -> UI**, hover your cursor over the native button (e.g., the **Play** button or a tab bar), and click to jump directly to its `GameObject`.
+   - In **RUE**, expand `Wrapper/MenuCore/UI/ScreenSystem/MainScreen` (or search for `PlayButton`, `ActionButton`, or `StandardLevelDetailView`).
+4. **Inspect the component stack**:
+   - Check the button's `RectTransform` (`sizeDelta` width/height, anchors, pivot).
+   - Expand its `BG` child to read its [`HMUI.ImageView`](/BeatSaber-Modding-Docs/api/game-ui/hmui-imageview/) properties: sprite name (e.g., `RoundRect10`), `_skew`, `_gradient`, `_color0`, and `_color1`.
+   - Expand its `Content/Text` child to read its `CurvedTextMeshPro` font size, alignment, and margins.
+   - Check the parent's `HorizontalLayoutGroup` or `VerticalLayoutGroup` for exact `padding` and `spacing`.
+5. **Experiment live, then transfer to code**: Change spacing, padding, or colors directly in the inspector to preview variations immediately, then port the verified numbers into your `.bsml` or C# code (see [Reusing Native Beat Saber UI & FlowCoordinators](/BeatSaber-Modding-Docs/bsml/native-ui-reuse/)).
+</Steps>
+
+---
+
+## Attaching a C# Debugger (Optional Debug Unity Player)
+
+Most bugs can be solved quickly with `SiraLog` / `IPA.Logging` and a runtime inspector. When you hit a subtle race condition, an async state bug, or a tricky Harmony patch where stepping line-by-line is faster than adding print statements, you can attach **Visual Studio** or **JetBrains Rider** directly to PC Beat Saber.
+
+### How Unity Managed Debugging Works
+
+Beat Saber ships with Unity's **Release** runtime (`UnityPlayer.dll`), which disables the Mono soft debugger for performance. To enable breakpoints, you temporarily swap in the **Development Player** runtime matching Beat Saber 1.40.8's exact Unity version inside a separate dev copy of the game:
+
+<Steps>
+1. **Confirm Beat Saber's exact Unity version**: Right-click `<BeatSaberDir>\UnityPlayer.dll` (or `Beat Saber.exe`) -> **Properties -> Details** and note the exact **Product version** (e.g., `2022.3.x`).
+2. **Generate and deploy `.pdb` symbols for your mod**: In your `.csproj`, keep `<DebugType>portable</DebugType>` and copy `YourMod.pdb` alongside `YourMod.dll` in `Plugins/` (the `.csproj` template in [PC Mod Setup](/BeatSaber-Modding-Docs/getting-started/pc-setup/) does this automatically).
+3. **Prepare a separate Dev Beat Saber copy**: Back up the stock `UnityPlayer.dll` (and `WinPixEventRuntime.dll` if present) and replace it with the matching Unity Editor's `Windows64Player` **Development** `UnityPlayer.dll` (`<UnityEditor>\Editor\Data\PlaybackEngines\WindowsStandaloneSupport\Variations\win64_player_development_mono\`).
+4. **Enable player debugging in `boot.config`**: Open `<BeatSaberDir>\Beat Saber_Data\boot.config` in a text editor and add:
+   ```ini
+   player-connection-debug=1
+   ```
+   (You can also add `wait-for-managed-debugger=1` temporarily if you need to catch a crash inside `[Init]` before the menu loads.)
+5. **Launch Beat Saber (`fpfc --debug --verbose`) and attach your IDE**:
+   - **Visual Studio**: `Debug -> Attach Unity Debugger` -> select the Beat Saber process.
+   - **JetBrains Rider**: `Run -> Attach to Unity Process...` -> select Beat Saber.
+   - Set a breakpoint in your C# mod code and trigger it in-game!
+</Steps>
+
+<Aside type="caution" title="Keep Debug Players Strictly Local">
+Never swap `UnityPlayer.dll` on your main VR install—always use a dedicated dev copy—and **never redistribute** Unity Editor or `UnityPlayer.dll` binaries. Also expect slightly slower frame times while the Development Player and debugger are attached.
+</Aside>
+
+---
+
+## Pre-Release Testing Checklist
+
+Before cutting a release `.zip` (see [Packaging (.zip & Scotland2 .qmod)](/BeatSaber-Modding-Docs/testing/packaging/)), run through this 5-minute verification pass on your PC build:
+
+- [ ] **Clean first-launch (no existing config)**: Delete `UserData\YourMod.json` (and any cached mod directory under `UserData\`), launch Beat Saber, and confirm your mod creates clean defaults without throwing `NullReferenceException` or showing blank settings (see [Configuration & Persistence](/BeatSaber-Modding-Docs/getting-started/config-and-persistence/)).
+- [ ] **Full scene transition cycle**: Walk through **Main Menu -> Solo -> Start Level -> Pause -> Resume -> Pause -> Quit to Menu -> Solo (finish or fail) -> Results -> Main Menu -> Multiplayer** (plus opening and backing out of any custom FlowCoordinator or settings tab). Confirm zero duplicate buttons, zero stuck overlays, and zero lingering event handlers.
+- [ ] **Soft restart & BSIPA disable test**: Trigger a soft restart (for example, changing a graphics setting that restarts the menu) and test disabling your mod in BSIPA. Confirm `[OnDisable]` / `IDisposable` tears down all Harmony/Affinity patches, removes BSML menu buttons and tabs cleanly, and does not leave orphaned UI objects.
+- [ ] **Score submission audit**:
+  - If your mod alters gameplay rules, notes, sabers, hitboxes, speed, or fail behavior, confirm it calls SiraUtil's [`Submission.DisableScoreSubmission(...)`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-submissions-submission/) cleanly during affected sessions.
+  - If your mod is purely cosmetic or informational, verify you do **not** accidentally disable score submission (see [Counters+, BetterSongSearch & Score Submission](/BeatSaber-Modding-Docs/integrations/ecosystem-mods/)).
+- [ ] **Zero-error log audit**: Inspect `<BeatSaberDir>\Logs\_latest.log` after your entire test run and search for `ERROR`, `CRITICAL`, `Exception`, and your mod's name. Confirm zero unhandled exceptions, zero Harmony patch warnings, and zero per-frame log spam.
+- [ ] **Real VR headset pass**: Disable runtime inspectors, remove `fpfc`, put on your headset, and verify UI scale, curved-canvas comfort, floating-screen grab handles, laser raycast accuracy, and steady frame pacing.
+
+## Related Guides
+
+- [Exploring Beat Saber's Code (ILSpy, dnSpy & bs-cordl)](/BeatSaber-Modding-Docs/testing/exploring-game-code/)
+- [BSML Fundamentals (PC & Quest)](/BeatSaber-Modding-Docs/bsml/fundamentals/)
+- [Layout System & Sizing Pitfalls](/BeatSaber-Modding-Docs/bsml/layouts-and-pitfalls/)
+- [Reusing Native Beat Saber UI & FlowCoordinators](/BeatSaber-Modding-Docs/bsml/native-ui-reuse/)
+- [Automated Quest Dev Harness & Virtual Cameras](/BeatSaber-Modding-Docs/testing/automated-harness/)
+- [Packaging (.zip & Scotland2 .qmod)](/BeatSaber-Modding-Docs/testing/packaging/)

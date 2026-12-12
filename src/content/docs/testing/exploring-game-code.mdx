@@ -1,0 +1,263 @@
+---
+title: Exploring Beat Saber's Code (ILSpy, dnSpy & bs-cordl)
+description: How Beat Saber 1.40.8+ modders discover which classes, methods, events, and private fields to hook or inject — using PC decompilers (ILSpy, AvaloniaILSpy, dnSpyEx), Quest bs-cordl headers with ripgrep, and this site's API Reference.
+---
+
+import { Aside, Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC Decompilers</span> <span class="badge-quest">Quest bs-cordl</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Beat Saber does not ship with an official modding SDK or public API manual from Beat Games. When you see a mod intercept the pause menu, read the current song's difficulty, or clone a native button, it is because the author inspected Beat Saber's own compiled assemblies (on PC) or generated C++ headers (on Quest) to learn how the game is wired together.
+
+Once you know **which assembly to open** and **how to trace callers and fields**, finding the exact class, event, or patch point for almost any feature takes less than a minute.
+
+```mermaid
+flowchart LR
+    Start["In-game behavior (button, screen, gameplay)"] --> Ref["1. Search 1.40.8 API Reference (Ctrl+K)"]
+    Ref -->|"Found"| Events["2. Prefer public Events & Zenject DI"]
+    Ref -->|"Need callers or bodies"| Explore["PC: ILSpy / dnSpyEx | Quest: rg in bs-cordl"]
+    Explore --> Events
+    Events -->|"Public event exists"| Clean["Subscribe cleanly (zero patches)"]
+    Events -->|"No public event"| Hook["3. Hook method & inspect private _fields"]
+```
+
+---
+
+## Start Here First: This Site's 1.40.8 API Reference (`Ctrl+K`)
+
+Before opening a decompiler or grepping thousands of headers, press **`Ctrl+K`** (or **`Cmd+K`** on macOS) anywhere on this documentation site.
+
+The [API Reference (Beat Saber 1.40.8)](/BeatSaber-Modding-Docs/api/) contains **157 curated, modding-critical classes, interfaces, structs, and enums** extracted directly from Beat Saber 1.40.8's binaries and cross-referenced with Quest `bs-cordl`. Every reference page shows:
+
+- **PC assembly name** (so you immediately know which `.dll` to add to your `.csproj`).
+- **Public events, properties, constructors, and method signatures**.
+- **Private `_`-prefixed serialized fields** commonly accessed via BSIPA's `FieldAccessor<T, TField>` on PC or directly on Quest.
+- **Quest `#include` path, C++ type name, and verified ARM64 IL2CPP field offsets** (`0x20`, `0x28`, etc.).
+
+Reach for a PC decompiler or `bs-cordl` when you need a class outside those 157 core types, want to verify *which* class calls a method, or need to see exact overloads and initialization order.
+
+---
+
+## Which DLL Holds What in Beat Saber 1.40.8
+
+Beat Saber splits its C# code across modular Unity assemblies under `<BeatSaberDir>/Beat Saber_Data/Managed/`, while community modding frameworks live under `<BeatSaberDir>/Plugins/`.
+
+Use this cheat sheet whenever you are deciding which assembly to open in ILSpy/dnSpyEx or reference in your `.csproj`:
+
+| Assembly | Location | Key Beat Saber 1.40.8 Types | What Lives Here |
+| --- | --- | --- | --- |
+| `Main.dll` | `Managed/` | [`MainFlowCoordinator`](/BeatSaber-Modding-Docs/api/game-ui/mainflowcoordinator/), [`SoloFreePlayFlowCoordinator`](/BeatSaber-Modding-Docs/api/game-ui/solofreeplayflowcoordinator/), [`StandardLevelDetailViewController`](/BeatSaber-Modding-Docs/api/game-ui/standardleveldetailviewcontroller/), [`ResultsViewController`](/BeatSaber-Modding-Docs/api/game-ui/resultsviewcontroller/), [`AudioTimeSyncController`](/BeatSaber-Modding-Docs/api/game-gameplay/audiotimesynccontroller/), [`ScoreController`](/BeatSaber-Modding-Docs/api/game-gameplay/scorecontroller/), [`SaberManager`](/BeatSaber-Modding-Docs/api/game-gameplay/sabermanager/), [`PauseController`](/BeatSaber-Modding-Docs/api/game-gameplay/pausecontroller/), [`MenuTransitionsHelper`](/BeatSaber-Modding-Docs/api/game-levels/menutransitionshelper/), [`BeatmapObjectManager`](/BeatSaber-Modding-Docs/api/game-gameplay/beatmapobjectmanager/) | Most menu FlowCoordinators & ViewControllers, scene transitions, core gameplay controllers, audio sync, scoring, sabers, pause, and multiplayer lobby controllers. Start here for 80% of questions! |
+| `DataModels.dll` | `Managed/` | [`BeatmapLevel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevel/), [`BeatmapKey`](/BeatSaber-Modding-Docs/api/game-levels/beatmapkey/), [`BeatmapLevelsModel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevelsmodel/), [`PlayerData`](/BeatSaber-Modding-Docs/api/game-levels/playerdata/), [`PlayerSpecificSettings`](/BeatSaber-Modding-Docs/api/game-levels/playerspecificsettings/), [`PracticeSettings`](/BeatSaber-Modding-Docs/api/game-levels/practicesettings/) | Song catalog models (1.35+ unified `BeatmapLevel` & `BeatmapKey`), player profiles, environment lists, and level-launch settings. |
+| `GameplayCore.dll` | `Managed/` | [`GameplayModifiers`](/BeatSaber-Modding-Docs/api/game-levels/gameplaymodifiers/), [`LevelCompletionResults`](/BeatSaber-Modding-Docs/api/game-levels/levelcompletionresults/), [`NoteCutInfo`](/BeatSaber-Modding-Docs/api/game-gameplay/notecutinfo/), [`MultiplayerAvatarsData`](/BeatSaber-Modding-Docs/api/game-multiplayer/multiplayeravatarsdata/) | Shared gameplay value models, cut-result structs, modifier definitions, and completion results. |
+| `BeatmapCore.dll` | `Managed/` | [`BeatmapDifficulty`](/BeatSaber-Modding-Docs/api/game-levels/beatmapdifficulty/), [`NoteData`](/BeatSaber-Modding-Docs/api/game-gameplay/notedata/) | Beatmap chart data records (notes, bombs, obstacles, sliders, events, difficulty enums). |
+| `BeatSaber.ViewSystem.dll` | `Managed/` | [`FlowCoordinator`](/BeatSaber-Modding-Docs/api/game-ui/hmui-flowcoordinator/), [`ViewController`](/BeatSaber-Modding-Docs/api/game-ui/hmui-viewcontroller/), [`ScreenSystem`](/BeatSaber-Modding-Docs/api/game-ui/hmui-screensystem/), [`ImageView`](/BeatSaber-Modding-Docs/api/game-ui/hmui-imageview/), [`CurvedTextMeshPro`](/BeatSaber-Modding-Docs/api/game-ui/hmui-curvedtextmeshpro/), [`ModalView`](/BeatSaber-Modding-Docs/api/game-ui/hmui-modalview/) | Core VR screen/navigation framework and curved UI primitives (still in the `HMUI` C# namespace!). |
+| `HMUI.dll` | `Managed/` | [`TableView`](/BeatSaber-Modding-Docs/api/game-ui/hmui-tableview/), [`ScrollView`](/BeatSaber-Modding-Docs/api/game-ui/hmui-scrollview/), [`HoverHint`](/BeatSaber-Modding-Docs/api/game-ui/hmui-hoverhint/), [`CurvedCanvasSettings`](/BeatSaber-Modding-Docs/api/game-ui/hmui-curvedcanvassettings/), [`NoTransitionsButton`](/BeatSaber-Modding-Docs/api/game-ui/hmui-notransitionsbutton/) | Higher-level VR UI widgets, virtualized lists, scroll containers, sliders, dropdowns, and raycast targets. |
+| `SegmentedControl.dll` | `Managed/` | [`TextSegmentedControl`](/BeatSaber-Modding-Docs/api/game-ui/hmui-textsegmentedcontrol/), [`IconSegmentedControl`](/BeatSaber-Modding-Docs/api/game-ui/hmui-iconsegmentedcontrol/) | Pill-style tab bars (difficulty tabs, characteristic tabs, settings tabs). |
+| `BeatSaber.AvatarCore.dll`<br/>`BeatSaber.BeatAvatarAdapter.dll`<br/>`BeatSaber.BeatAvatarSDK.dll` | `Managed/` | [`AvatarSystemCollection`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-avatarcore-avatarsystemcollection/), [`Avatar`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-avatarcore-avatar/), [`BeatAvatarSystem`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-beatavataradapter-beatavatarsystem/), [`AvatarData`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-beatavatarsdk-avatardata/), [`BeatAvatarPoseController`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-beatavatarsdk-beatavatarposecontroller/) | Beat Saber 1.40.8's modular avatar pipeline: `AvatarCore` defines interfaces/pose structs, `BeatAvatarAdapter` plugs in classic robot avatars, and `BeatAvatarSDK` drives meshes, colors, and poses. |
+| `Plugins/BSML.dll`<br/>`Plugins/SiraUtil.dll`<br/>`Plugins/SongCore.dll` | `Plugins/` | [`BSMLAutomaticViewController`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-viewcontrollers-bsmlautomaticviewcontroller/), [`Zenjector`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-zenject-zenjector/), [`Loader`](/BeatSaber-Modding-Docs/api/songcore/songcore-loader/) | Community modding libraries. Inspecting them shows exact BSML tag attributes, SiraUtil Zenject installer locations, and SongCore events/helpers. |
+
+<Aside type="tip" title="Namespace vs. Assembly Gotchas in 1.40.8">
+Two things routinely trip up beginners exploring Beat Saber 1.40.8 for the first time:
+1. **`HMUI` is split across multiple DLLs.** Classes like `HMUI.FlowCoordinator`, `HMUI.ViewController`, `HMUI.ScreenSystem`, `HMUI.ImageView`, and `HMUI.ModalView` keep the `HMUI` namespace, but they live in **`BeatSaber.ViewSystem.dll`** (not `HMUI.dll`), while `HMUI.TextSegmentedControl` lives in **`SegmentedControl.dll`**.
+2. **Most `Main.dll` classes have no namespace.** In ILSpy and dnSpyEx they appear under the `-` (global namespace) node. On Quest, `bs-cordl` maps the C# global namespace to `GlobalNamespace::` (`#include "GlobalNamespace/PauseController.hpp"`).
+</Aside>
+
+---
+
+## Exploring PC Assemblies (ILSpy, AvaloniaILSpy & dnSpyEx)
+
+Because PC Beat Saber runs on Unity's Mono runtime, every game DLL contains full .NET metadata and IL bytecode that decompilers can render as clean, readable C#.
+
+### 1. Pick a Decompiler & Locate the Assemblies
+
+- **[ILSpy](https://github.com/icsharpcode/ILSpy)** (Windows) or **[AvaloniaILSpy](https://github.com/icsharpcode/AvaloniaILSpy)** (Windows, macOS, Linux): Fast, actively maintained, lightweight, and excels at cross-assembly **Analyze** trees.
+- **[dnSpyEx](https://github.com/dnSpyEx/dnSpy)** (Windows, actively maintained fork of dnSpy): Familiar IDE-style multi-tab layout with fast literal/constant search and built-in search filters.
+
+Point your decompiler to your Beat Saber 1.40.8 install's `Managed/` folder:
+
+- **Steam default**: `C:\Program Files (x86)\Steam\steamapps\common\Beat Saber\Beat Saber_Data\Managed\`
+- **BSManager**: `<BSManagerFolder>\BSInstances\1.40.8\Beat Saber_Data\Managed\`
+- **Community mods**: `<BeatSaberDir>\Plugins\` (`BSML.dll`, `SiraUtil.dll`, `SongCore.dll`) and `<BeatSaberDir>\Libs\` (`0Harmony.dll`)
+
+Start by opening `Main.dll`, `DataModels.dll`, `GameplayCore.dll`, `BeatSaber.ViewSystem.dll`, and `HMUI.dll` together in one decompiler session—loading multiple related DLLs lets the **Analyze** tool trace references across assembly boundaries.
+
+### 2. Four Daily Discovery Techniques
+
+<Steps>
+1. **Jump straight to a type or member by name**
+
+   - **ILSpy / AvaloniaILSpy**: Press **`Ctrl+Shift+F`** (or click the **Search** tab) and type a partial name like `PauseController`, `ScoreController`, or `StartStandardLevel`. Use the **Search for** dropdown (*Types and Members*, *Type*, *Method*, *Field*) to narrow noisy matches.
+   - **dnSpyEx**: Press **`Ctrl+Shift+K`** to open the Search panel and filter by **Type**, **Method**, or **Field/Property**.
+
+2. **Search by visible UI text or string literals when you don't know the class name**
+
+   Suppose you want to modify the pause screen or results screen, but you have no idea what the class is called. Switch the search mode to **Constant** (ILSpy) or **Number/String** (dnSpyEx) and search for text, localization keys, or button names you recognize—for example `"CONTINUE"`, `"RESTART"`, `"BUTTON_CONTINUE"`, or `"RestartButton"`.
+
+   Following the matching string immediately drops you onto classes like [`PauseMenuManager`](/BeatSaber-Modding-Docs/api/game-gameplay/pausemenumanager/) or [`ResultsViewController`](/BeatSaber-Modding-Docs/api/game-ui/resultsviewcontroller/)—and from there you can inspect the surrounding fields and button events.
+
+3. **Trace callers and Zenject wiring with `Analyze -> Used By`**
+
+   Finding a class is only half the puzzle; you also need to know **when** it runs and **who** owns it. Right-click any class, method, event, or field and choose **Analyze** (`Ctrl+R` in ILSpy):
+
+   - **Used By** on a method (e.g., `MenuTransitionsHelper.StartStandardLevel`) reveals every FlowCoordinator that launches a song—showing you exact parameter setups and callbacks.
+   - **Used By** on a class or constructor reveals which **Zenject Installer** (`MainSettingsMenuViewControllersInstaller`, `GameplayCoreInstaller`, `StandardGameplayInstaller`, etc.) binds it. That tells you immediately which SiraUtil [`Location`](/BeatSaber-Modding-Docs/core/zenject-sirautil/) (`Location.Menu`, `Location.StandardPlayer`, `Location.Player`, `Location.App`) can inject it!
+   - **Assigned By** / **Read By** on a private field (like `_paused` on `PauseController`) shows every state transition that touches it so your mod doesn't break a game invariant.
+
+4. **Check for public events first — inspect private `_`-prefixed fields second**
+
+   Before patching any method, look at the class's **Events** and **public properties**:
+   - Need to react when a note is cut? Subscribe to `BeatmapObjectManager.noteWasCutEvent` instead of hooking internal note code.
+   - Need to react when the player pauses? Subscribe to `PauseController.didPauseEvent` and `PauseController.didResumeEvent`.
+
+   When Beat Saber holds a crucial reference in a `[SerializeField] private` or `[Inject] private` field (for example, `_restartButton` on `PauseMenuManager` or `_paused` on `PauseController`), note its **exact field name** and **exact field type** from the decompiler and access it safely at runtime using BSIPA's `FieldAccessor<T, TField>`:
+
+   ```csharp
+   using IPA.Utilities;
+   using UnityEngine.UI;
+
+   // Exact class, field type, and field name verified in Main.dll:
+   Button restartButton = FieldAccessor<PauseMenuManager, Button>.Get(pauseMenuManager, "_restartButton");
+   if (restartButton != null)
+   {
+       restartButton.interactable = false;
+   }
+   ```
+</Steps>
+
+<Aside type="caution" title="Legal & Ethical Reminder — Never Redistribute Game Code">
+Decompilers are strictly for **understanding** Beat Saber's types, method signatures, events, and patch points:
+
+- **Never** commit Beat Saber DLLs (`Main.dll`, `DataModels.dll`, `UnityEngine.*.dll`, etc.) to Git repositories or include them in your mod `.zip`. Always set `<Private>false</Private>` on every game `<Reference>` in your `.csproj`.
+- **Never** copy-paste decompiled Beat Saber method bodies into your mod source code or public documentation. Read the control flow to understand how to hook or interact with the game, then write your own original code.
+</Aside>
+
+---
+
+## Exploring Quest Code (`bs-cordl` Headers)
+
+On Meta Quest, Beat Saber is compiled ahead-of-time via **IL2CPP** into native ARM64 machine code (`libil2cpp.so`). Fortunately, you rarely need to touch a native disassembler: the Quest modding community generates complete C++20 header bindings for every Beat Saber, HMUI, Unity, and .NET type in the **`bs-cordl`** QPM package.
+
+After running `qpm restore` (see [Quest Mod Setup](/BeatSaber-Modding-Docs/getting-started/quest-setup/)), all game headers live locally in your project at:
+
+```text
+extern/includes/bs-cordl/include/
+├── GlobalNamespace/           # Beat Saber classes without a C# namespace (Main.dll, DataModels.dll, etc.)
+├── HMUI/                      # FlowCoordinator, ViewController, ScreenSystem, ImageView, TableView...
+├── BeatSaber/
+│   ├── AvatarCore/            # AvatarSystemCollection, Avatar, IAvatarSystem...
+│   ├── BeatAvatarAdapter/     # BeatAvatarSystem...
+│   └── BeatAvatarSDK/         # AvatarData, BeatAvatarPoseController...
+├── UnityEngine/               # GameObject, Transform, Camera, UI/...
+├── TMPro/                     # TextMeshProUGUI...
+└── System/                    # Action, Collections, Threading...
+```
+
+### The Three Files Generated for Every `bs-cordl` Class
+
+Open `extern/includes/bs-cordl/include/GlobalNamespace/` and you will notice three files for every class (for example, `PauseController`). Each plays a distinct role:
+
+| File Pattern | Example | Purpose | When to Use It |
+| --- | --- | --- | --- |
+| `<Type>.hpp` | `GlobalNamespace/PauseController.hpp` | **Public wrapper include.** Pulls in the definition and implementation headers in the right include order. | **Always `#include` this file in your `.cpp`/`.hpp` code.** Never include `zzzz__*` files directly unless breaking a circular header dependency. |
+| `zzzz__<Type>_def.hpp` | `GlobalNamespace/zzzz__PauseController_def.hpp` | **Class layout & declarations.** Contains base class, nested enums/structs, method declarations, backing fields (`___<name>`), property accessors, and ARM64 `static_assert(offsetof(...))` checks. | Read this file to discover exact field names, C++ types (`StringW`, `ArrayW<T>`, `UnityW<T>`), base classes, and verified ARM64 memory offsets. |
+| `zzzz__<Type>_impl.hpp` | `GlobalNamespace/zzzz__PauseController_impl.hpp` | **IL2CPP invoke wrappers & metadata.** Contains `il2cpp_utils::il2cpp_type_check::MetadataGetter` templates and exact parameter lists for every method and overload. | Read this file when writing `MAKE_HOOK_MATCH` so your hook's return type, parameter types, and overload disambiguation match `libil2cpp.so` exactly. |
+
+#### Reading `zzzz__*_def.hpp` Quickly
+
+Inside a `*_def.hpp` file, `bs-cordl` stores the underlying IL2CPP backing field with a `___` prefix (so C# `_paused` becomes `____paused`) and generates matching getters/setters and MSVC/Clang `__declspec(property)` aliases so you can access `self->_paused` cleanly. Near the bottom of every `*_def.hpp` file, you will see compile-time layout assertions like:
+
+```cpp
+// Excerpt style from GlobalNamespace/zzzz__PauseController_def.hpp
+static_assert(offsetof(::GlobalNamespace::PauseController, ____pauseMenuManager) == 0x20, "Offset mismatch!");
+static_assert(offsetof(::GlobalNamespace::PauseController, ____paused) == 0x90, "Offset mismatch!");
+```
+
+Those `offsetof` assertions are also why matching `bs-cordl` (`^4008.0.0`) to Beat Saber `1.40.8_7379` is critical—if your headers come from the wrong game patch, a field offset shift turns a normal field read into an instant `SIGSEGV`.
+
+### Daily `ripgrep` (`rg`) Commands for Quest Modders
+
+Install **[ripgrep (`rg`)](https://github.com/BurntSushi/ripgrep)**—it searches the entire `bs-cordl` header tree in milliseconds and is much faster than scrolling inside an IDE.
+
+<Tabs>
+  <TabItem label="Find Class Headers">
+```bash
+# Locate any Beat Saber / HMUI / Avatar header by partial class name (case-insensitive)
+rg --files extern/includes/bs-cordl/include | rg -i "PauseController|PauseMenu"
+```
+  </TabItem>
+  <TabItem label="Inspect Fields & Offsets">
+```bash
+# List every ARM64 field offset on a specific class (instant field cheat sheet!)
+rg -n "offsetof\(" extern/includes/bs-cordl/include/GlobalNamespace/zzzz__PauseController_def.hpp
+
+# Find which classes own a private field named _restartButton
+rg -n "offsetof\(.*____restartButton" extern/includes/bs-cordl/include/GlobalNamespace/
+```
+  </TabItem>
+  <TabItem label="Inspect Methods & Events">
+```bash
+# Find all C# events (add_*Event / remove_*Event) on BeatmapObjectManager
+rg -n "add_.*Event\(" extern/includes/bs-cordl/include/GlobalNamespace/zzzz__BeatmapObjectManager_def.hpp
+
+# Check exact C++ parameter types and overloads in _impl.hpp before writing MAKE_HOOK_MATCH
+rg -n -A 6 "StartStandardLevel" extern/includes/bs-cordl/include/GlobalNamespace/zzzz__MenuTransitionsHelper_impl.hpp
+```
+  </TabItem>
+  <TabItem label="Trace Type Usage">
+```bash
+# Find every GlobalNamespace class that stores or accepts AvatarSystemCollection
+rg -n "AvatarSystemCollection" extern/includes/bs-cordl/include/GlobalNamespace/zzzz__*_def.hpp
+```
+  </TabItem>
+</Tabs>
+
+### Turning What You Found Into a Quest Hook
+
+Once `zzzz__PauseController_def.hpp` confirms the field name (`_paused`) and `zzzz__PauseController_impl.hpp` confirms `void Pause()` takes no extra arguments, writing the `beatsaber-hook` hook is mechanical:
+
+```cpp
+#include "GlobalNamespace/PauseController.hpp"
+#include "beatsaber-hook/shared/utils/hooking.hpp"
+
+// Signature verified from GlobalNamespace/zzzz__PauseController_impl.hpp:
+//   void GlobalNamespace::PauseController::Pause()
+MAKE_HOOK_MATCH(
+    PauseController_Pause,
+    &GlobalNamespace::PauseController::Pause,
+    void,
+    GlobalNamespace::PauseController* self) {
+    // Field verified from GlobalNamespace/zzzz__PauseController_def.hpp:
+    if (self) {
+        auto currentState = self->_paused;
+        // ... inspect or gate pause behavior safely ...
+    }
+    PauseController_Pause(self);
+}
+```
+
+<Aside type="tip" title="PC Decompiler + Quest bs-cordl = Best Combo">
+Even if you are writing a **Quest-only** mod, keeping PC Beat Saber 1.40.8 assemblies open in **ILSpy / AvaloniaILSpy** alongside your Quest editor is a huge productivity boost. `bs-cordl` headers only contain **declarations and IL2CPP stubs** (not method bodies), whereas ILSpy lets you see the actual C# control flow, event invocation order, and Zenject bindings—which are nearly identical between PC 1.40.8 and Quest 1.40.8!
+</Aside>
+
+---
+
+## Putting It Together: A 60-Second Discovery Workflow
+
+Next time you want to hook or extend a Beat Saber mechanic, follow this exact checklist:
+
+<Steps>
+1. **Check the site's 1.40.8 API Reference (`Ctrl+K`) first** to see if the class, its events, its private fields, and its Quest `#include` are already summarized in one place.
+2. **Look for a public event or Zenject service before reaching for a patch.** Subscribing to `ScoreController.scoreDidChangeEvent` or injecting `BeatmapLevelsModel` is far cleaner and less fragile across updates than patching internal methods.
+3. **Trace callers in ILSpy / dnSpyEx (`Analyze -> Used By`)** to confirm *when* the method runs, *which* Zenject container (`App`, `Menu`, `StandardPlayer`) owns the object, and whether a prefab holds a `[SerializeField]` reference you need.
+4. **Verify exact signatures and field types**—on PC for `[AffinityPatch]` / `FieldAccessor<T, TField>`, and on Quest inside `zzzz__<Type>_def.hpp` and `zzzz__<Type>_impl.hpp` for `MAKE_HOOK_MATCH`.
+5. **Test live in-game** using [PC Testing, FPFC, HotReload & Runtime Inspectors](/BeatSaber-Modding-Docs/testing/pc-testing-and-inspectors/) or [Quest Logcat, Tombstones & addr2line](/BeatSaber-Modding-Docs/testing/quest-debugging/).
+</Steps>
+
+## Related Guides
+
+- [API Reference Index (Beat Saber 1.40.8)](/BeatSaber-Modding-Docs/api/)
+- [Your First Mod Walkthrough](/BeatSaber-Modding-Docs/getting-started/first-mod-walkthrough/)
+- [Dependency Injection (Zenject & SiraUtil)](/BeatSaber-Modding-Docs/core/zenject-sirautil/)
+- [Hooking & Patching (Harmony vs Scotland2)](/BeatSaber-Modding-Docs/core/hooking-patching/)
+- [PC Testing, FPFC, HotReload & Runtime Inspectors](/BeatSaber-Modding-Docs/testing/pc-testing-and-inspectors/)
+- [Quest IL2CPP Stability & Crash Prevention](/BeatSaber-Modding-Docs/core/quest-il2cpp-safety/)
