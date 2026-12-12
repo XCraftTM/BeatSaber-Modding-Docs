@@ -6,6 +6,12 @@
   --sl-content-width: 72rem;
 }
 
+@media (min-width: 96rem) {
+  :root {
+    --sl-content-width: 82rem;
+  }
+}
+
 :root[data-theme='light'] {
   --sl-color-accent-low: #d6f5ff;
   --sl-color-accent: #0077a3;
@@ -91,27 +97,43 @@
 }
 
 .sl-markdown-content table:not(:where(.not-content *)) {
-  display: table;
+  display: block;
   width: 100%;
-  table-layout: auto;
+  max-width: 100%;
+  overflow-x: auto;
   font-size: 0.875rem;
 }
 
-@media (max-width: 50rem) {
-  .sl-markdown-content table:not(:where(.not-content *)) {
-    display: block;
-    overflow-x: auto;
-  }
+.sl-markdown-content table th {
+  white-space: nowrap;
 }
 
 .sl-markdown-content table th,
 .sl-markdown-content table td {
   vertical-align: top;
-  overflow-wrap: break-word;
 }
 
 .sl-markdown-content table code {
   white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.api-index-table {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.api-index-table table {
+  display: table !important;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.api-index-table td:nth-child(1),
+.api-index-table td:nth-child(2),
+.api-index-table td:nth-child(3),
+.api-index-table td:nth-child(1) code,
+.api-index-table td:nth-child(2) code {
+  white-space: nowrap;
 }

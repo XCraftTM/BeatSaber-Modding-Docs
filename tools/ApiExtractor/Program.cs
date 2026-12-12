@@ -1415,15 +1415,23 @@ internal static class Program
             string title = items[0].Spec.CategoryTitle;
             sb.AppendLine($"## {title} ({items.Count})");
             sb.AppendLine();
-            sb.AppendLine("| Type | Assembly | Quest `bs-cordl` | Highlights |");
+            sb.AppendLine("<div class=\"api-index-table\">");
+            sb.AppendLine();
+            sb.AppendLine("| Type | Assembly | Platforms | Highlights |");
             sb.AppendLine("| --- | --- | --- | --- |");
             foreach (var (spec, t, quest) in items.OrderBy(x => x.Type.ShortName, StringComparer.Ordinal))
             {
                 string slug = ToSlug(t.FullName);
-                string qBadge = quest != null ? $"`{quest.IncludePath}`" : (spec.QuestEquivalent != null ? "Quest equivalent" : "PC only");
+                string platformBadge = quest != null
+                    ? "<span class=\"badge-pc\">PC</span><span class=\"badge-quest\">Quest</span>"
+                    : spec.QuestEquivalent != null
+                        ? "<span class=\"badge-pc\">PC</span><span class=\"badge-quest\">Quest*</span>"
+                        : "<span class=\"badge-pc\">PC</span>";
                 string note = TruncateMarkdownSafe(spec.ModdingNote ?? t.SummaryDoc ?? "", 165);
-                sb.AppendLine($"| [`{t.ShortName}`](./{catDir}/{slug}/) | `{t.AssemblyName}` | {qBadge} | {EscapePipe(note)} |");
+                sb.AppendLine($"| [`{t.ShortName}`](./{catDir}/{slug}/) | `{t.AssemblyName}` | {platformBadge} | {EscapePipe(note)} |");
             }
+            sb.AppendLine();
+            sb.AppendLine("</div>");
             sb.AppendLine();
         }
 
