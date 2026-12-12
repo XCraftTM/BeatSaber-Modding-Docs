@@ -1,0 +1,84 @@
+---
+title: "GameSongController"
+description: "Verified 1.40.8 API reference for GameSongController (Main.dll) and Quest bs-cordl (GlobalNamespace/GameSongController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>GameSongController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>SongController</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/GameSongController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::GameSongController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Controls gameplay audio playback (`StartSong`, `SeekTo`, `PauseSong`, `ResumeSong`, `StopSong`). Hook `StartSong(float)` to implement synchronized multiplayer start gates.
+</Aside>
+
+**Implements:** `IStartSeekSongController`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `songFailedToLoad` | `bool` | get |  |
+| `songLength` | `float` | get |  |
+| `waitUntilIsReadyToStartTheSong` | `WaitUntil` | get |  |
+
+## Constructors
+
+```csharp
+public GameSongController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void FailStopSong()` | `public` |  |
+| `void PauseSong()` | `public virtual` |  |
+| `void ResumeSong()` | `public virtual` |  |
+| `void SeekTo(float songTime)` | `public virtual` |  |
+| `void StartSong(float songTimeOffset = default)` | `public virtual` |  |
+| `void StopSong()` | `public virtual` |  |
+| `void LateUpdate()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_audioTimeSyncController` | `AudioTimeSyncController` | `private` |
+| `_beatmapCallbacksController` | `BeatmapCallbacksController` | `private` |
+| `_beatmapCallbacksUpdater` | `BeatmapCallbacksUpdater` | `private` |
+| `_failAudioPitchGainEffect` | `AudioPitchGainEffect` | `private` |
+| `_songDidFinish` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/GameSongController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_GameSongController_FailStopSong, &::GlobalNamespace::GameSongController::FailStopSong, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_audioTimeSyncController` | `0x30` |
+| `_failAudioPitchGainEffect` | `0x38` |
+| `_beatmapCallbacksController` | `0x40` |
+| `_beatmapCallbacksUpdater` | `0x48` |
+| `_songDidFinish` | `0x50` |
+
+</details>
+

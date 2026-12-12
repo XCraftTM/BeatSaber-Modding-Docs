@@ -1,0 +1,213 @@
+---
+title: Quest Logcat, Tombstones & addr2line
+description: Practical Meta Quest debugging workflow for Beat Saber 1.40.8+ mods — Wireless ADB, keep-awake controls, Paper2 logcat filtering, symbolizing native crash tombstones with llvm-addr2line, and diagnosing Scotland2 dlopen failures.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+<span class="badge-quest">Quest C++</span> <span class="badge-ver">Android NDK 27 / Scotland2</span>
+
+Debugging native C++20 IL2CPP mods on Meta Quest does not require guessing in the dark. With **Wireless ADB**, **keep-awake automation**, **PID-filtered logcat**, and **unstripped debug symbols + `llvm-addr2line`**, you can pinpoint exact crashing source files and line numbers in seconds—even without putting the headset on.
+
+---
+
+## Wireless ADB & Keep-Awake Setup
+
+### 1. Pair Wireless ADB Over Wi-Fi
+
+Connect the Quest briefly via USB to switch `adbd` to TCP port `5555`, discover its LAN IP, and disconnect the cable:
+
+```bash
+# With Quest plugged in over USB:
+adb tcpip 5555
+
+# Find the headset's Wi-Fi IP address
+adb shell ip route | awk '/wlan0/ {print $9}'
+
+# Unplug USB and connect over Wi-Fi
+adb connect 192.168.1.50:5555
+adb devices
+```
+
+### 2. Keep the Quest Awake Without Wearing It
+
+Normally, when you take the Quest off your face, the proximity sensor puts the headset to sleep and pauses Unity's render loop—stalling tests, hooks, and screenshots. During active debug sessions, override the proximity sensor and screen timeout over ADB:
+
+```bash
+#!/usr/bin/env bash
+# keep_awake.sh on|off [QUEST_IP:5555]
+set -euo pipefail
+
+MODE="${1:-on}"
+TARGET="${2:-192.168.1.50:5555}"
+
+adb connect "$TARGET" >/dev/null
+
+if [[ "$MODE" == "on" ]]; then
+    adb -s "$TARGET" shell svc power stayon true
+    adb -s "$TARGET" shell settings put system screen_off_timeout 3600000
+    # Simulate headset worn (proximity sensor closed) and disable sleep automation
+    adb -s "$TARGET" shell am broadcast -a com.oculus.vrpowermanager.prox_close >/dev/null 2>&1 || true
+    adb -s "$TARGET" shell am broadcast -a com.oculus.vrpowermanager.automation_disable >/dev/null 2>&1 || true
+    echo "Keep-awake ENABLED on $TARGET"
+else
+    adb -s "$TARGET" shell svc power stayon false
+    adb -s "$TARGET" shell am broadcast -a com.oculus.vrpowermanager.automation_enable >/dev/null 2>&1 || true
+    echo "Keep-awake DISABLED (normal sleep restored) on $TARGET"
+fi
+```
+
+Verify the headset power and display state at any time with `dumpsys`:
+
+```bash
+adb -s 192.168.1.50:5555 shell dumpsys power | grep -E "mWakefulness|Display Power|mHoldingDisplaySuspendBlocker"
+```
+
+<Aside type="caution" title="Always Restore Sleep When Finished!">
+Never leave `prox_close` + `automation_disable` active overnight on a Quest sitting on your desk. Always run `./keep_awake.sh off` when your debugging session ends so the display sleeps normally and avoids heat buildup or battery drain.
+</Aside>
+
+---
+
+## Filtering Noisy Android Logcat
+
+Raw `adb logcat` emits thousands of irrelevant Horizon OS / Oculus telemetry lines per second. Always scope logcat to **Beat Saber's live PID** and filter specifically to your Paper2 logger tags plus Android crash/runtime channels:
+
+```bash
+# 1. Clear stale ring buffer before reproducing an issue
+adb logcat -c
+
+# 2. Stream ONLY Beat Saber's current process (auto-resolves PID)
+adb logcat --pid="$(adb shell pidof -s com.beatgames.beatsaber)"
+
+# 3. Filter strictly to your Paper2 tags + Scotland2 + crash channels
+adb logcat -v threadtime \
+    MyMod:V MyMod.Net:V MyMod.UI:V \
+    scotland2:I Paper:I \
+    AndroidRuntime:E DEBUG:V libc:V \
+    *:S
+```
+
+<Aside type="tip" title="Paper2 On-Device Log Files">
+Paper2 (`paper2_scotland2`) also flushes logs to disk on the Quest under:
+
+`/sdcard/ModData/com.beatgames.beatsaber/logs/paper/`
+
+If Beat Saber crashes so fast that `pidof` returns empty before you attach logcat, pull the latest `.log` file directly:
+
+```bash
+adb pull /sdcard/ModData/com.beatgames.beatsaber/logs/paper/ ./quest_logs/
+```
+</Aside>
+
+---
+
+## Reading Native Crash Tombstones & Symbolizing with `llvm-addr2line`
+
+When a Quest mod crashes natively (null IL2CPP pointer dereference, dangling `UnityEngine::Object*`, out-of-bounds vector access, or uncaught exception), Android's `tombstoned` / `debuggerd` prints a crash tombstone under the `DEBUG` tag:
+
+```text
+*** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+Build fingerprint: 'oculus/eureka/eureka:12/...'
+ABI: 'arm64'
+pid: 18421, tid: 18449, name: UnityMain  >>> com.beatgames.beatsaber <<<
+signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000018
+    x0  0000000000000000  x1  00000072a1c44b20  ...
+backtrace:
+    #00 pc 000000000009b4e8  /data/app/~~.../libyourmod.so (BuildId: 91f8a2...)
+    #01 pc 00000000000a11c4  /data/app/~~.../libyourmod.so
+    #02 pc 0000000001c48ab0  /data/app/~~.../libil2cpp.so
+```
+
+### Decoding Signal Types Quickly
+
+| Signal | Typical Root Cause in Beat Saber Quest Mods |
+| --- | --- |
+| `SIGSEGV` (`SEGV_MAPERR`, low `fault addr` like `0x0`–`0x120`) | Dereferencing a null C++ or IL2CPP pointer (`ptr->field` where `ptr == nullptr`, offset `0x18` is the field offset!). |
+| `SIGSEGV` (`fault addr` looks like freed/corrupt heap) | Accessing a destroyed Unity object via raw pointer instead of `UnityW<T>` / `SafePtrUnity<T>`, or dangling capture in a `MainThreadScheduler` lambda. |
+| `SIGABRT` | Uncaught C++ exception crossing a `noexcept` / IL2CPP hook boundary, `CRASH_UNLESS(...)` failure, or pending JNI exception not cleared with `env->ExceptionClear()`. |
+| `SIGBUS` / `SIGILL` | Misaligned access or calling through a corrupted vtable / wrong IL2CPP method signature in a hook. |
+
+### Always Archive Unstripped Debug `.so` Files
+
+Ship a **stripped** binary inside your `.qmod` (small size, faster load), but configure CMake's `POST_BUILD` step to copy the **unstripped** `RelWithDebInfo` binary into `build/debug/` **before** stripping:
+
+```cmake
+# In CMakeLists.txt (build with -DCMAKE_BUILD_TYPE=RelWithDebInfo)
+add_custom_command(TARGET ${COMPILE_ID} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory debug
+    COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:${COMPILE_ID}>" "debug/$<TARGET_FILE_NAME:${COMPILE_ID}>"
+    COMMAND ${CMAKE_STRIP} -g -S -d --strip-all "$<TARGET_FILE:${COMPILE_ID}>" -o "stripped_$<TARGET_FILE_NAME:${COMPILE_ID}>"
+    COMMAND ${CMAKE_COMMAND} -E rename "stripped_$<TARGET_FILE_NAME:${COMPILE_ID}>" "$<TARGET_FILE:${COMPILE_ID}>"
+    COMMENT "Archived debug symbols in build/debug/ and stripped release binary"
+)
+```
+
+<Aside type="caution" title="Match the Exact Build!">
+`llvm-addr2line` offsets are **only valid against the exact unstripped `.so` produced by the same compile** that generated the crash (same `BuildId`). Archive `build/debug/libyourmod.so` alongside every GitHub release or QA build so you can symbolize user crash reports later!
+</Aside>
+
+### Symbolizing Offsets with `llvm-addr2line` and `ndk-stack`
+
+Feed the hex `pc` addresses from the tombstone (`0x09b4e8`, `0x0a11c4`) into the Android NDK's `llvm-addr2line`:
+
+```bash
+NDK="${ANDROID_NDK_HOME:-$(qpm ndk path)}"
+ADDR2LINE="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-addr2line"
+
+# -e: unstripped debug .so   -f: function names   -C: demangle C++   -i: unwind inlined frames
+"$ADDR2LINE" -e build/debug/libyourmod.so -f -C -i 0x09b4e8 0x0a11c4
+```
+
+Output gives you the exact demangled C++ function, inlined call chain, file path, and line number:
+
+```text
+mymod::LobbyController::refreshSongCover(std::string const&)
+/home/dev/MyMod/quest/src/lobby_controller.cpp:214
+mymod::LobbyController::onRoomStateChanged()
+/home/dev/MyMod/quest/src/lobby_controller.cpp:178
+```
+
+To symbolize an **entire** logcat crash dump automatically in one pass, pipe logcat straight into `ndk-stack`:
+
+```bash
+adb logcat -d -s DEBUG:V | "$NDK/ndk-stack" -sym build/debug
+```
+
+---
+
+## Diagnosing Scotland2 Load Failures
+
+If your mod never logs its `setup()` / `late_load()` banner at all, inspect Scotland2's boot output immediately after launching Beat Saber:
+
+```bash
+adb logcat -d | grep -iE "scotland2|modloader|libyourmod|dlopen"
+```
+
+### Common Load Errors & Exact Fixes
+
+| Error Message in Logcat | Cause | Fix |
+| --- | --- | --- |
+| `dlopen failed: library "libzip.so" not found` | Your `.so` has a `DT_NEEDED` entry for a library not installed in `Modloader/libs/` or system libs. | Run `llvm-readelf -d build/libyourmod.so \| grep NEEDED`. Add missing non-mod `.so` to `mod.json`'s `libraryFiles` or add the upstream `.qmod` to `dependencies`. |
+| `dlopen failed: cannot locate symbol "_ZN..."` | ABI / version mismatch between the headers in your `qpm.json` and the dependency `.qmod` installed on the headset (or leaking `c++_static` symbols). | Ensure installed Quest dependencies match `qpm.json` versions; add `-Wl,--exclude-libs,ALL` and `-fvisibility=hidden` in `CMakeLists.txt`; link internal static sub-libraries into one `.so`. |
+| Mod loads twice or hooks crash at boot | Stale copy left inside `Modloader/early_mods/` after moving the mod to `Modloader/mods/`. | Delete stale copies from `early_mods/` before pushing to `mods/` (`adb shell rm -f /sdcard/ModData/com.beatgames.beatsaber/Modloader/early_mods/libyourmod.so`). |
+| `Permission denied` reading `/sdcard/ModData/...` | Missing Android `MANAGE_EXTERNAL_STORAGE` grant after reinstalling/patching APK. | Re-grant storage permission in QuestPatcher / MBF, or run `adb shell appops set com.beatgames.beatsaber MANAGE_EXTERNAL_STORAGE allow`. |
+| Crash right before Unity splash finishes | Mod placed in `early_mods/` (`modFiles`) calling IL2CPP / BSML / SongCore APIs before IL2CPP initialization completes. | Move the binary to `lateModFiles` (`Modloader/mods/`) and export `MOD_EXTERN_FUNC void late_load() noexcept`. |
+
+<Steps>
+1. Verify installed files on-device:
+   ```bash
+   adb shell ls -la /sdcard/ModData/com.beatgames.beatsaber/Modloader/{mods,early_mods,libs}
+   ```
+2. Check dynamic library requirements on your build machine:
+   ```bash
+   "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d build/libyourmod.so | grep NEEDED
+   ```
+3. Force-stop, clear logcat, launch Beat Saber, and watch Scotland2 + your tag live!
+</Steps>
+
+## Related Guides
+
+- [Quest IL2CPP Stability & Crash Prevention](/BeatSaber-Modding-Docs/core/quest-il2cpp-safety/)
+- [Automated Quest Dev Harness & Virtual Cameras](/BeatSaber-Modding-Docs/testing/automated-harness/)
+- [Packaging (.zip & Scotland2 .qmod)](/BeatSaber-Modding-Docs/testing/packaging/)

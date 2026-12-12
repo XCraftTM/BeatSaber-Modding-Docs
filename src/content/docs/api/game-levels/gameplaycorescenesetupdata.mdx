@@ -1,0 +1,115 @@
+---
+title: "GameplayCoreSceneSetupData"
+description: "Verified 1.40.8 API reference for GameplayCoreSceneSetupData (Main.dll) and Quest bs-cordl (GlobalNamespace/GameplayCoreSceneSetupData.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>GameplayCoreSceneSetupData</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>SceneSetupData</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/GameplayCoreSceneSetupData.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::GameplayCoreSceneSetupData</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Zenject scene setup data carrying `beatmapKey`, `beatmapLevel`, `gameplayModifiers`, `playerSpecificSettings`, `practiceSettings`, and `colorScheme`.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `beatmapLevelData` | `IBeatmapLevelData` | get / set |  |
+| `songAudioClip` | `AudioClip` | get / set |  |
+| `transformedBeatmapData` | `IReadonlyBeatmapData` | get / set |  |
+
+## Constructors
+
+```csharp
+public GameplayCoreSceneSetupData(ref BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, GameplayModifiers gameplayModifiers, PlayerSpecificSettings playerSpecificSettings, PracticeSettings practiceSettings, bool useTestNoteCutSoundEffects, EnvironmentInfoSO targetEnvironmentInfo, EnvironmentInfoSO originalEnvironmentInfo, ColorScheme colorScheme, SettingsManager settingsManager, AudioClipAsyncLoader audioClipAsyncLoader, BeatmapDataLoader beatmapDataLoader, BeatmapLevelsModel beatmapLevelsModel, BeatmapLevelsEntitlementModel beatmapLevelsEntitlementModel, bool enableBeatmapDataCaching, EnvironmentsListModel environmentsListModel, SetupData? recordingToolData = default);
+public GameplayCoreSceneSetupData(IBeatmapLevelData beatmapLevelData, ref BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, GameplayModifiers gameplayModifiers, PlayerSpecificSettings playerSpecificSettings, PracticeSettings practiceSettings, bool useTestNoteCutSoundEffects, EnvironmentInfoSO targetEnvironmentInfo, EnvironmentInfoSO originalEnvironmentInfo, ColorScheme colorScheme, SettingsManager settingsManager, AudioClipAsyncLoader audioClipAsyncLoader, BeatmapDataLoader beatmapDataLoader, BeatmapLevelsEntitlementModel beatmapLevelsEntitlementModel, bool enableBeatmapDataCaching, EnvironmentsListModel environmentsListModel, SetupData? recordingToolData = default);
+public GameplayCoreSceneSetupData(ref BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, GameplayModifiers gameplayModifiers, PlayerSpecificSettings playerSpecificSettings, PracticeSettings practiceSettings, bool useTestNoteCutSoundEffects, EnvironmentInfoSO targetEnvironmentInfo, EnvironmentInfoSO originalEnvironmentInfo, ColorScheme colorScheme, SettingsManager settingsManager, AudioClipAsyncLoader audioClipAsyncLoader, BeatmapDataLoader beatmapDataLoader, BeatmapLevelsEntitlementModel beatmapLevelsEntitlementModel, bool enableBeatmapDataCaching, EnvironmentsListModel environmentsListModel, SetupData? recordingToolData = default);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void LoadTransformedBeatmapData()` | `public` |  |
+| `Task LoadTransformedBeatmapDataAsync()` | `public` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `beatmapBasicData` | `BeatmapBasicData` | `readonly` |
+| `beatmapKey` | `BeatmapKey` | `readonly` |
+| `beatmapLevel` | `BeatmapLevel` | `readonly` |
+| `colorScheme` | `ColorScheme` | `readonly` |
+| `environmentsListModel` | `EnvironmentsListModel` | `readonly` |
+| `gameplayModifiers` | `GameplayModifiers` | `readonly` |
+| `originalEnvironmentInfo` | `EnvironmentInfoSO` | `readonly` |
+| `playerSpecificSettings` | `PlayerSpecificSettings` | `readonly` |
+| `practiceSettings` | `PracticeSettings` | `readonly` |
+| `recordingToolData` | `SetupData?` | `readonly` |
+| `targetEnvironmentInfo` | `EnvironmentInfoSO` | `readonly` |
+| `useTestNoteCutSoundEffects` | `bool` | `readonly` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_allowNullBeatmapLevelData` | `bool` | `private` |
+| `_audioClipAsyncLoader` | `AudioClipAsyncLoader` | `private` |
+| `_beatmapDataLoader` | `BeatmapDataLoader` | `private` |
+| `_beatmapLevelsEntitlementModel` | `BeatmapLevelsEntitlementModel` | `private` |
+| `_beatmapLevelsModel` | `BeatmapLevelsModel` | `private` |
+| `_enableBeatmapDataCaching` | `bool` | `private` |
+| `_settingsManager` | `SettingsManager` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/GameplayCoreSceneSetupData.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_GameplayCoreSceneSetupData_LoadTransformedBeatmapData, &::GlobalNamespace::GameplayCoreSceneSetupData::LoadTransformedBeatmapData, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `beatmapKey` | `0x10` |
+| `beatmapBasicData` | `0x28` |
+| `beatmapLevel` | `0x30` |
+| `gameplayModifiers` | `0x38` |
+| `playerSpecificSettings` | `0x40` |
+| `practiceSettings` | `0x48` |
+| `useTestNoteCutSoundEffects` | `0x50` |
+| `targetEnvironmentInfo` | `0x58` |
+| `originalEnvironmentInfo` | `0x60` |
+| `colorScheme` | `0x68` |
+| `recordingToolData` | `0x70` |
+| `environmentsListModel` | `0x78` |
+| `_songAudioClip_k__BackingField` | `0x80` |
+| `_beatmapLevelData_k__BackingField` | `0x88` |
+| `_transformedBeatmapData_k__BackingField` | `0x90` |
+| `_settingsManager` | `0x98` |
+| `_beatmapLevelsModel` | `0xa0` |
+| `_beatmapLevelsEntitlementModel` | `0xa8` |
+| `_audioClipAsyncLoader` | `0xb0` |
+| `_beatmapDataLoader` | `0xb8` |
+| `_allowNullBeatmapLevelData` | `0xc0` |
+| `_enableBeatmapDataCaching` | `0xc1` |
+
+</details>
+

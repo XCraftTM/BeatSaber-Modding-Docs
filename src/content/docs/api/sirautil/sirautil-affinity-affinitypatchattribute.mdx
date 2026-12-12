@@ -1,0 +1,29 @@
+---
+title: "AffinityPatchAttribute"
+description: "Verified 1.40.8 API reference for SiraUtil.Affinity.AffinityPatchAttribute (SiraUtil.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SiraUtil.Affinity.AffinityPatchAttribute</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>SiraUtil.dll</code></div>
+  <div><strong>Inherits</strong><code>System.Attribute</code></div>
+</div>
+
+An attribute for defining Affinity patch data.
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Declares the target type and method for an `IAffinity` patch.
+</Aside>
+
+## Constructors
+
+```csharp
+public AffinityPatchAttribute(Type declaringType, string methodName = default, AffinityMethodType methodType = default, AffinityArgumentType[] argumentVariations = default, Type[] argumentTypes);
+public AffinityPatchAttribute();
+```
+

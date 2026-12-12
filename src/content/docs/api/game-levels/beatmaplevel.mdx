@@ -1,0 +1,114 @@
+---
+title: "BeatmapLevel"
+description: "Verified 1.40.8 API reference for BeatmapLevel (DataModels.dll) and Quest bs-cordl (GlobalNamespace/BeatmapLevel.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatmapLevel</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/BeatmapLevel.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::BeatmapLevel</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+1.35+ unified level model replacing `IPreviewBeatmapLevel`/`IBeatmapLevel`. Holds `levelID`, `songName`, `songAuthorName`, `songDuration`, `songTimeOffset`, `beatsPerMinute`, and `previewMediaData`.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `beatmapBasicData` | `IReadOnlyDictionary<ValueTuple<BeatmapCharacteristicSO, BeatmapDifficulty>, BeatmapBasicData>` | get |  |
+
+## Constructors
+
+```csharp
+public BeatmapLevel(int version, bool hasPrecalculatedData, string levelID, string songName, string songSubName, string songAuthorName, string[] allMappers, string[] allLighters, float beatsPerMinute, float integratedLufs, float songTimeOffset, float previewStartTime, float previewDuration, float songDuration, PlayerSensitivityFlag contentRating, IPreviewMediaData previewMediaData, Dictionary<ValueTuple<BeatmapCharacteristicSO, BeatmapDifficulty>, BeatmapBasicData> beatmapBasicData);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void AddBeatmapBasicData(BeatmapCharacteristicSO characteristic, BeatmapDifficulty difficulty, BeatmapBasicData beatmapBasicData)` | `public` |  |
+| `IEnumerable<BeatmapKey> GetBeatmapKeys()` | `public` |  |
+| `IEnumerable<BeatmapCharacteristicSO> GetCharacteristics()` | `public` |  |
+| `ColorScheme GetColorScheme(BeatmapCharacteristicSO characteristic, BeatmapDifficulty difficulty)` | `public` |  |
+| `IEnumerable<BeatmapDifficulty> GetDifficulties(BeatmapCharacteristicSO characteristic)` | `public` |  |
+| `BeatmapBasicData GetDifficultyBeatmapData(BeatmapCharacteristicSO characteristic, BeatmapDifficulty difficulty)` | `public` |  |
+| `EnvironmentName GetEnvironmentName(BeatmapCharacteristicSO characteristic, BeatmapDifficulty difficulty)` | `public` |  |
+| `void RemoveBeatmapBasicData(BeatmapCharacteristicSO characteristic, BeatmapDifficulty difficulty)` | `public` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `allLighters` | `string[]` | `readonly` |
+| `allMappers` | `string[]` | `readonly` |
+| `beatsPerMinute` | `float` | `readonly` |
+| `contentRating` | `PlayerSensitivityFlag` | `readonly` |
+| `hasPrecalculatedData` | `bool` | `readonly` |
+| `integratedLufs` | `float` | `readonly` |
+| `kInvalidVersion` | `int` | `static const = -1` |
+| `levelID` | `string` | `readonly` |
+| `previewDuration` | `float` | `readonly` |
+| `previewMediaData` | `IPreviewMediaData` | `readonly` |
+| `previewStartTime` | `float` | `readonly` |
+| `songAuthorName` | `string` | `readonly` |
+| `songDuration` | `float` | `readonly` |
+| `songName` | `string` | `readonly` |
+| `songSubName` | `string` | `readonly` |
+| `songTimeOffset` | `float` | `readonly` |
+| `version` | `int` | `readonly` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_beatmapBasicDatas` | `Dictionary<ValueTuple<BeatmapCharacteristicSO, BeatmapDifficulty>, BeatmapBasicData>` | `private` |
+| `_beatmapKeysCache` | `BeatmapKey[]` | `private` |
+| `_characteristicsCache` | `BeatmapCharacteristicSO[]` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/BeatmapLevel.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_BeatmapLevel_AddBeatmapBasicData, &::GlobalNamespace::BeatmapLevel::AddBeatmapBasicData, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `version` | `0x10` |
+| `hasPrecalculatedData` | `0x14` |
+| `levelID` | `0x18` |
+| `songName` | `0x20` |
+| `songSubName` | `0x28` |
+| `songAuthorName` | `0x30` |
+| `allMappers` | `0x38` |
+| `allLighters` | `0x40` |
+| `beatsPerMinute` | `0x48` |
+| `integratedLufs` | `0x4c` |
+| `songTimeOffset` | `0x50` |
+| `previewStartTime` | `0x54` |
+| `previewDuration` | `0x58` |
+| `songDuration` | `0x5c` |
+| `contentRating` | `0x60` |
+| `previewMediaData` | `0x68` |
+| `_beatmapBasicDatas` | `0x70` |
+| `_characteristicsCache` | `0x78` |
+| `_beatmapKeysCache` | `0x80` |
+
+</details>
+

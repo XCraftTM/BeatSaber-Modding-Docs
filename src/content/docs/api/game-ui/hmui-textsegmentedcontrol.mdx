@@ -1,0 +1,86 @@
+---
+title: "TextSegmentedControl"
+description: "Verified 1.40.8 API reference for HMUI.TextSegmentedControl (SegmentedControl.dll) and Quest bs-cordl (HMUI/TextSegmentedControl.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.TextSegmentedControl</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>SegmentedControl.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.SegmentedControl</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/TextSegmentedControl.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::TextSegmentedControl</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Native horizontal pill tab bar (e.g. Easy / Normal / Hard / Expert / Expert+ or Lobby / Global tabs).
+</Aside>
+
+**Implements:** `HMUI.SegmentedControl+IDataSource`
+
+## Constructors
+
+```csharp
+public TextSegmentedControl();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `SegmentedControlCell CellForCellNumber(int cellNumber)` | `public virtual` |  |
+| `int NumberOfCells()` | `public virtual` |  |
+| `void SetTexts(IReadOnlyList<string> texts, HashSet<int> disabledIndexes = default)` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_disabledIndexes` | `HashSet<int>` | `private` |
+| `_firstCellPrefab` | `TextSegmentedControlCell` | `private` |
+| `_fixedCellSize` | `bool` | `private` |
+| `_fixedCellSizeAmount` | `float` | `private` |
+| `_fontSize` | `float` | `private` |
+| `_hideCellBackground` | `bool` | `private` |
+| `_lastCellPrefab` | `TextSegmentedControlCell` | `private` |
+| `_middleCellPrefab` | `TextSegmentedControlCell` | `private` |
+| `_overrideCellSize` | `bool` | `private` |
+| `_padding` | `float` | `private` |
+| `_singleCellPrefab` | `TextSegmentedControlCell` | `private` |
+| `_texts` | `IReadOnlyList<string>` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/TextSegmentedControl.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_TextSegmentedControl_CellForCellNumber, &::HMUI::TextSegmentedControl::CellForCellNumber, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_fontSize` | `0x80` |
+| `_overrideCellSize` | `0x84` |
+| `_fixedCellSize` | `0x85` |
+| `_fixedCellSizeAmount` | `0x88` |
+| `_padding` | `0x8c` |
+| `_hideCellBackground` | `0x90` |
+| `_firstCellPrefab` | `0x98` |
+| `_lastCellPrefab` | `0xa0` |
+| `_singleCellPrefab` | `0xa8` |
+| `_middleCellPrefab` | `0xb0` |
+| `_texts` | `0xb8` |
+| `_disabledIndexes` | `0xc0` |
+
+</details>
+

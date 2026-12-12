@@ -1,0 +1,107 @@
+---
+title: "LevelCompletionResults"
+description: "Verified 1.40.8 API reference for LevelCompletionResults (GameplayCore.dll) and Quest bs-cordl (GlobalNamespace/LevelCompletionResults.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>LevelCompletionResults</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>GameplayCore.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/LevelCompletionResults.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::LevelCompletionResults</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+End-of-level result summary (`modifiedScore`, `multipliedScore`, `maxCombo`, `goodCutsCount`, `badCutsCount`, `missedCount`, `levelEndStateType`, `rank`).
+</Aside>
+
+**Implements:** `INetImmutableSerializable<LevelCompletionResults>`, `System.IComparable`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `cumulativeScore` | `int` | get |  |
+
+## Constructors
+
+```csharp
+public LevelCompletionResults();
+public LevelCompletionResults(GameplayModifiers gameplayModifiers, int modifiedScore, int multipliedScore, Rank rank, bool fullCombo, float leftSaberMovementDistance, float rightSaberMovementDistance, float leftHandMovementDistance, float rightHandMovementDistance, LevelEndStateType levelEndStateType, LevelEndAction levelEndAction, float energy, int goodCutsCount, int badCutsCount, int missedCount, int notGoodCount, int okCount, int maxCutScore, int totalCutScore, int goodCutsCountForNotesWithFullScoreScoringType, float averageCenterDistanceCutScoreForNotesWithFullScoreScoringType, float averageCutScoreForNotesWithFullScoreScoringType, int maxCombo, float endSongTime, bool invalidated);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `int CompareTo(object obj)` | `public virtual` |  |
+| `LevelCompletionResults CreateFromSerializedData(NetDataReader reader)` | `public static` |  |
+| `void Serialize(NetDataWriter writer)` | `public virtual` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `averageCenterDistanceCutScoreForNotesWithFullScoreScoringType` | `float` | `readonly` |
+| `averageCutScoreForNotesWithFullScoreScoringType` | `float` | `readonly` |
+| `badCutsCount` | `int` | `readonly` |
+| `endSongTime` | `float` | `readonly` |
+| `energy` | `float` | `readonly` |
+| `fullCombo` | `bool` | `readonly` |
+| `gameplayModifiers` | `GameplayModifiers` | `readonly` |
+| `goodCutsCount` | `int` | `readonly` |
+| `goodCutsCountForNotesWithFullScoreScoringType` | `int` | `readonly` |
+| `invalidated` | `bool` | `readonly` |
+| `leftHandMovementDistance` | `float` | `readonly` |
+| `leftSaberMovementDistance` | `float` | `readonly` |
+| `levelEndAction` | `LevelEndAction` | `readonly` |
+| `levelEndStateType` | `LevelEndStateType` | `readonly` |
+| `maxCombo` | `int` | `readonly` |
+| `maxCutScore` | `int` | `readonly` |
+| `missedCount` | `int` | `readonly` |
+| `modifiedScore` | `int` | `readonly` |
+| `multipliedScore` | `int` | `readonly` |
+| `notGoodCount` | `int` | `readonly` |
+| `okCount` | `int` | `readonly` |
+| `rank` | `Rank` | `readonly` |
+| `rightHandMovementDistance` | `float` | `readonly` |
+| `rightSaberMovementDistance` | `float` | `readonly` |
+| `totalCutScore` | `int` | `readonly` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/LevelCompletionResults.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_LevelCompletionResults_CompareTo, &::GlobalNamespace::LevelCompletionResults::CompareTo, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `gameplayModifiers` | `0x10` |
+| `modifiedScore` | `0x18` |
+| `multipliedScore` | `0x1c` |
+| `rank` | `0x20` |
+| `fullCombo` | `0x24` |
+| `leftSaberMovementDistance` | `0x28` |
+| `rightSaberMovementDistance` | `0x2c` |
+| `leftHandMovementDistance` | `0x30` |
+| `rightHandMovementDistance` | `0x34` |
+| `levelEndStateType` | `0x38` |
+| `levelEndAction` | `0x3c` |
+| `energy` | `0x40` |
+| `goodCutsCount` | `0x44` |
+| `badCutsCount` | `0x48` |
+| `missedCount` | `0x4c` |
+| `notGoodCount` | `0x50` |
+
+</details>
+

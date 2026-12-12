@@ -1,0 +1,81 @@
+---
+title: "LevelSelectionFlowCoordinator"
+description: "Verified 1.40.8 API reference for LevelSelectionFlowCoordinator (Main.dll) and Quest bs-cordl (GlobalNamespace/LevelSelectionFlowCoordinator.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>LevelSelectionFlowCoordinator</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.FlowCoordinator</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/LevelSelectionFlowCoordinator.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::LevelSelectionFlowCoordinator</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Base FlowCoordinator for Beat Saber's native song browser (`LevelSelectionNavigationController`). Use `Setup(State)` to preselect a level and characteristic.
+</Aside>
+
+## Constructors
+
+```csharp
+protected LevelSelectionFlowCoordinator();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Setup(State state)` | `public` |  |
+| `void ActionButtonWasPressed()` | `protected virtual` |  |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+| `void HandleLevelSelectionNavigationControllerDidChangeDifficultyBeatmap(LevelSelectionNavigationController viewController)` | `protected virtual` |  |
+| `void HandleLevelSelectionNavigationControllerDidChangeLevelDetailContent(LevelSelectionNavigationController viewController, ContentType contentType)` | `protected virtual` |  |
+| `void HandleLevelSelectionNavigationControllerDidPressPracticeButton(LevelSelectionNavigationController viewController, BeatmapLevel beatmapLevel)` | `protected virtual` |  |
+| `bool IsMainViewController(ViewController viewController)` | `protected` |  |
+| `void LevelSelectionFlowCoordinatorDidActivate(bool firstActivation, bool addedToHierarchy)` | `protected virtual` |  |
+| `void LevelSelectionFlowCoordinatorDidDeactivate(bool removedFromHierarchy)` | `protected virtual` |  |
+| `void LevelSelectionFlowCoordinatorTopViewControllerWillChange(ViewController oldViewController, ViewController newViewController, AnimationType animationType)` | `protected virtual` |  |
+| `void PracticeButtonWasPressed()` | `protected virtual` |  |
+| `void PresentMainViewController(Action finishedCallback, AnimationType animationType)` | `protected` |  |
+| `void Refresh()` | `protected virtual` |  |
+| `void SelectionDidChange(BeatmapLevelPack pack, ref BeatmapKey beatmapKey)` | `protected virtual` |  |
+| `void TopViewControllerWillChange(ViewController oldViewController, ViewController newViewController, AnimationType animationType)` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_levelSearchViewController` | `LevelSearchViewController` | `private` |
+| `_searchFilterParamsViewController` | `SearchFilterParamsViewController` | `private` |
+| `_startState` | `State` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/LevelSelectionFlowCoordinator.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_LevelSelectionFlowCoordinator_DidActivate, &::GlobalNamespace::LevelSelectionFlowCoordinator::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `playerDataModel` | `0xb0` |
+| `levelSelectionNavigationController` | `0xb8` |
+| `_searchFilterParamsViewController` | `0xc0` |
+| `_levelSearchViewController` | `0xc8` |
+| `_startState` | `0xd0` |
+
+</details>
+

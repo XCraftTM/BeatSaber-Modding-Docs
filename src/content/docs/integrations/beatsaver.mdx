@@ -1,0 +1,612 @@
+---
+title: BeatSaver API, Covers & Safe ZIP Extraction
+description: Querying BeatSaver API v2, cover-first sprite caching, Zip-Slip/Zip-Bomb-safe atomic extraction, and PC vs Quest HTTP transport patterns for Beat Saber 1.40.8+.
+---
+
+import { Aside, Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+**BeatSaver** (`https://api.beatsaver.com`) is the canonical community catalog for custom Beat Saber maps. Whether you are building a song browser, a playlist downloader, or a custom multiplayer lobby that syncs songs between PC and Quest players, you need four things done right:
+
+1. Clean **BeatSaver API v2** queries with proper `User-Agent` headers and version-hash matching.
+2. **Cover-first previewing** so browsing or host song switches never download multi-megabyte `.zip` archives eagerly.
+3. **Hardened, atomic ZIP extraction** that prevents Zip-Slip path traversal, Zip-Bombs, and half-extracted song folders.
+4. **Platform-appropriate HTTP** (managed `HttpClient` / `IHttpService` on PC; `web-utils` and Android JNI `HttpURLConnection` on Quest).
+
+---
+
+## BeatSaver REST API v2 Endpoints
+
+All modern mods target BeatSaver REST API v2 (`https://api.beatsaver.com`). Always send a descriptive `User-Agent` header (for example, `YourModName/1.2.0 (+https://github.com/you/yourmod)`)—BeatSaver rate-limits or rejects generic/missing user agents.
+
+| Use Case | HTTP Endpoint | Notes |
+| --- | --- | --- |
+| **Lookup by SHA-1 hash** | `GET https://api.beatsaver.com/maps/hash/{sha1}` | **Best for multiplayer & sync.** Accepts lowercase or uppercase 40-char SHA-1. Supports comma-separated batch hashes up to 50 (`hash1,hash2`). |
+| **Lookup by BSR key** | `GET https://api.beatsaver.com/maps/id/{bsrKey}` | Accepts hex map keys like `25f` or `3a9b1`. |
+| **Text search (paginated)** | `GET https://api.beatsaver.com/search/text/{page}?q={query}&sortOrder=Relevance` | `page` is 0-indexed (`0`, `1`, ...). Returns `{ "docs": [ ... ] }`. |
+
+### Key Response Fields
+
+A single map lookup (`GET /maps/hash/{sha1}` or `GET /maps/id/{bsrKey}`) returns a JSON object shaped like:
+
+```json
+{
+  "id": "3a9b1",
+  "name": "Example Song - Mapped by Alice",
+  "metadata": {
+    "bpm": 142.0,
+    "duration": 214,
+    "songName": "Example Song",
+    "songSubName": "(VIP Mix)",
+    "songAuthorName": "Artist",
+    "levelAuthorName": "Alice"
+  },
+  "versions": [
+    {
+      "hash": "3e8a91b4c7d205f6123456789abcdef012345678",
+      "state": "Published",
+      "downloadURL": "https://cdn.beatsaver.com/3e8a91b4c7d205f6123456789abcdef012345678.zip",
+      "coverURL": "https://cdn.beatsaver.com/3e8a91b4c7d205f6123456789abcdef012345678.jpg",
+      "previewURL": "https://cdn.beatsaver.com/3e8a91b4c7d205f6123456789abcdef012345678.mp3",
+      "diffs": [
+        {
+          "characteristic": "Standard",
+          "difficulty": "ExpertPlus",
+          "njs": 18.0,
+          "notes": 982,
+          "chroma": false,
+          "ne": false,
+          "me": false
+        }
+      ]
+    }
+  ]
+}
+```
+
+<Aside type="caution" title="Match the Exact Version Hash When Syncing">
+A map on BeatSaver can have multiple entries in `versions[]` if the mapper published an update. When looking up by hash for multiplayer or replay sync, **search `versions[]` for the entry whose `hash` matches your requested SHA-1 (case-insensitively)** before falling back to `versions[0]`. Downloading `versions[0].downloadURL` blindly can install a newer revision with a different hash—causing an infinite "map still missing" loop!
+</Aside>
+
+---
+
+## Performance Best Practice: Cover-First Previewing
+
+When a user scrolls through a song list or a multiplayer host flips through 10 songs in 15 seconds, **never eagerly download the full map `.zip` archive** (often 8–40 MB each) just to display song artwork and title!
+
+Instead, split the workflow into two distinct phases:
+
+```mermaid
+flowchart LR
+    A["Host selects uninstalled map"] --> B["GET /maps/hash/{sha1} (~2 KB JSON)"]
+    B --> C["GET coverURL (~30 KB JPEG)"]
+    C --> D["Bounded LRU Sprite Cache (Texture2D -> Sprite)"]
+    D --> E["Render LevelBar / SongCard immediately"]
+    E --> F{"User clicks Ready / Download?"}
+    F -- "No (host switches song)" --> G["Zero ZIP traffic, zero disk churn"]
+    F -- "Yes (commit)" --> H["Stream downloadURL -> Safe ZIP Extract -> SongCore Refresh"]
+```
+
+Key engineering rules for a leak-free cover cache:
+
+1. **Bound the cache size** (e.g., 24–64 entries) and **explicitly `UnityEngine.Object.Destroy` evicted `Sprite` and `Texture2D` instances** on the Unity main thread so Quest GPU memory never climbs unbounded.
+2. **Deduplicate in-flight requests** (`InFlight[hash]`) so rapid UI re-renders never fire duplicate HTTP requests for the same cover.
+3. **Cap cover response bytes** (e.g., 2 MB max) before decoding to protect against malformed or oversized images.
+4. **Decode textures strictly on the Unity main thread** (`ImageConversion.LoadImage` and `Sprite.Create` crash or silently fail off-thread!), while keeping all HTTP I/O on background threads.
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+public sealed class BeatSaverCoverCache
+{
+    private const int MaxEntries = 32;
+    private const int MaxCoverBytes = 2 * 1024 * 1024;
+
+    private readonly HttpClient _http;
+    private readonly Dictionary<string, (Texture2D? Tex, Sprite? Sprite)> _cache =
+        new(StringComparer.OrdinalIgnoreCase);
+    private readonly LinkedList<string> _lru = new();
+    private readonly Dictionary<string, Task<Sprite?>> _inFlight =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    public BeatSaverCoverCache(HttpClient http) => _http = http;
+
+    // Call from the Unity main thread so post-await texture decoding resumes on the main thread
+    public Task<Sprite?> GetCoverSpriteAsync(string sha1Hash)
+    {
+        if (_cache.TryGetValue(sha1Hash, out var hit))
+        {
+            return Task.FromResult(hit.Sprite);
+        }
+
+        if (_inFlight.TryGetValue(sha1Hash, out var pending))
+        {
+            return pending;
+        }
+
+        Task<Sprite?> task = FetchAndDecodeAsync(sha1Hash);
+        _inFlight[sha1Hash] = task;
+        return task;
+    }
+
+    private async Task<Sprite?> FetchAndDecodeAsync(string hash)
+    {
+        try
+        {
+            // All HTTP work runs off-thread; continuation resumes on Unity SynchronizationContext
+            byte[]? bytes = await DownloadCoverBytesAsync(hash);
+            if (bytes == null || bytes.Length == 0)
+            {
+                Store(hash, null, null);
+                return null;
+            }
+
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false);
+            if (!ImageConversion.LoadImage(tex, bytes, markNonReadable: true))
+            {
+                UnityEngine.Object.Destroy(tex);
+                Store(hash, null, null);
+                return null;
+            }
+
+            Sprite sprite = Sprite.Create(
+                tex,
+                new Rect(0f, 0f, tex.width, tex.height),
+                new Vector2(0.5f, 0.5f),
+                pixelsPerUnit: 100f);
+
+            Store(hash, tex, sprite);
+            return sprite;
+        }
+        finally
+        {
+            _inFlight.Remove(hash);
+        }
+    }
+
+    private async Task<byte[]?> DownloadCoverBytesAsync(string hash)
+    {
+        using var metaRes = await _http
+            .GetAsync($"https://api.beatsaver.com/maps/hash/{hash.ToLowerInvariant()}")
+            .ConfigureAwait(false);
+        if (!metaRes.IsSuccessStatusCode) return null;
+
+        JObject map = JObject.Parse(await metaRes.Content.ReadAsStringAsync().ConfigureAwait(false));
+        JToken? ver = map["versions"]?.FirstOrDefault(v =>
+            string.Equals(v.Value<string>("hash"), hash, StringComparison.OrdinalIgnoreCase))
+            ?? map["versions"]?.FirstOrDefault();
+
+        string? coverUrl = ver?.Value<string>("coverURL");
+        if (string.IsNullOrEmpty(coverUrl)) return null;
+
+        using var imgRes = await _http
+            .GetAsync(coverUrl, HttpCompletionOption.ResponseHeadersRead)
+            .ConfigureAwait(false);
+        if (!imgRes.IsSuccessStatusCode) return null;
+        if (imgRes.Content.Headers.ContentLength is long len && len > MaxCoverBytes) return null;
+
+        byte[] data = await imgRes.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+        return data.Length <= MaxCoverBytes ? data : null;
+    }
+
+    private void Store(string hash, Texture2D? tex, Sprite? sprite)
+    {
+        while (_cache.Count >= MaxEntries && _lru.First != null)
+        {
+            string oldest = _lru.First.Value;
+            _lru.RemoveFirst();
+            if (_cache.TryGetValue(oldest, out var evicted))
+            {
+                if (evicted.Sprite != null) UnityEngine.Object.Destroy(evicted.Sprite);
+                if (evicted.Tex != null) UnityEngine.Object.Destroy(evicted.Tex);
+                _cache.Remove(oldest);
+            }
+        }
+
+        _cache[hash] = (tex, sprite);
+        _lru.AddLast(hash);
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+On Quest, `web-utils` provides `WebUtils::GetAsync<WebUtils::DataResponse>` (or `WebUtils::SpriteResponse` when `WEBUTILS_HAS_BSML` is enabled). Decode the raw bytes on the Unity main thread with `BSML::MainThreadScheduler::Schedule` and store `UnityW<UnityEngine::Sprite>` in your bounded cache:
+
+```cpp
+#include "web-utils/shared/WebUtils.hpp"
+#include "bsml/shared/BSML/MainThreadScheduler.hpp"
+#include "bsml/shared/Helpers/utilities.hpp"
+
+#include <functional>
+#include <string>
+
+void fetchCoverSpriteAsync(
+    std::string const& coverUrl,
+    std::function<void(UnityW<UnityEngine::Sprite>)> onMainThreadSprite) {
+
+    WebUtils::URLOptions opts(coverUrl);
+    opts.timeOut = 10;
+    opts.userAgent = "MyMod-Quest/1.0.0";
+
+    // Callback runs on a curl background thread (NOT main thread, NOT IL2CPP-attached!)
+    WebUtils::GetAsync<WebUtils::DataResponse>(
+        opts,
+        [cb = std::move(onMainThreadSprite)](WebUtils::DataResponse res) mutable {
+            if (!res.IsSuccessful() || !res.DataParsedSuccessful()) {
+                BSML::MainThreadScheduler::Schedule([cb = std::move(cb)]() { cb(nullptr); });
+                return;
+            }
+
+            auto bytes = std::move(res.responseData.value());
+            constexpr size_t kMaxCoverBytes = 2 * 1024 * 1024;
+            if (bytes.empty() || bytes.size() > kMaxCoverBytes) {
+                BSML::MainThreadScheduler::Schedule([cb = std::move(cb)]() { cb(nullptr); });
+                return;
+            }
+
+            BSML::MainThreadScheduler::Schedule([bytes = std::move(bytes), cb = std::move(cb)]() {
+                ArrayW<uint8_t> arr(static_cast<il2cpp_array_size_t>(bytes.size()));
+                std::memcpy(arr.begin(), bytes.data(), bytes.size());
+
+                auto* tex = BSML::Utilities::LoadTextureRaw(arr);
+                if (!tex) {
+                    cb(nullptr);
+                    return;
+                }
+                auto* sprite = BSML::Utilities::LoadSpriteFromTexture(tex);
+                cb(sprite);
+            });
+        });
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Safe ZIP Extraction (Zip-Slip & Zip-Bomb Protection)
+
+Custom map `.zip` files come from untrusted third-party uploads (BeatSaver or peer-shared archives in multiplayer). Extracting an archive naively with `ZipFile.ExtractToDirectory` or unvalidated `libzip` paths exposes players to **Zip-Slip** (writing files outside `CustomLevels/`, e.g. `../../Plugins/evil.dll`) and **Zip-Bombs** (a 50 KB archive inflating into 10 GB of zeroes and filling Quest storage).
+
+Follow this hardened extraction checklist every time:
+
+<Steps>
+1. **Extract into a sibling staging directory** (`<targetDir>.tmp-<nonce>`) on the same filesystem—never directly into `CustomLevels/<finalName>`.
+2. **Reject dangerous entry names** before opening any output stream:
+   - Empty names, null bytes (`\0`), absolute paths (`/etc/...`, `\Windows\...`), Windows drive prefixes (`C:\...`), or any path segment equal to `..`.
+   - Normalize `\` to `/` so Windows-created archives behave identically on Quest Linux/Android.
+3. **Canonicalize the resolved output path** against the canonical staging root and assert the destination starts with `<stagingRoot>/`.
+4. **Enforce strict resource limits** while streaming chunks (do not trust the ZIP header's declared uncompressed size alone!):
+   - Maximum entry count (e.g., `256` files).
+   - Maximum per-file uncompressed bytes (e.g., `64 MB`) and maximum total uncompressed bytes (e.g., `120 MB`).
+5. **Verify required Beat Saber structure** (`Info.dat` or `info.dat` exists in the staged folder) before committing.
+6. **Commit atomically via rename** (`Directory.Move` / `std::filesystem::rename`) into `CustomLevels/<folderName>`, then delete the staging directory on any error.
+7. **Trigger SongCore `RefreshSongs(false)`** and await completion asynchronously (see [SongCore & RuntimeSongLoader](/BeatSaber-Modding-Docs/integrations/songcore/)).
+</Steps>
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+using System;
+using System.IO;
+using System.IO.Compression;
+
+public static class SafeMapZipExtractor
+{
+    private const int MaxEntries = 256;
+    private const long MaxSingleFileBytes = 64L * 1024 * 1024;
+    private const long MaxTotalBytes = 120L * 1024 * 1024;
+
+    public static void ExtractMapAtomically(string zipPath, string finalFolderPath)
+    {
+        string stagingDir = finalFolderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                            + ".tmp-" + Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(stagingDir);
+
+        try
+        {
+            string stagingRoot = Path.GetFullPath(stagingDir);
+            if (!stagingRoot.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
+            {
+                stagingRoot += Path.DirectorySeparatorChar;
+            }
+
+            long totalWritten = 0;
+            int entryCount = 0;
+            byte[] buffer = new byte[64 * 1024];
+
+            using var archive = ZipFile.OpenRead(zipPath);
+            foreach (ZipArchiveEntry entry in archive.Entries)
+            {
+                if (++entryCount > MaxEntries)
+                {
+                    throw new InvalidDataException("ZIP archive exceeds maximum allowed entry count.");
+                }
+
+                string normalized = entry.FullName.Replace('\\', '/');
+                if (string.IsNullOrEmpty(normalized) || normalized.EndsWith("/", StringComparison.Ordinal))
+                {
+                    continue; // Directory entry
+                }
+
+                if (normalized.Contains('\0') || normalized.StartsWith("/", StringComparison.Ordinal) ||
+                    (normalized.Length >= 2 && normalized[1] == ':'))
+                {
+                    throw new InvalidDataException($"Rejected unsafe ZIP entry path: {entry.FullName}");
+                }
+
+                // Canonicalize and verify containment inside stagingRoot (Zip-Slip defense)
+                string destPath = Path.GetFullPath(Path.Combine(stagingRoot, normalized));
+                if (!destPath.StartsWith(stagingRoot, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"Zip-Slip traversal blocked: {entry.FullName}");
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
+
+                using Stream inStream = entry.Open();
+                using FileStream outStream = new(destPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+
+                long fileWritten = 0;
+                int read;
+                while ((read = inStream.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    fileWritten += read;
+                    totalWritten += read;
+                    if (fileWritten > MaxSingleFileBytes || totalWritten > MaxTotalBytes)
+                    {
+                        throw new InvalidDataException("ZIP archive exceeds uncompressed size limits.");
+                    }
+
+                    outStream.Write(buffer, 0, read);
+                }
+            }
+
+            // Validate Info.dat presence (case-insensitive check for cross-platform maps)
+            bool hasInfo = File.Exists(Path.Combine(stagingDir, "Info.dat")) ||
+                           File.Exists(Path.Combine(stagingDir, "info.dat"));
+            if (!hasInfo)
+            {
+                throw new InvalidDataException("Map archive is missing Info.dat.");
+            }
+
+            if (Directory.Exists(finalFolderPath))
+            {
+                Directory.Delete(finalFolderPath, recursive: true);
+            }
+
+            Directory.Move(stagingDir, finalFolderPath);
+        }
+        catch
+        {
+            try { if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, recursive: true); } catch { }
+            throw;
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+Using Quest's `zip` QPM package (`libzip.so`) and C++20 `std::filesystem`:
+
+```cpp
+#include <zip.h>
+
+#include <array>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <string_view>
+
+namespace fs = std::filesystem;
+
+namespace mymod {
+
+constexpr uint64_t kMaxEntries = 256;
+constexpr uint64_t kMaxSingleFileBytes = 64ULL * 1024 * 1024;
+constexpr uint64_t kMaxTotalBytes = 120ULL * 1024 * 1024;
+
+bool isSafeRelativeEntry(std::string_view raw, fs::path& outRel) {
+    if (raw.empty() || raw.find('\0') != std::string_view::npos) return false;
+
+    std::string norm(raw);
+    for (char& c : norm) {
+        if (c == '\\') c = '/';
+    }
+    if (norm.front() == '/' || (norm.size() >= 2 && norm[1] == ':')) return false;
+
+    fs::path p(norm);
+    for (auto const& part : p) {
+        if (part == "..") return false;
+    }
+    outRel = p.lexically_normal();
+    return !outRel.empty() && !outRel.is_absolute() && *outRel.begin() != "..";
+}
+
+bool extractMapZipAtomically(fs::path const& zipPath, fs::path const& finalDir, std::string& errOut) {
+    auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
+    fs::path stagingDir = finalDir.string() + ".tmp-" + std::to_string(nonce);
+
+    std::error_code ec;
+    fs::create_directories(stagingDir, ec);
+    if (ec) {
+        errOut = "Failed creating staging dir: " + ec.message();
+        return false;
+    }
+
+    auto cleanup = [&]() {
+        std::error_code rmEc;
+        fs::remove_all(stagingDir, rmEc);
+    };
+
+    int zipErr = 0;
+    zip_t* za = zip_open(zipPath.c_str(), ZIP_RDONLY, &zipErr);
+    if (!za) {
+        cleanup();
+        errOut = "zip_open failed";
+        return false;
+    }
+
+    fs::path canonicalRoot = fs::weakly_canonical(stagingDir, ec);
+    uint64_t totalBytes = 0;
+    zip_int64_t numEntries = zip_get_num_entries(za, 0);
+    if (numEntries <= 0 || static_cast<uint64_t>(numEntries) > kMaxEntries) {
+        zip_close(za);
+        cleanup();
+        errOut = "Invalid ZIP entry count";
+        return false;
+    }
+
+    std::array<char, 64 * 1024> buf{};
+    for (zip_uint64_t i = 0; i < static_cast<zip_uint64_t>(numEntries); ++i) {
+        char const* name = zip_get_name(za, i, ZIP_FL_ENC_GUESS);
+        if (!name) { zip_close(za); cleanup(); errOut = "Unnamed ZIP entry"; return false; }
+
+        std::string_view sv(name);
+        if (!sv.empty() && (sv.back() == '/' || sv.back() == '\\')) continue;
+
+        fs::path rel;
+        if (!isSafeRelativeEntry(sv, rel)) {
+            zip_close(za);
+            cleanup();
+            errOut = "Blocked unsafe ZIP entry path";
+            return false;
+        }
+
+        fs::path dest = fs::weakly_canonical(canonicalRoot / rel, ec);
+        std::string rootPrefix = canonicalRoot.string() + "/";
+        if (ec || !dest.string().starts_with(rootPrefix)) {
+            zip_close(za);
+            cleanup();
+            errOut = "Zip-Slip canonical path check failed";
+            return false;
+        }
+
+        fs::create_directories(dest.parent_path(), ec);
+        zip_file_t* zf = zip_fopen_index(za, i, 0);
+        if (!zf) { zip_close(za); cleanup(); errOut = "zip_fopen_index failed"; return false; }
+
+        std::ofstream out(dest, std::ios::binary | std::ios::trunc);
+        uint64_t fileBytes = 0;
+        while (out.good()) {
+            zip_int64_t n = zip_fread(zf, buf.data(), buf.size());
+            if (n < 0) { zip_fclose(zf); zip_close(za); cleanup(); errOut = "zip_fread error"; return false; }
+            if (n == 0) break;
+            fileBytes += static_cast<uint64_t>(n);
+            totalBytes += static_cast<uint64_t>(n);
+            if (fileBytes > kMaxSingleFileBytes || totalBytes > kMaxTotalBytes) {
+                zip_fclose(zf);
+                zip_close(za);
+                cleanup();
+                errOut = "ZIP uncompressed limit exceeded";
+                return false;
+            }
+            out.write(buf.data(), static_cast<std::streamsize>(n));
+        }
+        zip_fclose(zf);
+    }
+    zip_close(za);
+
+    if (!fs::exists(stagingDir / "Info.dat") && !fs::exists(stagingDir / "info.dat")) {
+        cleanup();
+        errOut = "Archive missing Info.dat";
+        return false;
+    }
+
+    fs::remove_all(finalDir, ec);
+    fs::rename(stagingDir, finalDir, ec);
+    if (ec) {
+        cleanup();
+        errOut = "Atomic rename failed: " + ec.message();
+        return false;
+    }
+    return true;
+}
+
+}  // namespace mymod
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## HTTP Transport: PC vs Quest
+
+Choosing the right HTTP client prevents TLS failures, memory spikes on large ZIP transfers, and thread-safety crashes.
+
+### PC: `HttpClient` vs SiraUtil `IHttpService`
+
+- **Shared `System.Net.Http.HttpClient`**: Ideal when your networking layer lives in a Unity-free shared library (or when streaming large ZIP downloads via `HttpCompletionOption.ResponseHeadersRead` + `ReadAsStreamAsync()`). Reuse a single static/singleton `HttpClient` instance to avoid socket exhaustion, and set `DefaultRequestHeaders.UserAgent`.
+- **SiraUtil [`IHttpService`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-web-ihttpservice/)**: Call `zenjector.UseHttpService()` in `[Init]` and inject `IHttpService` via Zenject. SiraUtil automatically populates a compliant `User-Agent` string including your mod name, version, and Beat Saber version, and supports `IProgress<float>` download progress callbacks and `CancellationToken`.
+
+```csharp
+// Using SiraUtil.Web.IHttpService
+IHttpResponse res = await _httpService.GetAsync(
+    downloadUrl,
+    progress: new Progress<float>(p => OnProgress(p)),
+    cancellationToken: ct);
+
+if (res.Successful)
+{
+    using Stream body = await res.ReadAsStreamAsync();
+    using FileStream file = File.Create(tempZipPath);
+    await body.CopyToAsync(file, 64 * 1024, ct);
+}
+```
+
+### Quest: `web-utils` vs Android JNI `java.net.HttpURLConnection`
+
+On Meta Quest, C++ code runs inside Android's native process without .NET's `HttpClient`. You have two complementary tools:
+
+1. **`web-utils` (`#include "web-utils/shared/WebUtils.hpp"`)** — Powered by libcurl. Best for JSON API calls, cover images, and moderate file downloads (`WebUtils::GetAsync<StringResponse>`, `WebUtils::GetAsync<DataResponse>`, or a custom `WebUtils::IResponse` subclass that checks `maxBytes` and writes directly to a `.part` file).
+   - **Important:** `WebUtils::GetAsync` callbacks execute on a libcurl worker thread that is **neither** the Unity main thread **nor** attached to IL2CPP. Never construct or touch C#/Unity objects directly inside the callback—marshal to `BSML::MainThreadScheduler::Schedule(...)`.
+2. **Android JNI `java.net.HttpURLConnection`** — Best when you need **true chunked streaming** for large uploads (`HTTP PUT`, which `web-utils` does not expose natively) or huge downloads without holding a 50 MB buffer in RAM, while automatically inheriting Android's system CA certificate store for HTTPS/TLS!
+
+```cpp
+#include <jni.h>
+#include "scotland2/shared/modloader.h"  // provides JavaVM* modloader_jvm
+
+// Pattern for streaming a large HTTP PUT from disk via Android's HttpURLConnection:
+// 1. Attach background worker thread to modloader_jvm (and DetachCurrentThread via RAII!)
+// 2. Wrap JNI calls in env->PushLocalFrame(32) / env->PopLocalFrame(nullptr)
+// 3. Open URL(url).openConnection() -> HttpURLConnection:
+//      setRequestMethod("PUT")
+//      setDoOutput(true)
+//      setConnectTimeout(timeoutMs) / setReadTimeout(timeoutMs)
+//      setRequestProperty("User-Agent", "YourMod-Quest/1.0.0")
+//      setRequestProperty("Content-Type", "application/zip")
+//      setFixedLengthStreamingMode(totalFileBytes)   // <-- prevents RAM buffering!
+// 4. Stream 64 KB chunks from std::ifstream into getOutputStream().write(byteArray, 0, n)
+// 5. Read getResponseCode(), always check env->ExceptionCheck() & call disconnect()
+```
+
+<Aside type="caution" title="JNI Thread Discipline on Quest">
+Whenever you invoke JNI from a `std::thread`, **always**:
+- Detach with `modloader_jvm->DetachCurrentThread()` ONLY if your call actually attached the thread (`GetEnv` returned `JNI_EDETACHED`).
+- Check `env->ExceptionCheck()` and call `env->ExceptionClear()` after every JNI call that could throw (`IOException`, `UnknownHostException`, `SSLException`)—making another JNI call with a pending Java exception aborts the Android runtime immediately (`SIGABRT`).
+- Use `PushLocalFrame` / `PopLocalFrame` so loop allocations never overflow Android's 512-entry local reference table.
+</Aside>
+
+## Related Links
+
+- [SongCore & RuntimeSongLoader](/BeatSaber-Modding-Docs/integrations/songcore/)
+- [`SiraUtil.Web.IHttpService`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-web-ihttpservice/) & [`IHttpResponse`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-web-ihttpresponse/)
+- [Async, Tasks & Main-Thread Scheduling](/BeatSaber-Modding-Docs/core/async-and-threading/)

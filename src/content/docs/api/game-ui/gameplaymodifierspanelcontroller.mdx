@@ -1,0 +1,95 @@
+---
+title: "GameplayModifiersPanelController"
+description: "Verified 1.40.8 API reference for GameplayModifiersPanelController (Main.dll) and Quest bs-cordl (GlobalNamespace/GameplayModifiersPanelController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>GameplayModifiersPanelController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/GameplayModifiersPanelController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::GameplayModifiersPanelController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Controls Beat Saber's modifier toggles (`GameplayModifiers`) and raises `didChangeGameplayModifiersEvent`.
+</Aside>
+
+**Implements:** `IRefreshable`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didChangeGameplayModifiersEvent` | `System.Action` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `gameplayModifiers` | `GameplayModifiers` | get |  |
+
+## Constructors
+
+```csharp
+public GameplayModifiersPanelController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void SetData(GameplayModifiers newGameplayModifiers)` | `public` |  |
+| `void Awake()` | `protected` |  |
+| `void OnDestroy()` | `private` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_changingGameplayModifierToggles` | `bool` | `private` |
+| `_gameplayModifierToggles` | `GameplayModifierToggle[]` | `private` |
+| `_gameplayModifiers` | `GameplayModifiers` | `private` |
+| `_gameplayModifiersModel` | `GameplayModifiersModelSO` | `private` |
+| `_maxRankValueText` | `TextMeshProUGUI` | `private` |
+| `_negativeColor` | `Color` | `private` |
+| `_positiveColor` | `Color` | `private` |
+| `_toggleBinder` | `ToggleBinder` | `private` |
+| `_toggleForGameplayModifierParam` | `Dictionary<GameplayModifierParamsSO, Toggle>` | `private` |
+| `_totalMultiplierValueText` | `TextMeshProUGUI` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/GameplayModifiersPanelController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_GameplayModifiersPanelController_Awake, &::GlobalNamespace::GameplayModifiersPanelController::Awake, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_gameplayModifiersModel` | `0x20` |
+| `_totalMultiplierValueText` | `0x28` |
+| `_maxRankValueText` | `0x30` |
+| `_positiveColor` | `0x38` |
+| `_negativeColor` | `0x48` |
+| `didChangeGameplayModifiersEvent` | `0x58` |
+| `_gameplayModifiers` | `0x60` |
+| `_toggleBinder` | `0x68` |
+| `_gameplayModifierToggles` | `0x70` |
+| `_changingGameplayModifierToggles` | `0x78` |
+| `_toggleForGameplayModifierParam` | `0x80` |
+
+</details>
+

@@ -1,0 +1,101 @@
+---
+title: "LevelSelectionNavigationController"
+description: "Verified 1.40.8 API reference for LevelSelectionNavigationController (Main.dll) and Quest bs-cordl (GlobalNamespace/LevelSelectionNavigationController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>LevelSelectionNavigationController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.NavigationController</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/LevelSelectionNavigationController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::LevelSelectionNavigationController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Hosts the level pack bar, level collection list, and level detail view inside `LevelSelectionFlowCoordinator`.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didChangeDifficultyBeatmapEvent` | `Action<LevelSelectionNavigationController>` |  |
+| `didChangeLevelDetailContentEvent` | `Action<LevelSelectionNavigationController, ContentType>` |  |
+| `didPressActionButtonEvent` | `Action<LevelSelectionNavigationController>` |  |
+| `didPressPracticeButtonEvent` | `Action<LevelSelectionNavigationController, BeatmapLevel>` |  |
+| `didSelectLevelPackEvent` | `Action<LevelSelectionNavigationController, BeatmapLevelPack>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `beatmapKey` | `BeatmapKey` | get |  |
+| `beatmapLevel` | `BeatmapLevel` | get |  |
+| `selectedBeatmapLevelPack` | `BeatmapLevelPack` | get |  |
+| `selectedLevelCategory` | `LevelCategory` | get |  |
+
+## Constructors
+
+```csharp
+public LevelSelectionNavigationController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void RefreshDetail()` | `public` |  |
+| `void Setup(SongPackMask songPackMask, BeatmapDifficultyMask allowedBeatmapDifficultyMask, BeatmapCharacteristicSO[] notAllowedCharacteristics, bool hidePacksIfOneOrNone, bool hidePracticeButton, string actionButtonText, BeatmapLevelPack levelPackToBeSelectedAfterPresent, LevelCategory startLevelCategory, BeatmapLevel beatmapLevelToBeSelectedAfterPresent, bool enableCustomLevels)` | `public` |  |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_actionButtonText` | `string` | `private` |
+| `_allowedBeatmapDifficultyMask` | `BeatmapDifficultyMask` | `private` |
+| `_hidePacksIfOneOrNone` | `bool` | `private` |
+| `_hidePracticeButton` | `bool` | `private` |
+| `_levelCollectionNavigationController` | `LevelCollectionNavigationController` | `private` |
+| `_levelFilteringNavigationController` | `LevelFilteringNavigationController` | `private` |
+| `_notAllowedCharacteristics` | `BeatmapCharacteristicSO[]` | `private` |
+| `_playerDataModel` | `PlayerDataModel` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/LevelSelectionNavigationController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_LevelSelectionNavigationController_DidActivate, &::GlobalNamespace::LevelSelectionNavigationController::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_levelFilteringNavigationController` | `0xa0` |
+| `_levelCollectionNavigationController` | `0xa8` |
+| `_playerDataModel` | `0xb0` |
+| `didChangeLevelDetailContentEvent` | `0xb8` |
+| `didSelectLevelPackEvent` | `0xc0` |
+| `didPressActionButtonEvent` | `0xc8` |
+| `didPressPracticeButtonEvent` | `0xd0` |
+| `didChangeDifficultyBeatmapEvent` | `0xd8` |
+| `_hidePacksIfOneOrNone` | `0xe0` |
+| `_hidePracticeButton` | `0xe1` |
+| `_actionButtonText` | `0xe8` |
+| `_allowedBeatmapDifficultyMask` | `0xf0` |
+| `_notAllowedCharacteristics` | `0xf8` |
+
+</details>
+

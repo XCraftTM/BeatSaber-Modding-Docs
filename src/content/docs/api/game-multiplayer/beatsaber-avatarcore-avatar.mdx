@@ -1,0 +1,66 @@
+---
+title: "Avatar"
+description: "Verified 1.40.8 API reference for BeatSaber.AvatarCore.Avatar (BeatSaber.AvatarCore.dll) and Quest bs-cordl (BeatSaber/AvatarCore/Avatar.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaber.AvatarCore.Avatar</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.AvatarCore.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "BeatSaber/AvatarCore/Avatar.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::BeatSaber::AvatarCore::Avatar</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Instantiated multiplayer avatar MonoBehaviour (`SetVisualDataProvider`, `UpdateAvatarFromPose`, `SetLightColor`).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `bodyCenterWorldPosition` | `Vector3` | get |  |
+
+## Constructors
+
+```csharp
+protected Avatar();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void SetLightColor(Color lightColor)` | `public abstract` |  |
+| `void SetOptionalDataProvider(IOptionalAvatarDataProvider optionalDataProvider)` | `public` |  |
+| `void SetPoseDataProvider(IAvatarPoseDataProvider poseDataProvider)` | `public` |  |
+| `void SetVisualDataProvider(IAvatarVisualDataProvider visualDataProvider)` | `public` |  |
+| `void UpdateAvatarFromOptionalData(OptionalAvatarData data, float playbackDelaySeconds)` | `protected abstract` |  |
+| `void UpdateAvatarFromPose(AvatarPoseData currentPose)` | `protected abstract` |  |
+| `void UpdateAvatarFromVisualData(MultiplayerAvatarsData visualData)` | `protected abstract` |  |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "BeatSaber/AvatarCore/Avatar.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_Avatar_SetOptionalDataProvider, &::BeatSaber::AvatarCore::Avatar::SetOptionalDataProvider, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `visualDataProvider` | `0x20` |
+| `poseDataProvider` | `0x28` |
+| `optionalDataProvider` | `0x30` |
+
+</details>
+

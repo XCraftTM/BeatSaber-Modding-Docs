@@ -1,0 +1,110 @@
+---
+title: "MenuTransitionsHelper"
+description: "Verified 1.40.8 API reference for MenuTransitionsHelper (Main.dll) and Quest bs-cordl (GlobalNamespace/MenuTransitionsHelper.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>MenuTransitionsHelper</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/MenuTransitionsHelper.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::MenuTransitionsHelper</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Primary entry point for launching solo (`StartStandardLevel`), multiplayer, tutorial, or campaign levels from the menu.
+</Aside>
+
+## Constructors
+
+```csharp
+public MenuTransitionsHelper();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void RestartGame(Action<DiContainer> finishCallback = default)` | `public` |  |
+| `void ShowCredits()` | `public` |  |
+| `void StartBeatmapEditor(Action beatmapEditorFinishedCallback)` | `public` |  |
+| `void StartBeatmapEditorStandardLevel(IBeatmapLevelData beatmapLevelData, ref BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, GameplayModifiers gameplayModifiers, PlayerSpecificSettings playerSpecificSettings, PracticeSettings practiceSettings, ColorScheme colorScheme, EnvironmentsListModel environmentsListModel, ref BeatmapEditorStartTestLevelData data, Action beforeSceneSwitchCallback, Action<BeatmapEditorStandardLevelScenesTransitionSetupDataSO, LevelCompletionResults> levelFinishedCallback)` | `public` |  |
+| `void StartMissionLevel(string missionId, ref BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, ColorScheme overrideColorScheme, GameplayModifiers gameplayModifiers, MissionObjective[] missionObjectives, PlayerSpecificSettings playerSpecificSettings, EnvironmentsListModel environmentsListModel, Action beforeSceneSwitchCallback, Action<MissionLevelScenesTransitionSetupDataSO, MissionCompletionResults> levelFinishedCallback, Action<MissionLevelScenesTransitionSetupDataSO, MissionCompletionResults> levelRestartedCallback = default)` | `public` |  |
+| `void StartMultiplayerLevel(string gameMode, ref BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, IBeatmapLevelData beatmapLevelData, ColorScheme overrideColorScheme, GameplayModifiers gameplayModifiers, PlayerSpecificSettings playerSpecificSettings, PracticeSettings practiceSettings, string backButtonText, bool useTestNoteCutSoundEffects, Action beforeSceneSwitchCallback, Action<MultiplayerLevelScenesTransitionSetupDataSO, MultiplayerResultsData> levelFinishedCallback, Action<DisconnectedReason> didDisconnectCallback)` | `public` |  |
+| `void StartStandardLevel(string gameMode, ref BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, OverrideEnvironmentSettings overrideEnvironmentSettings, ColorScheme playerOverrideColorScheme, bool playerOverrideLightshowColors, ColorScheme beatmapOverrideColorScheme, GameplayModifiers gameplayModifiers, PlayerSpecificSettings playerSpecificSettings, PracticeSettings practiceSettings, EnvironmentsListModel environmentsListModel, string backButtonText, bool useTestNoteCutSoundEffects, bool startPaused, Action beforeSceneSwitchToGameplayCallback, Action<DiContainer> afterSceneSwitchToGameplayCallback, Action<StandardLevelScenesTransitionSetupDataSO, LevelCompletionResults> levelFinishedCallback, Action<StandardLevelScenesTransitionSetupDataSO, LevelCompletionResults> levelRestartedCallback, SetupData? recordingToolData = default)` | `public` |  |
+| `void StartStandardLevel(string gameMode, ref BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, IBeatmapLevelData beatmapLevelData, OverrideEnvironmentSettings overrideEnvironmentSettings, ColorScheme playerOverrideColorScheme, bool playerOverrideLightshowColors, ColorScheme beatmapOverrideColorScheme, GameplayModifiers gameplayModifiers, PlayerSpecificSettings playerSpecificSettings, PracticeSettings practiceSettings, EnvironmentsListModel environmentsListModel, string backButtonText, bool useTestNoteCutSoundEffects, bool startPaused, Action beforeSceneSwitchCallback, Action<DiContainer> afterSceneSwitchCallback, Action<StandardLevelScenesTransitionSetupDataSO, LevelCompletionResults> levelFinishedCallback, Action<LevelScenesTransitionSetupDataSO, LevelCompletionResults> levelRestartedCallback, SetupData? recordingToolData = default)` | `public` |  |
+| `void StartTutorial(PlayerSpecificSettings playerSpecificSettings, Action beforeSceneSwitchCallback = default)` | `public` |  |
+| `void StopStandardLevel()` | `public` |  |
+| `void OnDestroy()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_appInitScenesTransitionSetupDataContainer` | `AppInitScenesTransitionSetupDataContainerSO` | `private` |
+| `_audioClipAsyncLoader` | `AudioClipAsyncLoader` | `private` |
+| `_beatmapDataLoader` | `BeatmapDataLoader` | `private` |
+| `_beatmapEditorFinishedCallback` | `Action` | `private` |
+| `_beatmapEditorGameplayLevelFinishedCallback` | `Action<BeatmapEditorStandardLevelScenesTransitionSetupDataSO, LevelCompletionResults>` | `private` |
+| `_beatmapEditorScenesTransitionSetupData` | `BeatmapEditorScenesTransitionSetupDataSO` | `private` |
+| `_beatmapEditorStandardLevelScenesTransitionSetupData` | `BeatmapEditorStandardLevelScenesTransitionSetupDataSO` | `private` |
+| `_beatmapLevelsEntitlementModel` | `BeatmapLevelsEntitlementModel` | `private` |
+| `_beatmapLevelsModel` | `BeatmapLevelsModel` | `private` |
+| `_creditsScenesTransitionSetupData` | `CreditsScenesTransitionSetupDataSO` | `private` |
+| `_gameScenesManager` | `GameScenesManager` | `private` |
+| `_missionLevelFinishedCallback` | `Action<MissionLevelScenesTransitionSetupDataSO, MissionCompletionResults>` | `private` |
+| `_missionLevelRestartedCallback` | `Action<MissionLevelScenesTransitionSetupDataSO, MissionCompletionResults>` | `private` |
+| `_missionLevelScenesTransitionSetupData` | `MissionLevelScenesTransitionSetupDataSO` | `private` |
+| `_multiplayerDidDisconnectCallback` | `Action<DisconnectedReason>` | `private` |
+| `_multiplayerLevelFinishedCallback` | `Action<MultiplayerLevelScenesTransitionSetupDataSO, MultiplayerResultsData>` | `private` |
+| `_multiplayerLevelScenesTransitionSetupData` | `MultiplayerLevelScenesTransitionSetupDataSO` | `private` |
+| `_settingsManager` | `SettingsManager` | `private` |
+| `_standardLevelFinishedCallback` | `Action<StandardLevelScenesTransitionSetupDataSO, LevelCompletionResults>` | `private` |
+| `_standardLevelRestartedCallback` | `Action<StandardLevelScenesTransitionSetupDataSO, LevelCompletionResults>` | `private` |
+| `_standardLevelScenesTransitionSetupData` | `StandardLevelScenesTransitionSetupDataSO` | `private` |
+| `_tutorialScenesTransitionSetupData` | `TutorialScenesTransitionSetupDataSO` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/MenuTransitionsHelper.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_MenuTransitionsHelper_RestartGame, &::GlobalNamespace::MenuTransitionsHelper::RestartGame, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_appInitScenesTransitionSetupDataContainer` | `0x20` |
+| `_standardLevelScenesTransitionSetupData` | `0x28` |
+| `_multiplayerLevelScenesTransitionSetupData` | `0x30` |
+| `_missionLevelScenesTransitionSetupData` | `0x38` |
+| `_tutorialScenesTransitionSetupData` | `0x40` |
+| `_creditsScenesTransitionSetupData` | `0x48` |
+| `_gameScenesManager` | `0x50` |
+| `_beatmapDataLoader` | `0x58` |
+| `_beatmapLevelsEntitlementModel` | `0x60` |
+| `_audioClipAsyncLoader` | `0x68` |
+| `_settingsManager` | `0x70` |
+| `_beatmapLevelsModel` | `0x78` |
+| `_standardLevelFinishedCallback` | `0x80` |
+| `_standardLevelRestartedCallback` | `0x88` |
+| `_multiplayerLevelFinishedCallback` | `0x90` |
+| `_multiplayerDidDisconnectCallback` | `0x98` |
+| `_missionLevelFinishedCallback` | `0xa0` |
+| `_missionLevelRestartedCallback` | `0xa8` |
+| `_beatmapEditorFinishedCallback` | `0xb0` |
+| `_beatmapEditorGameplayLevelFinishedCallback` | `0xb8` |
+
+</details>
+

@@ -1,0 +1,164 @@
+---
+title: "TableView"
+description: "Verified 1.40.8 API reference for HMUI.TableView (HMUI.dll) and Quest bs-cordl (HMUI/TableView.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.TableView</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>HMUI.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/TableView.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::TableView</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Virtualized scrollable list widget requiring an `IDataSource` (`CellSize`, `NumberOfCells`, `CellForIdx`).
+</Aside>
+
+**Implements:** `HMUI.ITableCellOwner`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didChangeRectSizeEvent` | `Action<TableView>` |  |
+| `didDeleteCellsEvent` | `Action<TableView>` |  |
+| `didDeselectCellWithIdxEvent` | `Action<TableView, int>` |  |
+| `didInsertCellsEvent` | `Action<TableView>` |  |
+| `didReloadDataEvent` | `Action<TableView>` |  |
+| `didSelectCellWithIdxEvent` | `Action<TableView, int>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `canSelectSelectedCell` | `bool` | get |  |
+| `cellSize` | `float` | get |  |
+| `contentTransform` | `RectTransform` | get |  |
+| `dataSource` | `IDataSource` | get |  |
+| `numberOfCells` | `int` | get |  |
+| `scrollView` | `ScrollView` | get |  |
+| `selectionType` | `TableViewSelectionType` | get / set |  |
+| `spacing` | `float` | get |  |
+| `tableType` | `TableType` | get |  |
+| `viewportTransform` | `RectTransform` | get |  |
+| `visibleCells` | `IEnumerable<TableCell>` | get |  |
+
+## Constructors
+
+```csharp
+public TableView();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ChangeRectSize(Axis axis, float size)` | `public` |  |
+| `void ClearHighlights()` | `public` |  |
+| `void ClearSelection()` | `public` |  |
+| `void DeleteCells(int idx, int count)` | `public` |  |
+| `TableCell DequeueReusableCellForIdentifier(string identifier)` | `public` |  |
+| `TableCell GetCellAtIndex(int index)` | `public` |  |
+| `void Hide()` | `public` |  |
+| `void InsertCells(int idx, int count)` | `public` |  |
+| `void RefreshCellsContent()` | `public` |  |
+| `void ReloadData()` | `public virtual` |  |
+| `void ReloadDataKeepingPosition()` | `public` |  |
+| `void ScrollToCellWithIdx(int idx, ScrollPositionType scrollPositionType, bool animated)` | `public` |  |
+| `void ScrollToPosition(float position, bool animated)` | `public` |  |
+| `void SelectCellWithIdx(int idx, bool callbackTable = default)` | `public` |  |
+| `void SetDataSource(IDataSource newDataSource, bool reloadData)` | `public virtual` |  |
+| `void Show()` | `public` |  |
+| `void Awake()` | `protected` |  |
+| `void DidSelectCellWithIdx(int idx)` | `protected virtual` |  |
+| `float GetCellPosition(int idx)` | `protected virtual` |  |
+| `float GetCellSize(int idx)` | `protected virtual` |  |
+| `int GetMaxVisibleIdx()` | `protected virtual` |  |
+| `int GetMinVisibleIdx()` | `protected virtual` |  |
+| `Tuple<int, int> GetVisibleCellsIdRange()` | `protected` |  |
+| `void OnDestroy()` | `protected` |  |
+| `void OnEnable()` | `protected` |  |
+| `void UpdateCachedData()` | `protected virtual` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `kFixedCellSizeIndex` | `int` | `static const = -1` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_alignToCenter` | `bool` | `private` |
+| `_canSelectSelectedCell` | `bool` | `private` |
+| `_cellSize` | `float` | `private` |
+| `_contentTransform` | `RectTransform` | `private` |
+| `_dataSource` | `IDataSource` | `protected` |
+| `_isInitialized` | `bool` | `private` |
+| `_numberOfCells` | `int` | `private` |
+| `_padding` | `FloatRectOffset` | `protected` |
+| `_preallocatedCells` | `CellsGroup[]` | `private` |
+| `_prevMaxIdx` | `int` | `private` |
+| `_prevMinIdx` | `int` | `private` |
+| `_refreshCellsOnEnable` | `bool` | `private` |
+| `_reusableCells` | `Dictionary<string, List<TableCell>>` | `private` |
+| `_scrollToTopOnEnable` | `bool` | `private` |
+| `_scrollView` | `ScrollView` | `private` |
+| `_selectedCellIdxs` | `HashSet<int>` | `private` |
+| `_selectionType` | `TableViewSelectionType` | `private` |
+| `_spacing` | `float` | `protected` |
+| `_spawnCellsThatAreNotVisible` | `bool` | `private` |
+| `_tableType` | `TableType` | `protected` |
+| `_viewportTransform` | `RectTransform` | `private` |
+| `_visibleCells` | `List<TableCell>` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/TableView.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_TableView_Awake, &::HMUI::TableView::Awake, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_scrollView` | `0x20` |
+| `_scrollToTopOnEnable` | `0x28` |
+| `_alignToCenter` | `0x29` |
+| `_spacing` | `0x2c` |
+| `_padding` | `0x30` |
+| `_tableType` | `0x38` |
+| `_selectionType` | `0x3c` |
+| `_canSelectSelectedCell` | `0x40` |
+| `_spawnCellsThatAreNotVisible` | `0x41` |
+| `_preallocatedCells` | `0x48` |
+| `didSelectCellWithIdxEvent` | `0x50` |
+| `didDeselectCellWithIdxEvent` | `0x58` |
+| `didReloadDataEvent` | `0x60` |
+| `didInsertCellsEvent` | `0x68` |
+| `didDeleteCellsEvent` | `0x70` |
+| `didChangeRectSizeEvent` | `0x78` |
+| `_contentTransform` | `0x80` |
+| `_viewportTransform` | `0x88` |
+| `_dataSource` | `0x90` |
+| `_numberOfCells` | `0x98` |
+| `_cellSize` | `0x9c` |
+| `_visibleCells` | `0xa0` |
+| `_reusableCells` | `0xa8` |
+| `_selectedCellIdxs` | `0xb0` |
+
+</details>
+

@@ -1,0 +1,46 @@
+---
+title: "ExtraSongData"
+description: "Verified 1.40.8 API reference for SongCore.Data.ExtraSongData (SongCore.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SongCore.Data.ExtraSongData</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>SongCore.dll</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Parsed custom `Info.dat` `_customData` (requirements, suggestions, contributor list, custom colors, warnings).
+</Aside>
+
+## Constructors
+
+```csharp
+public ExtraSongData();
+public ExtraSongData(string levelID, Contributor[] contributors, string customEnvironmentName, string customEnvironmentHash, DifficultyData[] difficulties);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `MapColor GetMapColorFromJObject(JObject jObject, string key)` | `public static` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `_characteristicDetails` | `CharacteristicDetails[]` | `field` |
+| `_colorSchemes` | `ColorScheme[]` | `field` |
+| `_customEnvironmentHash` | `string` | `field` |
+| `_customEnvironmentName` | `string` | `field` |
+| `_defaultCharacteristic` | `string` | `field` |
+| `_difficulties` | `DifficultyData[]` | `field` |
+| `_environmentNames` | `string[]` | `field` |
+| `_genreTags` | `string[]` | `field` |
+| `contributors` | `Contributor[]` | `field` |
+

@@ -1,0 +1,124 @@
+---
+title: "GameplayModifiers"
+description: "Verified 1.40.8 API reference for GameplayModifiers (GameplayCore.dll) and Quest bs-cordl (GlobalNamespace/GameplayModifiers.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>GameplayModifiers</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>GameplayCore.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/GameplayModifiers.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::GameplayModifiers</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Immutable modifier set (`noFailOn0Energy`, `instaFail`, `batteryEnergy`, `disappearingArrows`, `ghostNotes`, `noBombs`, `noWalls`, `noArrows`, `songSpeed`, `strictAngles`, `proMode`, `zenMode`, `smallCubes`).
+</Aside>
+
+**Implements:** `INetImmutableSerializable<GameplayModifiers>`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `cutAngleTolerance` | `float` | get |  |
+| `disappearingArrows` | `bool` | get |  |
+| `enabledObstacleType` | `EnabledObstacleType` | get |  |
+| `energyType` | `EnergyType` | get |  |
+| `failOnSaberClash` | `bool` | get |  |
+| `fastNotes` | `bool` | get |  |
+| `ghostNotes` | `bool` | get |  |
+| `instaFail` | `bool` | get |  |
+| `noArrows` | `bool` | get |  |
+| `noBombs` | `bool` | get |  |
+| `noFailOn0Energy` | `bool` | get |  |
+| `notesUniformScale` | `float` | get |  |
+| `proMode` | `bool` | get |  |
+| `smallCubes` | `bool` | get |  |
+| `songSpeed` | `SongSpeed` | get |  |
+| `songSpeedMul` | `float` | get |  |
+| `strictAngles` | `bool` | get |  |
+| `zenMode` | `bool` | get |  |
+
+## Constructors
+
+```csharp
+public GameplayModifiers();
+public GameplayModifiers(EnergyType energyType, bool noFailOn0Energy, bool instaFail, bool failOnSaberClash, EnabledObstacleType enabledObstacleType, bool noBombs, bool fastNotes, bool strictAngles, bool disappearingArrows, SongSpeed songSpeed, bool noArrows, bool ghostNotes, bool proMode, bool zenMode, bool smallCubes);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `bool AreValuesEqual(GameplayModifiers other)` | `public` |  |
+| `GameplayModifiers CopyWith(EnergyType? energyType = default, bool? noFailOn0Energy = default, bool? instaFail = default, bool? failOnSaberClash = default, EnabledObstacleType? enabledObstacleType = default, bool? noBombs = default, bool? fastNotes = default, bool? strictAngles = default, bool? disappearingArrows = default, SongSpeed? songSpeed = default, bool? noArrows = default, bool? ghostNotes = default, bool? proMode = default, bool? zenMode = default, bool? smallCubes = default)` | `public` |  |
+| `GameplayModifiers CreateFromSerializedData(NetDataReader reader)` | `public static` |  |
+| `GameplayModifiers FromGameplayModifierMask(GameplayModifierMask mask)` | `public static` |  |
+| `bool IsWithoutModifiers()` | `public` |  |
+| `void Serialize(NetDataWriter writer)` | `public virtual` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `noModifiers` | `GameplayModifiers` | `static readonly` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_disappearingArrows` | `bool` | `private` |
+| `_enabledObstacleType` | `EnabledObstacleType` | `private` |
+| `_energyType` | `EnergyType` | `private` |
+| `_failOnSaberClash` | `bool` | `private` |
+| `_fastNotes` | `bool` | `private` |
+| `_ghostNotes` | `bool` | `private` |
+| `_instaFail` | `bool` | `private` |
+| `_noArrows` | `bool` | `private` |
+| `_noBombs` | `bool` | `private` |
+| `_noFailOn0Energy` | `bool` | `private` |
+| `_proMode` | `bool` | `private` |
+| `_smallCubes` | `bool` | `private` |
+| `_songSpeed` | `SongSpeed` | `private` |
+| `_strictAngles` | `bool` | `private` |
+| `_zenMode` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/GameplayModifiers.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_GameplayModifiers_AreValuesEqual, &::GlobalNamespace::GameplayModifiers::AreValuesEqual, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_energyType` | `0x10` |
+| `_noFailOn0Energy` | `0x14` |
+| `_instaFail` | `0x15` |
+| `_failOnSaberClash` | `0x16` |
+| `_enabledObstacleType` | `0x18` |
+| `_fastNotes` | `0x1c` |
+| `_strictAngles` | `0x1d` |
+| `_disappearingArrows` | `0x1e` |
+| `_ghostNotes` | `0x1f` |
+| `_noBombs` | `0x20` |
+| `_songSpeed` | `0x24` |
+| `_noArrows` | `0x28` |
+| `_proMode` | `0x29` |
+| `_zenMode` | `0x2a` |
+| `_smallCubes` | `0x2b` |
+
+</details>
+

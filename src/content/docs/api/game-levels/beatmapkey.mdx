@@ -1,0 +1,56 @@
+---
+title: "BeatmapKey"
+description: "Verified 1.40.8 API reference for BeatmapKey (DataModels.dll) and Quest bs-cordl (GlobalNamespace/BeatmapKey.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatmapKey</code></div>
+  <div><strong>Kind</strong><code>struct</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/BeatmapKey.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::BeatmapKey</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Value-type key uniquely identifying a playable chart: `(BeatmapCharacteristicSO beatmapCharacteristic, BeatmapDifficulty difficulty, string levelId)`.
+</Aside>
+
+**Implements:** `IEquatable<BeatmapKey>`
+
+## Constructors
+
+```csharp
+public BeatmapKey(string levelId, BeatmapCharacteristicSO beatmapCharacteristic, BeatmapDifficulty difficulty);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `bool Equals(BeatmapKey other)` | `public virtual` |  |
+| `bool Equals(object obj)` | `public virtual` |  |
+| `int GetHashCode()` | `public virtual` |  |
+| `BeatmapKeyNetSerializable GetIdentifier()` | `public` |  |
+| `bool IsValid()` | `public` |  |
+| `string SerializedName()` | `public` |  |
+| `bool op_Equality(BeatmapKey a, BeatmapKey b)` | `public static` |  |
+| `bool op_Inequality(BeatmapKey a, BeatmapKey b)` | `public static` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `beatmapCharacteristic` | `BeatmapCharacteristicSO` | `readonly` |
+| `difficulty` | `BeatmapDifficulty` | `readonly` |
+| `levelId` | `string` | `readonly` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/BeatmapKey.hpp"
+```
+

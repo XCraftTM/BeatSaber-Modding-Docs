@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.astro/
+tools/ApiExtractor/bin/
+tools/ApiExtractor/obj/
+*.log
+.DS_Store

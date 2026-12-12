@@ -1,0 +1,41 @@
+---
+title: "BSMLTag"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.Tags.BSMLTag (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.Tags.BSMLTag</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Abstract base class for custom BSML XML tags (`Aliases`, `CreateObject(Transform)`).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `AddChildren` | `bool` | get |  |
+| `Aliases` | `string[]` | get |  |
+
+## Constructors
+
+```csharp
+protected BSMLTag();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `GameObject CreateObject(Transform parent)` | `public abstract` |  |
+| `void Initialize()` | `public virtual` | Initialize the tag. |
+| `LocalizedTextMeshProUGUI ConfigureLocalizedText(GameObject gameObject)` | `protected` |  |
+| `LocalizedTextMeshProUGUI CreateLocalizableText(GameObject gameObject)` | `protected` |  |
+

@@ -1,0 +1,81 @@
+---
+title: "EnvironmentsListModel"
+description: "Verified 1.40.8 API reference for EnvironmentsListModel (DataModels.dll) and Quest bs-cordl (GlobalNamespace/EnvironmentsListModel.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>EnvironmentsListModel</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/EnvironmentsListModel.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::EnvironmentsListModel</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Lookup table of installed Beat Saber environments (`GetEnvironmentInfoBySerializedName`).
+</Aside>
+
+**Implements:** `IVerboseLogger`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `environmentInfos` | `IReadOnlyList<EnvironmentInfoSO>` | get |  |
+| `loggerPrefix` | `string` | get |  |
+| `normalEnvironmentNames` | `string[]` | get |  |
+| `normalEnvironmentSerializedNames` | `string[]` | get |  |
+
+## Constructors
+
+```csharp
+public EnvironmentsListModel(IEnumerable<EnvironmentInfoSO> envInfoSOs);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `EnvironmentsListModel CreateFromAddressables()` | `public static` |  |
+| `List<EnvironmentInfoSO> GetAllEnvironmentInfosWithType(EnvironmentType environmentType)` | `public` |  |
+| `EnvironmentInfoSO GetEnvironmentInfoBySerializedName(string environmentSerializedName)` | `public` |  |
+| `EnvironmentInfoSO GetEnvironmentInfoBySerializedNameSafe(string environmentSerializedName)` | `public` |  |
+| `EnvironmentInfoSO GetFirstEnvironmentInfoWithType(EnvironmentType environmentType)` | `public` |  |
+| `EnvironmentInfoSO GetLastEnvironmentInfoWithType(EnvironmentType environmentType)` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_envInfoMap` | `Dictionary<string, EnvironmentInfoSO>` | `private` |
+| `_envInfos` | `EnvironmentInfoSO[]` | `private` |
+| `_normalEnvironmentNames` | `string[]` | `private` |
+| `_normalEnvironmentSerializedNames` | `string[]` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/EnvironmentsListModel.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_EnvironmentsListModel_GetAllEnvironmentInfosWithType, &::GlobalNamespace::EnvironmentsListModel::GetAllEnvironmentInfosWithType, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_envInfos` | `0x10` |
+| `_normalEnvironmentSerializedNames` | `0x18` |
+| `_normalEnvironmentNames` | `0x20` |
+| `_envInfoMap` | `0x28` |
+
+</details>
+

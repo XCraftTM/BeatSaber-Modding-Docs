@@ -1,0 +1,143 @@
+---
+title: "FlowCoordinator"
+description: "Verified 1.40.8 API reference for HMUI.FlowCoordinator (BeatSaber.ViewSystem.dll) and Quest bs-cordl (HMUI/FlowCoordinator.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.FlowCoordinator</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.ViewSystem.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/FlowCoordinator.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::FlowCoordinator</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Core navigation container coordinating Left, Center (Main), Right, Top, and Bottom `ViewController` screens. Always present/dismiss child FlowCoordinators via `PresentFlowCoordinator` / `DismissFlowCoordinator`.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `childFlowCoordinator` | `FlowCoordinator` | get |  |
+| `isActivated` | `bool` | get |  |
+| `isInTransition` | `bool` | get |  |
+| `rightScreenViewController` | `ViewController` | get |  |
+| `topViewController` | `ViewController` | get |  |
+
+## Constructors
+
+```csharp
+protected FlowCoordinator();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void DismissFlowCoordinator(FlowCoordinator flowCoordinator, AnimationDirection animationDirection = default, Action finishedCallback = default, bool immediately = default)` | `public` |  |
+| `bool IsFlowCoordinatorInHierarchy(FlowCoordinator flowCoordinator)` | `public` |  |
+| `void PresentFlowCoordinator(FlowCoordinator flowCoordinator, Action finishedCallback = default, AnimationDirection animationDirection = default, bool immediately = default, bool replaceTopViewController = default)` | `public` |  |
+| `FlowCoordinator YoungestChildFlowCoordinatorOrSelf()` | `public` |  |
+| `void __ExternalActivate()` | `public` |  |
+| `void __ExternalDeactivate()` | `public` |  |
+| `void __StartOnScreenSystem(ScreenSystem screenSystem)` | `public` |  |
+| `void BackButtonWasPressed(ViewController topViewController)` | `protected virtual` |  |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected abstract` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+| `Task DismissChildFlowCoordinatorsRecursively(bool immediately = default)` | `protected` |  |
+| `Task DismissChildViewControllersRecursively(bool immediately = default)` | `protected` |  |
+| `Task DismissViewController(ViewController viewController, AnimationDirection animationDirection = default, Action finishedCallback = default, bool immediately = default)` | `protected` |  |
+| `void InitialViewControllerWasPresented()` | `protected virtual` |  |
+| `void PopViewControllerFromNavigationController(NavigationController navigationController, Action finishedCallback = default, bool immediately = default)` | `protected` |  |
+| `void PopViewControllersFromNavigationController(NavigationController navigationController, int numberOfControllers, Action finishedCallback = default, bool immediately = default)` | `protected` |  |
+| `void PresentViewController(ViewController viewController, Action finishedCallback = default, AnimationDirection animationDirection = default, bool immediately = default)` | `protected` |  |
+| `void ProvideInitialViewControllers(ViewController mainViewController, ViewController leftScreenViewController = default, ViewController rightScreenViewController = default, ViewController bottomScreenViewController = default, ViewController topScreenViewController = default)` | `protected` |  |
+| `void PushViewControllerToNavigationController(NavigationController navigationController, ViewController viewController, Action finishedCallback = default, bool immediately = default)` | `protected` |  |
+| `void ReplaceChildFlowCoordinator(FlowCoordinator flowCoordinator, Action finishedCallback = default, AnimationDirection animationDirection = default, bool immediately = default)` | `protected` |  |
+| `void ReplaceTopViewController(ViewController viewController, Action finishedCallback = default, AnimationType animationType = default, AnimationDirection animationDirection = default)` | `protected` |  |
+| `void SetBottomScreenViewController(ViewController viewController, AnimationType animationType)` | `protected` |  |
+| `void SetGlobalUserInteraction(bool value)` | `protected` |  |
+| `void SetLeftScreenViewController(ViewController viewController, AnimationType animationType)` | `protected` |  |
+| `void SetRightScreenViewController(ViewController viewController, AnimationType animationType)` | `protected` |  |
+| `void SetTitle(string value, AnimationType animationType = default)` | `protected` |  |
+| `void SetTopScreenViewController(ViewController viewController, AnimationType animationType)` | `protected` |  |
+| `void SetViewControllerToNavigationController(NavigationController navigationController, ViewController viewController)` | `protected` |  |
+| `void SetViewControllersToNavigationController(NavigationController navigationController, ViewController[] viewControllers)` | `protected` |  |
+| `void TopViewControllerWillChange(ViewController oldViewController, ViewController newViewController, AnimationType animationType)` | `protected virtual` |  |
+| `void TransitionDidFinish()` | `protected virtual` |  |
+| `void TransitionDidStart()` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_baseInputModule` | `BaseInputModule` | `private` |
+| `_bottomScreenViewController` | `ViewController` | `private` |
+| `_childFlowCoordinator` | `FlowCoordinator` | `private` |
+| `_isActivated` | `bool` | `private` |
+| `_isInDidActivatePhase` | `bool` | `private` |
+| `_isInTransition` | `bool` | `private` |
+| `_leftScreenViewController` | `ViewController` | `private` |
+| `_mainScreenViewControllers` | `List<ViewController>` | `private` |
+| `_parentFlowCoordinator` | `FlowCoordinator` | `private` |
+| `_prevEventSystem` | `EventSystem` | `private` |
+| `_providedBottomScreenViewController` | `ViewController` | `private` |
+| `_providedLeftScreenViewController` | `ViewController` | `private` |
+| `_providedMainViewController` | `ViewController` | `private` |
+| `_providedRightScreenViewController` | `ViewController` | `private` |
+| `_providedTopScreenViewController` | `ViewController` | `private` |
+| `_rightScreenViewController` | `ViewController` | `private` |
+| `_screenSystem` | `ScreenSystem` | `private` |
+| `_showBackButton` | `bool` | `private` |
+| `_title` | `string` | `private` |
+| `_topScreenViewController` | `ViewController` | `private` |
+| `_viewControllersWereProvided` | `bool` | `private` |
+| `_wasActivatedBefore` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/FlowCoordinator.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_FlowCoordinator_DidActivate, &::HMUI::FlowCoordinator::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_baseInputModule` | `0x20` |
+| `_screenSystem` | `0x28` |
+| `_parentFlowCoordinator` | `0x30` |
+| `_childFlowCoordinator` | `0x38` |
+| `_mainScreenViewControllers` | `0x40` |
+| `_leftScreenViewController` | `0x48` |
+| `_rightScreenViewController` | `0x50` |
+| `_bottomScreenViewController` | `0x58` |
+| `_topScreenViewController` | `0x60` |
+| `_wasActivatedBefore` | `0x68` |
+| `_title` | `0x70` |
+| `_providedMainViewController` | `0x78` |
+| `_providedLeftScreenViewController` | `0x80` |
+| `_providedRightScreenViewController` | `0x88` |
+| `_providedBottomScreenViewController` | `0x90` |
+| `_providedTopScreenViewController` | `0x98` |
+| `_viewControllersWereProvided` | `0xa0` |
+| `_isInDidActivatePhase` | `0xa1` |
+| `_isActivated` | `0xa2` |
+| `_isInTransition` | `0xa3` |
+| `_showBackButton` | `0xa4` |
+| `_prevEventSystem` | `0xa8` |
+
+</details>
+

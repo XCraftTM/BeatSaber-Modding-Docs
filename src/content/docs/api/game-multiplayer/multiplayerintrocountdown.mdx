@@ -1,0 +1,102 @@
+---
+title: "MultiplayerIntroCountdown"
+description: "Verified 1.40.8 API reference for MultiplayerIntroCountdown (Main.dll) and Quest bs-cordl (GlobalNamespace/MultiplayerIntroCountdown.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>MultiplayerIntroCountdown</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/MultiplayerIntroCountdown.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::MultiplayerIntroCountdown</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Vanilla 3D multiplayer `READY / SET / GO` countdown prefab (`Addressables` key `Assets/Prefabs/Multiplayer/MultiplayerIntroCountdown.prefab`) with built-in audio clips.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `textAppearDuration` | `float` | get |  |
+
+## Constructors
+
+```csharp
+public MultiplayerIntroCountdown();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void StartCountdown(float seconds, float delay, float durationMultiplier)` | `public` |  |
+| `void Awake()` | `protected` |  |
+| `void OnDestroy()` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_alpha` | `float` | `private` |
+| `_audioSource` | `AudioSource` | `private` |
+| `_buildUpClip` | `AudioClip` | `private` |
+| `_currentTextController` | `MultiplayerIntroCountdownTextController` | `private` |
+| `_fontSize` | `float` | `private` |
+| `_goClip` | `AudioClip` | `private` |
+| `_goDisappearDuration` | `float` | `private` |
+| `_multiplayerOffsetByLocalPlayerPosition` | `MultiplayerOffsetPositionByLocalPlayerPosition` | `private` |
+| `_partsDistance` | `float` | `private` |
+| `_readyClip` | `AudioClip` | `private` |
+| `_setClip` | `AudioClip` | `private` |
+| `_startLocalPosition` | `Vector3` | `private` |
+| `_targetLocalPosition` | `Vector3` | `private` |
+| `_textAppearDuration` | `float` | `private` |
+| `_textController0` | `MultiplayerIntroCountdownTextController` | `private` |
+| `_textController1` | `MultiplayerIntroCountdownTextController` | `private` |
+| `_textDisappearDuration` | `float` | `private` |
+| `_tweeningManager` | `TimeTweeningManager` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/MultiplayerIntroCountdown.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_MultiplayerIntroCountdown_Awake, &::GlobalNamespace::MultiplayerIntroCountdown::Awake, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_textAppearDuration` | `0x20` |
+| `_textDisappearDuration` | `0x24` |
+| `_goDisappearDuration` | `0x28` |
+| `_partsDistance` | `0x2c` |
+| `_startLocalPosition` | `0x30` |
+| `_targetLocalPosition` | `0x3c` |
+| `_readyClip` | `0x48` |
+| `_setClip` | `0x50` |
+| `_goClip` | `0x58` |
+| `_buildUpClip` | `0x60` |
+| `_textController0` | `0x68` |
+| `_textController1` | `0x70` |
+| `_audioSource` | `0x78` |
+| `_multiplayerOffsetByLocalPlayerPosition` | `0x80` |
+| `_tweeningManager` | `0x88` |
+| `_currentTextController` | `0x90` |
+| `_fontSize` | `0x98` |
+| `_alpha` | `0x9c` |
+
+</details>
+

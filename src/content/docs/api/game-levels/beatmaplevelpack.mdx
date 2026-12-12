@@ -1,0 +1,87 @@
+---
+title: "BeatmapLevelPack"
+description: "Verified 1.40.8 API reference for BeatmapLevelPack (DataModels.dll) and Quest bs-cordl (GlobalNamespace/BeatmapLevelPack.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatmapLevelPack</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/BeatmapLevelPack.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::BeatmapLevelPack</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Collection of `BeatmapLevel` entries (OST pack, DLC pack, or SongCore custom level pack).
+</Aside>
+
+## Constructors
+
+```csharp
+public BeatmapLevelPack(string packID, string packName, string shortPackName, Sprite coverImage, Sprite smallCoverImage, PackBuyOption packBuyOption, BeatmapLevel[] beatmapLevels, PlayerSensitivityFlag contentRating);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void AddAdditionalBeatmapLevel(BeatmapLevel levelToAdd)` | `public` |  |
+| `List<BeatmapLevel> AllBeatmapLevels()` | `public` |  |
+| `void ClearAdditionalBeatmapLevels()` | `public` |  |
+| `BeatmapLevelPack CreateLevelPackForFiltering(BeatmapLevel[] beatmapLevels)` | `public static` |  |
+| `void SetAdditionalBeatmapLevels(List<BeatmapLevel> additionalBeatmapLevels)` | `public` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `contentRating` | `PlayerSensitivityFlag` | `readonly` |
+| `coverImage` | `Sprite` | `readonly` |
+| `kFilteredLevelPackId` | `string` | `static const = "filtered_pack_id"` |
+| `packBuyOption` | `PackBuyOption` | `readonly` |
+| `packID` | `string` | `readonly` |
+| `packName` | `string` | `readonly` |
+| `shortPackName` | `string` | `readonly` |
+| `smallCoverImage` | `Sprite` | `readonly` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_additionalBeatmapLevels` | `List<BeatmapLevel>` | `private` |
+| `_allBeatmapLevels` | `List<BeatmapLevel>` | `private` |
+| `_beatmapLevels` | `BeatmapLevel[]` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/BeatmapLevelPack.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_BeatmapLevelPack_AddAdditionalBeatmapLevel, &::GlobalNamespace::BeatmapLevelPack::AddAdditionalBeatmapLevel, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `packID` | `0x10` |
+| `packName` | `0x18` |
+| `shortPackName` | `0x20` |
+| `coverImage` | `0x28` |
+| `smallCoverImage` | `0x30` |
+| `packBuyOption` | `0x38` |
+| `contentRating` | `0x3c` |
+| `_beatmapLevels` | `0x40` |
+| `_additionalBeatmapLevels` | `0x48` |
+| `_allBeatmapLevels` | `0x50` |
+
+</details>
+

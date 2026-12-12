@@ -1,0 +1,65 @@
+---
+title: "NoteCutInfo"
+description: "Verified 1.40.8 API reference for NoteCutInfo (GameplayCore.dll) and Quest bs-cordl (GlobalNamespace/NoteCutInfo.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>NoteCutInfo</code></div>
+  <div><strong>Kind</strong><code>struct</code></div>
+  <div><strong>PC Assembly</strong><code>GameplayCore.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/NoteCutInfo.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::NoteCutInfo</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Detailed cut physics struct passed to `noteWasCutEvent` (`allIsOK`, `speedOK`, `directionOK`, `saberTypeOK`, `wasCutTooSoon`, `saberSpeed`, `cutDistanceToCenter`).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `allExceptSaberTypeIsOK` | `bool` | get |  |
+| `allIsOK` | `bool` | get |  |
+| `failReason` | `FailReason` | get |  |
+
+## Constructors
+
+```csharp
+public NoteCutInfo(NoteData noteData, bool speedOK, bool directionOK, bool saberTypeOK, bool wasCutTooSoon, float saberSpeed, Vector3 saberDir, SaberType saberType, float timeDeviation, float cutDirDeviation, Vector3 cutPoint, Vector3 cutNormal, float cutDistanceToCenter, float cutAngle, Quaternion worldRotation, Quaternion inverseWorldRotation, Quaternion noteRotation, Vector3 notePosition, ISaberMovementData saberMovementData);
+```
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `cutAngle` | `float` | `readonly` |
+| `cutDirDeviation` | `float` | `readonly` |
+| `cutDistanceToCenter` | `float` | `readonly` |
+| `cutNormal` | `Vector3` | `readonly` |
+| `cutPoint` | `Vector3` | `readonly` |
+| `directionOK` | `bool` | `readonly` |
+| `inverseWorldRotation` | `Quaternion` | `readonly` |
+| `noteData` | `NoteData` | `readonly` |
+| `notePosition` | `Vector3` | `readonly` |
+| `noteRotation` | `Quaternion` | `readonly` |
+| `saberDir` | `Vector3` | `readonly` |
+| `saberMovementData` | `ISaberMovementData` | `readonly` |
+| `saberSpeed` | `float` | `readonly` |
+| `saberType` | `SaberType` | `readonly` |
+| `saberTypeOK` | `bool` | `readonly` |
+| `speedOK` | `bool` | `readonly` |
+| `timeDeviation` | `float` | `readonly` |
+| `wasCutTooSoon` | `bool` | `readonly` |
+| `worldRotation` | `Quaternion` | `readonly` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/NoteCutInfo.hpp"
+```
+

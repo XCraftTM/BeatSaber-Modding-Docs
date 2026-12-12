@@ -1,0 +1,76 @@
+---
+title: "HoverHint"
+description: "Verified 1.40.8 API reference for HMUI.HoverHint (HMUI.dll) and Quest bs-cordl (HMUI/HoverHint.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.HoverHint</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>HMUI.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/HoverHint.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::HoverHint</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Tooltip component shown when pointing a VR controller laser at a UI element.
+</Aside>
+
+**Implements:** `UnityEngine.EventSystems.IPointerEnterHandler`, `UnityEngine.EventSystems.IEventSystemHandler`, `UnityEngine.EventSystems.IPointerExitHandler`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `size` | `Vector2` | get |  |
+| `text` | `string` | get / set |  |
+| `worldCenter` | `Vector3` | get |  |
+
+## Constructors
+
+```csharp
+public HoverHint();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void OnPointerEnter(PointerEventData eventData)` | `public virtual` |  |
+| `void OnPointerExit(PointerEventData eventData)` | `public virtual` |  |
+| `void OnDisable()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_hoverHintController` | `HoverHintController` | `private` |
+| `_text` | `string` | `private` |
+| `_worldCornersTemp` | `Vector3[]` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/HoverHint.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_HoverHint_OnPointerEnter, &::HMUI::HoverHint::OnPointerEnter, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_text` | `0x20` |
+| `_hoverHintController` | `0x28` |
+| `_worldCornersTemp` | `0x30` |
+
+</details>
+

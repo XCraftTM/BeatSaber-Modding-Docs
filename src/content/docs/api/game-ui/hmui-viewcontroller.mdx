@@ -1,0 +1,113 @@
+---
+title: "ViewController"
+description: "Verified 1.40.8 API reference for HMUI.ViewController (BeatSaber.ViewSystem.dll) and Quest bs-cordl (HMUI/ViewController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.ViewController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.ViewSystem.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.ViewControllerBase</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/ViewController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::ViewController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Base class for all Beat Saber UI screens. Override `DidActivate(firstActivation, addedToHierarchy, screenSystemEnabling)` and `DidDeactivate(removedFromHierarchy, screenSystemDisabling)`.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `canvasGroup` | `CanvasGroup` | get |  |
+| `childViewController` | `ViewController` | get |  |
+| `containerViewController` | `ContainerViewController` | get |  |
+| `enableUserInteractions` | `bool` | get / set |  |
+| `isActivated` | `bool` | get |  |
+| `isInTransition` | `bool` | get / set |  |
+| `isInViewControllerHierarchy` | `bool` | get |  |
+| `parentViewController` | `ViewController` | get |  |
+| `rectTransform` | `RectTransform` | get |  |
+| `screen` | `Screen` | get |  |
+| `wasActivatedBefore` | `bool` | get |  |
+
+## Constructors
+
+```csharp
+public ViewController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void DeactivateGameObject()` | `public virtual` |  |
+| `bool IsViewControllerInHierarchy(ViewController viewController)` | `public` |  |
+| `void Log(string message)` | `public static` |  |
+| `void __Activate(bool addedToHierarchy, bool screenSystemEnabling)` | `public virtual` |  |
+| `void __Deactivate(bool removedFromHierarchy, bool deactivateGameObject, bool screenSystemDisabling)` | `public virtual` |  |
+| `void __DismissViewController(Action finishedCallback, AnimationDirection animationDirection = default, bool immediately = default)` | `public` |  |
+| `void __Init(Screen screen, ViewController parentViewController, ContainerViewController containerViewController)` | `public virtual` |  |
+| `void __PresentViewController(ViewController viewController, Action finishedCallback, AnimationDirection animationDirection = default, bool immediately = default)` | `public` |  |
+| `void __ReplaceViewController(ViewController viewController, Action finishedCallback, AnimationType animationType, AnimationDirection animationDirection = default)` | `public` |  |
+| `void __ResetViewController()` | `public virtual` |  |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+| `void OnDestroy()` | `protected virtual` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `kTransitionDuration` | `float` | `static const = 0.4` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_canvasGroup` | `CanvasGroup` | `private` |
+| `_childViewController` | `ViewController` | `private` |
+| `_containerViewController` | `ContainerViewController` | `private` |
+| `_graphicRaycaster` | `BaseRaycaster` | `private` |
+| `_isActivated` | `bool` | `private` |
+| `_isInTransition` | `bool` | `private` |
+| `_parentViewController` | `ViewController` | `private` |
+| `_rectTransform` | `RectTransform` | `private` |
+| `_screen` | `Screen` | `private` |
+| `_wasActivatedBefore` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/ViewController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_ViewController_DidActivate, &::HMUI::ViewController::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_buttonBinder_k__BackingField` | `0x30` |
+| `_containerViewController` | `0x38` |
+| `_parentViewController` | `0x40` |
+| `_childViewController` | `0x48` |
+| `_screen` | `0x50` |
+| `_rectTransform` | `0x58` |
+| `_canvasGroup` | `0x60` |
+| `_wasActivatedBefore` | `0x68` |
+| `_isActivated` | `0x69` |
+| `_isInTransition` | `0x6a` |
+| `_graphicRaycaster` | `0x70` |
+
+</details>
+

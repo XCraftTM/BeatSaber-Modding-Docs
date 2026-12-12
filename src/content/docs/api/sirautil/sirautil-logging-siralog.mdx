@@ -1,0 +1,47 @@
+---
+title: "SiraLog"
+description: "Verified 1.40.8 API reference for SiraUtil.Logging.SiraLog (SiraUtil.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SiraUtil.Logging.SiraLog</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>SiraUtil.dll</code></div>
+</div>
+
+A simple multiplexed sub-logger for Dependency Injection
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Injectable structured logger backed by IPA.Logging (`Info`, `Debug`, `Warn`, `Error`, `Critical`).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `DebugMode` | `bool` | get / set | Debug Mode will elevate debug logs to info logs. |
+| `Logger` | `Logger` | get / set | The logger that's being wrapped around. |
+
+## Constructors
+
+```csharp
+public SiraLog();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Critical(object obj)` | `public` | Log with a `Level` of critical. |
+| `void Debug(object obj)` | `public` | Log with a `Level` of debug. |
+| `void Error(object obj)` | `public` | Log with a `Level` of error. |
+| `void Info(object obj)` | `public` | Log with a `Level` of info. |
+| `void Notice(object obj)` | `public` | Log with a `Level` of notice. |
+| `void Null(object obj)` | `public` | Quickly perform a null check on an object and log the results. |
+| `void Trace(object obj)` | `public` | Log with a `Level` of trace. |
+| `void Warn(object obj)` | `public` | Log with a `Level` of warning. |
+

@@ -1,0 +1,225 @@
+---
+title: Cross-Platform Architecture
+description: Design Beat Saber mods that ship simultaneously on PC (C#) and Meta Quest (C++) without feature drift using clean adapter interfaces, unified JSON schemas, and consistent UI tokens.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++20</span> <span class="badge-ver">Architecture</span>
+
+Shipping a non-trivial Beat Saber mod on **both PC (C#)** and **Meta Quest (C++)** is notoriously prone to **feature drift**: bug fixes land on PC first, Quest UI falls behind, config keys diverge, and network protocols quietly break cross-play.
+
+The solution is **ports-and-adapters (hexagonal) architecture**: isolate your pure domain logic, state machines, and network serialization from Unity and Beat Saber APIs, and connect both platforms through identically shaped adapter interfaces.
+
+## The Three-Layer Split
+
+```text
+┌─────────────────────────────────────────────────────────────────────────┐
+│  1. Pure Core Layer (Zero Unity / Zero Beat Saber / Zero IL2CPP)        │
+│     • Domain models & state machines (room state, scoring, queues)      │
+│     • Wire protocol / binary & JSON codecs                              │
+│     • Config model + validation + defaults                              │
+│     • 100% unit-testable on host OS (dotnet test / ctest)               │
+├─────────────────────────────────────────────────────────────────────────┤
+│  2. Platform Adapter Interfaces (Identical Contracts on PC & Quest)     │
+│     • ISongCatalog   • ILevelLauncher   • IAvatarSpawner                │
+│     • IVoiceTransport • IMainThreadDispatcher • IHttpClient             │
+├─────────────────────────────────────────────────────────────────────────┤
+│  3. Thin Game Adapter Layer (Versioned for 1.40.8)                      │
+│     PC (C# / BSIPA / SiraUtil / BSML) │ Quest (C++20 / Scotland2 / BSML)│
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+### Why This Works So Well in Beat Saber
+1. **Beat Saber updates only touch Layer 3.** When Beat Saber `1.41` changes a method signature on `BeatmapLevelsModel` or `LevelSelectionFlowCoordinator`, your core logic and tests remain untouched.
+2. **Instant feedback without launching VR.** You can run hundreds of unit tests on both the C# core (`dotnet test`) and the C++ core (compiled natively on Linux/Windows with `ctest`) in under a second — without a headset or Beat Saber installation.
+3. **Zero protocol drift.** Both C# and C++ implementations serialize and verify against the exact same golden test vectors.
+
+## Defining Clean Platform Adapter Interfaces
+
+Keep every Beat Saber interaction behind narrow, domain-named interfaces. Avoid leaking `BeatmapLevel*`, `UnityEngine.GameObject`, or `Il2CppObject*` across the boundary — pass plain strings (level IDs, SHA-1 hashes, difficulty enums) and value structs instead.
+
+<Tabs syncKey="platform">
+  <TabItem label="PC (C#)">
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace MyMod.Core.Abstractions
+{
+    public readonly struct SongDescriptor
+    {
+        public string LevelId { get; init; }
+        public string SongHash { get; init; }       // Uppercase 40-char SHA-1 for custom levels
+        public string Title { get; init; }
+        public string Author { get; init; }
+        public float DurationSeconds { get; init; }
+    }
+
+    public interface ISongCatalog
+    {
+        bool TryFindByHash(string sha1Hash, out SongDescriptor song);
+        Task RefreshCustomLevelsAsync(CancellationToken ct);
+    }
+
+    public interface ILevelLauncher
+    {
+        void LaunchStandardLevel(
+            string levelId,
+            string characteristicName,
+            int difficultyIndex,
+            Action<bool> onSceneReady,
+            Action<int, bool> onLevelFinished);
+    }
+
+    public interface IAvatarSpawner
+    {
+        void SpawnOrUpdatePeer(string peerId, string displayName, ReadOnlySpan<float> poseMatrix);
+        void DespawnPeer(string peerId);
+        void ClearAll();
+    }
+
+    public interface IVoiceTransport
+    {
+        bool IsMuted { get; set; }
+        void StartCapture(Action<ReadOnlyMemory<byte>> onEncodedFrame);
+        void PlayPeerFrame(string peerId, ReadOnlySpan<byte> encodedFrame);
+        void Stop();
+    }
+}
+```
+  </TabItem>
+  <TabItem label="Quest (C++)">
+```cpp
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace mymod::core {
+
+struct SongDescriptor {
+    std::string levelId;
+    std::string songHash;       // Uppercase 40-char SHA-1 for custom levels
+    std::string title;
+    std::string author;
+    float durationSeconds = 0.0f;
+};
+
+class ISongCatalog {
+public:
+    virtual ~ISongCatalog() = default;
+    virtual std::optional<SongDescriptor> findByHash(std::string_view sha1Hash) const = 0;
+    virtual void refreshCustomLevels(std::function<void()> onComplete) = 0;
+};
+
+class ILevelLauncher {
+public:
+    virtual ~ILevelLauncher() = default;
+    virtual void launchStandardLevel(
+        const std::string& levelId,
+        const std::string& characteristicName,
+        int difficultyIndex,
+        std::function<void(bool)> onSceneReady,
+        std::function<void(int, bool)> onLevelFinished) = 0;
+};
+
+class IAvatarSpawner {
+public:
+    virtual ~IAvatarSpawner() = default;
+    virtual void spawnOrUpdatePeer(
+        std::string_view peerId,
+        std::string_view displayName,
+        std::span<const float> poseMatrix) = 0;
+    virtual void despawnPeer(std::string_view peerId) = 0;
+    virtual void clearAll() = 0;
+};
+
+class IVoiceTransport {
+public:
+    virtual ~IVoiceTransport() = default;
+    virtual bool isMuted() const = 0;
+    virtual void setMuted(bool muted) = 0;
+    virtual void startCapture(std::function<void(std::span<const uint8_t>)> onEncodedFrame) = 0;
+    virtual void playPeerFrame(std::string_view peerId, std::span<const uint8_t> encodedFrame) = 0;
+    virtual void stop() = 0;
+};
+
+}  // namespace mymod::core
+```
+  </TabItem>
+</Tabs>
+
+Notice how the C# and C++ adapters share **identical method semantics**:
+- **Custom level identity**: Normalize custom song hashes to **40-character uppercase hex SHA-1** (stripping `custom_level_` when hashing, re-attaching `custom_level_<HASH>` when constructing Beat Saber `levelId`s). Both PC SongCore and Quest SongCore follow this convention.
+- **Callback-based async in C++**: Because Quest C++ should never block the Unity main thread on IL2CPP tasks, callback-style or polled state-machine signatures keep Quest adapters deadlock-free while PC adapters can wrap `async`/`await`.
+
+## Identical JSON Config Schema
+
+Users often copy configs between PC and Quest, or share troubleshooting guides with screenshots of settings. Keep one single JSON schema with identical field names, casing, types, and default values across platforms:
+
+```json
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "serverUrl": "https://api.example.com",
+  "hudScale": 1.0,
+  "autoDownloadMaps": true,
+  "voice": {
+    "muted": false,
+    "inputGain": 1.0,
+    "activationMode": "voiceActivity"
+  }
+}
+```
+
+| Concern | PC Path / Strategy | Quest Path / Strategy |
+| --- | --- | --- |
+| **File Location** | `<BeatSaberDir>/UserData/MyMod/config.json` (via `IPA.Utilities.UnityGame.UserDataPath`) | `/sdcard/ModData/<appId>/Configs/MyMod.json` (via `modloader::get_application_id()`) |
+| **Unknown Keys** | Ignore extra fields on load (forward compatibility) | Ignore extra fields on load (`nlohmann::json` `.value("key", defaultVal)`) |
+| **Missing Keys** | Fall back to schema defaults and clamp ranges | Fall back to schema defaults and clamp ranges |
+| **Crash-Safe Writes** | Write to `.tmp`, then replace target atomically | Write to `.tmp`, `fsync`, then `std::rename` |
+
+<Aside type="tip" title="Watch Out for IPA.Config.Generated vs Explicit JSON">
+BSIPA's `IPA.Config.Generated` serializes C# PascalCase property names by default (`"ServerUrl"`), whereas many C++ configs use camelCase (`"serverUrl"`). Either annotate C# properties with `[SerializedName("serverUrl")]` or use a shared `Newtonsoft.Json` store on PC and `nlohmann::json` on Quest so the on-disk files are byte-for-byte compatible.
+</Aside>
+
+## Consistent UI Layouts & Design Tokens
+
+BSML exists on both PC and Quest, which means you can share the majority of your UI structure — provided you account for a few small parser differences early:
+
+1. **Centralize visual tokens** (colors, panel opacities, font sizes, spacing) in a dedicated `UiTheme` file on both platforms:
+   - Accent cyan: `#00B8E6`
+   - Danger / error crimson: `#EB3A5A`
+   - Muted secondary text: `#A8B6C8`
+   - Dark glass panel background: `#080D17` at ~`0.60` alpha
+2. **Handle background alpha differences explicitly**:
+   - PC BSML supports 8-digit RGBA hex on `bg-color='#080D1799'`.
+   - Quest-BSML expects `background-color='#080D17'` paired with `background-alpha='0.60'` (or applying translucent tint to `BSML::Backgroundable` components after `BSML::parse_and_construct`).
+3. **Reuse native Beat Saber screens where possible**: Both platforms have identical `LevelSelectionFlowCoordinator`, `LobbySetupViewController`, `GameplaySetupViewController`, and `ServerPlayerListViewController` hierarchies. See [Reusing Native Beat Saber UI & FlowCoordinators](/BeatSaber-Modding-Docs/bsml/native-ui-reuse/).
+
+## Keeping Both Platforms in Lockstep
+
+### Golden-Vector Cross-Testing
+If your mod uses custom serialization, replay formats, or network packets, maintain a shared `protocol/test_vectors/` directory containing binary or JSON fixtures. Run **both** your C# test suite (`dotnet test`) and C++ host test suite (`cmake --build && ctest`) against the same fixtures in CI so any subtle endianness, UTF-8, or float-precision discrepancy fails immediately.
+
+### Feature-Parity Checklist (Before Every Release)
+Use this checklist on every feature PR that touches user-facing behavior:
+
+- [ ] **Config schema**: New fields have identical JSON key names, types, default values, and min/max clamping on both PC and Quest.
+- [ ] **Core state transitions**: Both platforms handle disconnect, level cancel, pause/resume, and soft game restart (`onGameDidRestart` / Zenject dispose) identically.
+- [ ] **Custom songs & BeatmapKey**: Level lookup uses normalized 40-char uppercase SHA-1 hashes and validates missing difficulties gracefully.
+- [ ] **UI & text**: Every new button, modal, setting, and error banner exists in both PC and Quest views without clipping at default VR canvas widths.
+- [ ] **Threading & cleanup**: All background work marshals UI updates onto the Unity main thread and cancels cleanly on scene exit.
+
+## Next Steps
+
+- Learn how DI differs between PC (SiraUtil) and Quest (Lapiz / safe lookups) in [Dependency Injection (Zenject & SiraUtil)](/BeatSaber-Modding-Docs/core/zenject-sirautil/).
+- Compare PC BSML and Quest-BSML pitfalls in [BSML Layouts & Sizing Pitfalls](/BeatSaber-Modding-Docs/bsml/layouts-and-pitfalls/).
+- Automate multi-platform packaging in [Packaging (.zip & Scotland2 .qmod)](/BeatSaber-Modding-Docs/testing/packaging/).

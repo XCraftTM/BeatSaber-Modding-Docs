@@ -1,0 +1,247 @@
+---
+title: Quest IL2CPP Stability & Crash Prevention
+description: The definitive Beat Saber 1.40.8 Quest survival guide covering UnityW vs SafePtrUnity vs SafePtr, CORDL_RUNTIME_FIELD_NULL_CHECKS, boot timing, LTO, scene deactivation traps, GC rooting, and exception boundaries.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<span class="badge-quest">Quest C++20 / IL2CPP</span> <span class="badge-ver">Verified 1.40.8_7379</span>
+
+Most Meta Quest mod crashes are **not** caused by complex algorithms — they come from seven recurring IL2CPP + Unity lifetime traps that do not exist on PC Mono. Understanding and preventing these seven failure modes is the difference between a rock-solid Quest mod and random `SIGSEGV` / `SIGABRT` crashes back to the Horizon OS home screen.
+
+---
+
+## 1. `UnityW<T>` vs `SafePtrUnity<T>` vs `SafePtr<T>`
+
+Unity objects in IL2CPP have **two separate lifetimes**:
+1. The **managed IL2CPP C# wrapper** (heap-allocated and managed by Boehm GC).
+2. The **native Unity C++ engine object**, pointed to by `UnityEngine::Object::m_CachedPtr` (offset `0x10`).
+
+When Unity destroys a `GameObject`, `Component`, or unloads a scene, it frees the native C++ object and zeroes `m_CachedPtr` — **even while the managed `Il2CppObject*` pointer is still non-null!**
+
+### Choosing the Right Smart Wrapper
+
+| Type | GC Roots Object? | Checks Unity `m_CachedPtr`? | Allowed For `UnityEngine::Object`? | When to Use |
+| --- | --- | --- | --- | --- |
+| Raw `T*` | **No** | **No** | Local stack only | Short-lived stack variables within a single main-thread call |
+| `UnityW<T>` | **No** | **Yes** (`isAlive()`) | Yes (`bs-cordl` fields/params) | Reading `bs-cordl` fields and passing/receiving Unity refs in a single call |
+| `SafePtr<T>` | **Yes** (GC handle) | **No** | **No** (`static_assert` error!) | Storing non-Unity C# objects across frames (`Task_1`, `Action`, `List_1`, `BeatmapLevel`, `String`) |
+| `SafePtrUnity<T>` | **Yes** (GC handle) | **Yes** (`isAlive()`) | **Yes** | Storing any `UnityEngine::Object` subclass across frames (`GameObject`, `ViewController`, `TextMeshProUGUI`, `Button`, `Sprite`) |
+
+### The `UnityW<T>` Dereference Trap
+In `bs-cordl`, Unity object fields (such as `viewController->_button` or `levelBar->_songArtworkImageView`) are wrapped in `UnityW<T>`. Calling `operator->()`, `operator*()`, or `.ptr()` on a dead `UnityW<T>` (where `innerPtr == nullptr` **or** `m_CachedPtr == nullptr`) throws `cordl_internals::NullException` (or calls `SAFE_ABORT_MSG` if exceptions are disabled)!
+
+Always validate `if (wrapper)` **before** dereferencing, or extract safely with a tiny `noexcept` helper:
+
+```cpp
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+
+/// Null-safe extraction from UnityW<T>: checks both innerPtr and Unity's m_CachedPtr.
+template <typename T>
+inline T* safePtr(UnityW<T> w) noexcept {
+    return w ? w.ptr() : nullptr;
+}
+
+void updateLabel(GlobalNamespace::LevelBar* bar) noexcept {
+    if (!bar) return;
+
+    // SAFE: checks both C++ null and Unity destroyed state before calling set_text
+    if (auto* title = safePtr(bar->_songNameText)) {
+        title->set_text("Custom Level");
+    }
+}
+```
+
+And whenever you cache a Unity object across frames (in a global, member field, or lambda):
+
+```cpp
+// WRONG: raw pointer or UnityW<T> is NOT GC-rooted and can become a dangling pointer!
+// UnityEngine::GameObject* gBadHud = nullptr;
+// UnityW<TMPro::TextMeshProUGUI> gAlsoBad;
+
+// RIGHT: SafePtrUnity<T> roots the IL2CPP wrapper AND checks Unity liveness on `if (gHudRoot)`
+SafePtrUnity<UnityEngine::GameObject> gHudRoot;
+SafePtrUnity<TMPro::TextMeshProUGUI> gStatusText;
+
+void tickHud() noexcept {
+    try {
+        if (!gHudRoot || !gStatusText) return;  // Safely returns false if destroyed on scene unload
+        gStatusText->set_text("Connected");
+    } catch (...) {
+    }
+}
+
+// Clear all cached handles on soft restart (BSML::Events::onGameDidRestart)
+void resetHandles() noexcept {
+    gHudRoot = nullptr;
+    gStatusText = nullptr;
+}
+```
+
+---
+
+## 2. Enable `CORDL_RUNTIME_FIELD_NULL_CHECKS`
+
+In `bs-cordl` (`cordl_internals/internal.hpp`), field accessors expand the macro `CORDL_FIELD_NULL_CHECK(this)`.
+- **Without** `CORDL_RUNTIME_FIELD_NULL_CHECKS`: reading `someObj->_field` when `someObj == nullptr` dereferences address `0x0000000000000048` (or whatever the field offset is) and immediately kills Beat Saber with an unrecoverable ARM64 `SIGSEGV`.
+- **With** `CORDL_RUNTIME_FIELD_NULL_CHECKS` defined in `CMakeLists.txt`:
+
+```cmake
+add_compile_definitions(
+    CORDL_RUNTIME_FIELD_NULL_CHECKS
+)
+```
+
+Every null field access instead throws a readable C++ `cordl_internals::NullException("Field access on nullptr instance...")`. Paired with `try { ... } catch (const std::exception& e)` at your hook and scheduler boundaries, a bug that would have hard-crashed the user's headset becomes a logged warning that keeps the game alive!
+
+<Aside type="tip" title="Performance Impact">
+The check compiles down to a single branch (`cbz` on ARM64) per field read — negligible outside inner audio/DSP loops (which shouldn't touch IL2CPP objects anyway). Keep `CORDL_RUNTIME_FIELD_NULL_CHECKS` enabled in both Debug and Release builds.
+</Aside>
+
+---
+
+## 3. Never Call `BSML::Helpers::GetMainFlowCoordinator()` Before MainMenu Is Active
+
+Calling `BSML::Helpers::GetMainFlowCoordinator()`, `BSML::Helpers::GetDiContainer()`, or creating UI objects directly inside `late_load()` is one of the most common Quest boot crashes.
+
+During `late_load()`:
+- `libil2cpp.so` has just initialized, **not** Unity's `MainMenu` scene.
+- `MainFlowCoordinator` and `MainMenuViewController` do not exist yet, or their internal `ScreenSystem` / `HierarchyManager` is half-constructed.
+- Touching them early either returns `nullptr`, throws inside BSML getters, or corrupts Beat Saber's initial flow coordinator stack so the menu boots to a black void.
+
+### What to Do Instead
+1. In `late_load()`, **only** run lightweight registration:
+   - `il2cpp_functions::Init()`
+   - `custom_types::Register::AutoRegister()`
+   - `BSML::Init()`
+   - `INSTALL_HOOK(...)`
+   - `BSML::Register::RegisterMainMenu<MyFlowCoordinator*>(...)` / `RegisterSettingsMenu`
+   - `BSML::Events::onGameDidRestart += ...`
+2. Wait until the player reaches the menu before querying `GetMainFlowCoordinator()` or `GetDiContainer()` — either:
+   - Hook [`MainFlowCoordinator::DidActivate`](/BeatSaber-Modding-Docs/api/game-ui/mainflowcoordinator/) or [`MainMenuViewController::DidActivate`](/BeatSaber-Modding-Docs/api/game-ui/mainmenuviewcontroller/) and run your one-time menu initialization on `firstActivation`, **or**
+   - Defer post-boot subsystems via `BSML::MainThreadScheduler::ScheduleAfterTime(...)` and gracefully retry if `GetDiContainer()` is still `nullptr`, **or**
+   - Lazily look up UI controllers only when the user actually opens your mod's menu button.
+
+---
+
+## 4. `lateModFiles` vs `earlyModFiles` & Why `-flto` Breaks Scotland2
+
+### Always Put Game Mods in `lateModFiles`
+In `mod.template.json`:
+- **`modFiles` (early mods)** run before Unity finishes loading `libil2cpp.so`. Calling `il2cpp_functions::Init()`, `custom_types`, or `BSML::Init()` from an early mod crashes during startup.
+- **`lateModFiles` (late mods)** run after `libil2cpp.so` is initialized and ready for hooks and custom types. Put `"${binary}"` in `lateModFiles` and leave `modFiles: []`.
+
+### Disable Link-Time Optimization (`-flto`)
+Never set `-flto` or `CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE` for a Scotland2 mod:
+- Inline hook trampolines (`And64InlineHook`), `custom-types` static registration constructors, and Scotland2's dynamic symbol lookups (`setup`, `late_load`) rely on predictable ELF section layout and relocation entries.
+- LTO frequently strips or folds functions referenced only across `.so` boundaries or breaks ARM64 unwinding/stub codegen inside `bs-cordl` templates, causing crashes that only appear in Release builds.
+
+Always enforce in `CMakeLists.txt`:
+```cmake
+set(CMAKE_INTERPROCEDURAL_OPTIMIZATION FALSE)
+add_link_options(-Wl,--exclude-libs,ALL -Wl,--as-needed)
+add_compile_options(-fPIE -fPIC -fvisibility=hidden)
+```
+
+---
+
+## 5. The Scene Deactivation Trap
+
+When launching a Beat Saber level via `MenuTransitionsHelper::StartStandardLevel(...)`, Unity switches scenes **asynchronously**.
+
+If you instantiate a HUD, avatar rig, or helper `GameObject` immediately after calling `StartStandardLevel(...)` — **before** `afterSceneSwitchCallback` finishes — Unity places your new `GameObject` into the **currently active `MainMenu` scene**! Two frames later, Beat Saber finishes transitioning and deactivates or unloads `MainMenu`, silently hiding or destroying your gameplay `GameObject`s.
+
+### Safe Ways to Spawn Gameplay Objects
+
+1. **Wait for gameplay scene activation**: Spawn your gameplay `GameObject`s inside:
+   - the `afterSceneSwitchCallback` passed to `MenuTransitionsHelper::StartStandardLevel(...)`, **or**
+   - a hook on [`GameSongController::StartSong`](/BeatSaber-Modding-Docs/api/game-gameplay/gamesongcontroller/) / `StandardGameplayInstaller::InstallBindings` (when [`GameplayCoreSceneSetupData`](/BeatSaber-Modding-Docs/api/game-levels/gameplaycorescenesetupdata/) is live and the gameplay scene is active).
+2. **Or use `DontDestroyOnLoad` with strict manual cleanup**: If an object must survive across the menu-to-gameplay boundary (such as a persistent floating status indicator or audio bridge), call `UnityEngine::Object::DontDestroyOnLoad(go)` immediately after creation, store it in a `SafePtrUnity<UnityEngine::GameObject>`, and **explicitly destroy it** on level exit (`didFinishEvent`) and on `BSML::Events::onGameDidRestart` so you never leak duplicate objects.
+
+---
+
+## 6. `Il2CppObject*` GC Rooting
+
+IL2CPP uses the **Boehm-Demers-Weiser garbage collector**, which scans the managed heap and registered GC handles — it **does NOT scan C++ `std::vector`, `std::unordered_map`, `std::shared_ptr`, or lambda captures**!
+
+Consider what happens when you start an async IL2CPP call (like `GetUserInfo`) and capture the raw `Task_1*` pointer in a C++ lambda:
+
+```cpp
+// CRASHES RANDOMLY: raw `task` pointer is invisible to Boehm GC!
+// If GC runs before the task finishes, `task` is collected and freed!
+auto* rawTask = userModel->GetUserInfo(System::Threading::CancellationToken::get_None());
+BSML::MainThreadScheduler::ScheduleUntil(
+    [rawTask]() { return rawTask->get_IsCompleted(); },  // USE-AFTER-FREE!
+    [rawTask]() { auto* info = rawTask->get_Result(); }
+);
+```
+
+Always root non-Unity managed pointers with **`SafePtr<T>`** (often inside a `std::shared_ptr` so multiple lambdas can share one GC handle safely):
+
+```cpp
+#include <memory>
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+
+auto* rawTask = userModel->GetUserInfo(System::Threading::CancellationToken::get_None());
+if (!rawTask) return;
+
+// SAFE: SafePtr<T> registers a GC handle keeping `rawTask` alive until the last shared_ptr drops
+auto safeTask = std::make_shared<SafePtr<System::Threading::Tasks::Task_1<GlobalNamespace::UserInfo*>>>(rawTask);
+
+BSML::MainThreadScheduler::ScheduleUntil(
+    [safeTask]() -> bool {
+        try {
+            if (!safeTask || !safeTask->isHandleValid() || !safeTask->ptr()) return true;
+            return safeTask->ptr()->get_IsCompleted();
+        } catch (...) {
+            return true;
+        }
+    },
+    [safeTask]() {
+        try {
+            if (!safeTask || !safeTask->isHandleValid() || !safeTask->ptr()) return;
+            auto* t = safeTask->ptr();
+            if (t->get_IsCompletedSuccessfully()) {
+                auto* info = t->get_Result();
+                // Read info->userName, info->platformUserId here
+            }
+        } catch (...) {
+        }
+    });
+```
+
+Other GC-rooting rules to remember:
+- **Delegates (`custom_types::MakeDelegate`)**: Keep a `SafePtr<System::Action_...>` if you need to unsubscribe the exact delegate later (`event -= delegate`) or if the target only holds a weak reference.
+- **Native-allocated IL2CPP arrays / strings**: Prefer `ArrayW<T>` / `StringW` (allocated via IL2CPP's GC allocator `il2cpp_functions::gc_alloc` / `array_new`) and root them in a `SafePtr` if stored beyond the current stack frame.
+
+---
+
+## 7. C++ Exceptions Across IL2CPP & JNI Boundaries
+
+Every entry point where IL2CPP or Android calls **into** your C++ code is an **exception firewall**:
+- `setup(CModInfo*)` and `late_load()`
+- Every `MAKE_HOOK_MATCH` hook body
+- Every `custom-types` `DECLARE_INSTANCE_METHOD` / `DECLARE_OVERRIDE_METHOD` implementation
+- Every `BSML::MainThreadScheduler::Schedule` / `ScheduleUntil` / `ScheduleAfterTime` lambda
+- Every `custom_types::MakeDelegate` callback wired to a Unity `Button.onClick` or Beat Saber C# event
+- Every `std::thread` top-level function (uncaught exception in a `std::thread` immediately calls `std::terminate()`)
+
+<Aside type="danger" title="Uncaught C++ Exceptions = Instant SIGABRT">
+If a C++ exception (`std::bad_alloc`, `nlohmann::json::type_error`, `cordl_internals::NullException`, `std::out_of_range`) unwinds into `libil2cpp.so` or out of a `std::thread`, Android aborts the entire Beat Saber process immediately. Mark helper entry points `noexcept` and wrap every boundary with `try { ... } catch (const std::exception& e) { Logger.error("...", e.what()); } catch (...) {}`.
+</Aside>
+
+## Quick Pre-Ship Stability Checklist
+
+- [ ] `CORDL_RUNTIME_FIELD_NULL_CHECKS` defined in `CMakeLists.txt`
+- [ ] `CMAKE_INTERPROCEDURAL_OPTIMIZATION FALSE` (no `-flto`)
+- [ ] Binary placed in `lateModFiles` (not `modFiles`)
+- [ ] Zero raw `Il2CppObject*` or `UnityEngine::Object*` stored across frames (`SafePtr` / `SafePtrUnity` everywhere)
+- [ ] Every `UnityW<T>` checked via `if (w)` before dereferencing
+- [ ] Zero calls to `BSML::Helpers::GetMainFlowCoordinator()` or `GetDiContainer()` inside `late_load()`
+- [ ] All cached `SafePtrUnity<T>` handles cleared on `BSML::Events::onGameDidRestart`
+- [ ] Every hook, delegate, scheduler callback, and worker thread wrapped in `try / catch (...)`
+
+## Next Steps
+
+- Avoid main-thread task deadlocks and JNI thread crashes in [Async, Tasks & Main-Thread Scheduling](/BeatSaber-Modding-Docs/core/async-and-threading/).
+- Learn how to symbolize native Quest tombstones with your `build/debug/` binaries in [Quest Logcat, Tombstones & addr2line](/BeatSaber-Modding-Docs/testing/quest-debugging/).

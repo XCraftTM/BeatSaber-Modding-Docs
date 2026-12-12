@@ -1,0 +1,51 @@
+---
+title: "MenuButton"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.MenuButtons.MenuButton (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.MenuButtons.MenuButton</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Descriptor for one entry registered with `MenuButtons`.
+</Aside>
+
+**Implements:** `System.ComponentModel.INotifyPropertyChanged`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `OnClick` | `System.Action` |  |
+| `PropertyChanged` | `System.ComponentModel.PropertyChangedEventHandler` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `HoverHint` | `string` | get / set |  |
+| `Interactable` | `bool` | get / set |  |
+| `Text` | `string` | get / set |  |
+
+## Constructors
+
+```csharp
+public MenuButton(string text, string hoverHint, Action onClick, bool interactable = default);
+public MenuButton(string text, Action onClick);
+protected MenuButton();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ButtonClicked()` | `public` |  |
+| `void NotifyPropertyChanged(string propertyName = default)` | `protected` |  |
+

@@ -1,0 +1,55 @@
+---
+title: "Utilities"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.Utilities (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.Utilities</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Sprite/texture loading helpers (`LoadSpriteRaw`, `FindSpriteCached`, `GetResource`).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `EditIcon` | `static` `Sprite` | get |  |
+| `SpriteCache` | `static` `Dictionary<string, Sprite>` | get |  |
+| `TextureCache` | `static` `Dictionary<string, Texture>` | get |  |
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `TM0 AddComponent(GameObject go, TM0 toAdd)` | `public static` |  |
+| `IEnumerable<TM0?> AsNullable(IEnumerable<TM0> seq)` | `public static` |  |
+| `TM0? AsNullable(TM0 item)` | `public static` |  |
+| `void AssemblyFromPath(string inputPath, out Assembly assembly, out string path)` | `public static` |  |
+| `string EscapeXml(string source)` | `public static` |  |
+| `Sprite FindSpriteInAssembly(string path)` | `public static` |  |
+| `Texture2D FindTextureInAssembly(string path)` | `public static` |  |
+| `TM0 GetCopyOf(Component comp, TM0 other)` | `public static` |  |
+| `byte[] GetResource(Assembly asm, string resourceName)` | `public static` |  |
+| `Task<byte[]> GetResourceAsync(Assembly asm, string resourceName)` | `public static` |  |
+| `string GetResourceContent(Assembly assembly, string resource)` | `public static` | Gets the content of a resource as a string. |
+| `Task<Texture2D> LoadImageAsync(string path, bool updateMipmaps = default, bool makeNoLongerReadable = default)` | `public static` | Similar to `Boolean)` except it uses `Bitmap` to first load the image and convert it on a separate thread, then uploads the raw pixel data directly. |
+| `Task<Texture2D> LoadImageAsync(byte[] data, bool updateMipmaps = default, bool makeNoLongerReadable = default)` | `public static` | Similar to `Boolean)` except it uses `Bitmap` to first load the image and convert it on a separate thread, then uploads the raw pixel data directly. |
+| `Task<Texture2D> LoadImageAsync(Stream stream, bool updateMipmaps = default, bool makeNoLongerReadable = default)` | `public static` | Similar to `Boolean)` except it uses `Bitmap` to first load the image and convert it on a separate thread, then uploads the raw pixel data directly. |
+| `Task<Sprite> LoadSpriteAsync(byte[] data, float pixelsPerUnit = default)` | `public static` |  |
+| `Task<Sprite> LoadSpriteFromAssemblyAsync(string name)` | `public static` | Load a sprite from an embedded resource in the calling assembly. |
+| `Task<Sprite> LoadSpriteFromAssemblyAsync(Assembly assembly, string name)` | `public static` | Load a sprite from an embedded resource in the specified assembly. |
+| `Sprite LoadSpriteFromTexture(Texture2D spriteTexture, float pixelsPerUnit = default)` | `public static` |  |
+| `Sprite LoadSpriteRaw(byte[] image, float pixelsPerUnit = default)` | `public static` |  |
+| `Task<Texture2D> LoadTextureFromAssemblyAsync(string name)` | `public static` | Load a texture from an embedded resource in the calling assembly. |
+| `Task<Texture2D> LoadTextureFromAssemblyAsync(Assembly assembly, string name)` | `public static` | Load a texture from an embedded resource in the specified assembly. |
+| `Texture2D LoadTextureRaw(byte[] file)` | `public static` |  |
+| `IEnumerable<TM0> SingleEnumerable(TM0 item)` | `public static` |  |
+

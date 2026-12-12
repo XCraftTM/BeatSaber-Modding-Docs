@@ -1,0 +1,40 @@
+---
+title: "MultiplayerAvatarData"
+description: "Verified 1.40.8 API reference for MultiplayerAvatarData (GameplayCore.dll) and Quest bs-cordl (GlobalNamespace/MultiplayerAvatarData.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>MultiplayerAvatarData</code></div>
+  <div><strong>Kind</strong><code>struct</code></div>
+  <div><strong>PC Assembly</strong><code>GameplayCore.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/MultiplayerAvatarData.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::MultiplayerAvatarData</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Single avatar system entry `(uint avatarTypeIdentifierHash, byte[] data)` serialized across the network.
+</Aside>
+
+## Constructors
+
+```csharp
+public MultiplayerAvatarData(uint avatarTypeIdentifierHash, byte[] data);
+```
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `avatarTypeIdentifierHash` | `uint` | `readonly` |
+| `data` | `byte[]` | `readonly` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/MultiplayerAvatarData.hpp"
+```
+

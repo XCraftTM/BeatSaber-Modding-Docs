@@ -1,0 +1,81 @@
+---
+title: "BeatmapCharacteristicSO"
+description: "Verified 1.40.8 API reference for BeatmapCharacteristicSO (DataModels.dll) and Quest bs-cordl (GlobalNamespace/BeatmapCharacteristicSO.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatmapCharacteristicSO</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Inherits</strong><code>PersistentScriptableObject</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/BeatmapCharacteristicSO.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::BeatmapCharacteristicSO</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+ScriptableObject representing a game mode characteristic (`Standard`, `OneSaber`, `NoArrows`, `90Degree`, `360Degree`, `Lawless`).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `characteristicNameLocalizationKey` | `string` | get |  |
+| `compoundIdPartName` | `string` | get |  |
+| `containsRotationEvents` | `bool` | get |  |
+| `descriptionLocalizationKey` | `string` | get |  |
+| `icon` | `Sprite` | get |  |
+| `numberOfColors` | `int` | get |  |
+| `requires360Movement` | `bool` | get |  |
+| `serializedName` | `string` | get |  |
+| `sortingOrder` | `int` | get |  |
+
+## Constructors
+
+```csharp
+public BeatmapCharacteristicSO();
+```
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_characteristicNameLocalizationKey` | `string` | `private` |
+| `_compoundIdPartName` | `string` | `private` |
+| `_containsRotationEvents` | `bool` | `private` |
+| `_descriptionLocalizationKey` | `string` | `private` |
+| `_icon` | `Sprite` | `private` |
+| `_numberOfColors` | `int` | `private` |
+| `_requires360Movement` | `bool` | `private` |
+| `_serializedName` | `string` | `private` |
+| `_sortingOrder` | `int` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/BeatmapCharacteristicSO.hpp"
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_icon` | `0x18` |
+| `_descriptionLocalizationKey` | `0x20` |
+| `_characteristicNameLocalizationKey` | `0x28` |
+| `_serializedName` | `0x30` |
+| `_compoundIdPartName` | `0x38` |
+| `_sortingOrder` | `0x40` |
+| `_containsRotationEvents` | `0x44` |
+| `_requires360Movement` | `0x45` |
+| `_numberOfColors` | `0x48` |
+
+</details>
+

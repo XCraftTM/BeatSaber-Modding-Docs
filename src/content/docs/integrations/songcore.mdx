@@ -1,0 +1,516 @@
+---
+title: SongCore & RuntimeSongLoader
+description: Working with custom beatmaps, level hashes, capability registration, and asynchronous song refreshes on Beat Saber 1.40.8+ (PC SongCore & Quest RuntimeSongLoader).
+---
+
+import { Aside, Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Beat Saber's base game ships with official OST and DLC packs inside [`BeatmapLevelsModel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevelsmodel/), while **custom beatmaps** are discovered, hashed, cached, and injected into the level catalog by **SongCore** on PC (`SongCore.dll`) and **Quest-SongCore** (`songcore` / `RuntimeSongLoader`) on Meta Quest.
+
+Any mod that searches custom songs, downloads new maps from BeatSaver, shares levels in multiplayer, or checks map mod requirements (`Chroma`, `Noodle Extensions`, `Mapping Extensions`) interacts directly with SongCore.
+
+## Custom Level ID & SHA-1 Hash Format
+
+Both PC and Quest SongCore identify every non-WIP custom beatmap using the same deterministic format:
+
+```text
+custom_level_<40-CHAR-UPPERCASE-SHA1>
+```
+
+For example:
+
+```text
+custom_level_3E8A91B4C7D205F6123456789ABCDEF012345678
+```
+
+### How the SHA-1 Hash Is Computed
+
+SongCore computes the SHA-1 hash over the raw bytes of `Info.dat` (or `info.dat`) followed by the raw bytes of each difficulty beatmap `.dat` file referenced inside `Info.dat` (in the order listed). Audio files (`.egg`/`.ogg`) and cover images are **excluded** from the hash so re-encoding audio or resizing cover art does not break leaderboard or multiplayer identity.
+
+<Aside type="caution" title="Case Sensitivity & WIP Suffixes">
+- Beat Saber and SongCore store level IDs with an **uppercase** 40-character hexadecimal SHA-1 hash (`custom_level_<UPPERCASE>`), while the BeatSaver REST API typically returns **lowercase** hashes. Always normalize hashes when comparing or indexing dictionaries!
+- Work-In-Progress maps in `CustomWIPLevels` may carry a trailing ` WIP` suffix (e.g., `custom_level_<SHA1> WIP`) or a duplicate-disambiguation suffix when two folders share the same hash. Always strip the `custom_level_` prefix and validate the first 40 hex characters rather than assuming `levelID.Length == 53`.
+</Aside>
+
+### Custom Level Storage Paths
+
+| Platform | Default Custom Levels Folder | Recommended Runtime Lookup |
+| --- | --- | --- |
+| **PC (Steam / Oculus)** | `<BeatSaberDir>/Beat Saber_Data/CustomLevels/` | `Path.Combine(IPA.Utilities.UnityGame.InstallPath, "Beat Saber_Data", "CustomLevels")` |
+| **Meta Quest (Scotland2)** | `/sdcard/ModData/com.beatgames.beatsaber/Mods/SongCore/CustomLevels/` | `SongCore::API::Loading::GetPreferredCustomLevelPath()` |
+
+<Aside type="tip" title="Never Hardcode the Quest Path Alone">
+Quest users occasionally configure additional custom song directories in SongCore's config. Always prefer `SongCore::API::Loading::GetPreferredCustomLevelPath()` at runtime and fall back to `/sdcard/ModData/com.beatgames.beatsaber/Mods/SongCore/CustomLevels/` only if the SongLoader is not yet initialized.
+</Aside>
+
+---
+
+## Core Loading & Lookup APIs
+
+Both platforms expose loading state flags, lookup helpers by `levelID` or `hash`, an incremental refresh trigger, and a completion event raised on the Unity main thread.
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+Reference `SongCore.dll` and inspect [`SongCore.Loader`](/BeatSaber-Modding-Docs/api/songcore/songcore-loader/), [`SongCore.Collections`](/BeatSaber-Modding-Docs/api/songcore/songcore-collections/), and [`SongCore.Utilities.Hashing`](/BeatSaber-Modding-Docs/api/songcore/songcore-utilities-hashing/).
+
+```csharp
+using System;
+using System.Collections.Concurrent;
+using SongCore;
+
+public sealed class CustomSongLookup
+{
+    public bool IsCatalogReady => Loader.AreSongsLoaded && !Loader.AreSongsLoading;
+
+    public BeatmapLevel? FindByHashOrId(string hashOrLevelId)
+    {
+        if (!Loader.AreSongsLoaded)
+        {
+            return null;
+        }
+
+        // Direct lookup by full levelID (e.g. "custom_level_<SHA1>")
+        if (hashOrLevelId.StartsWith("custom_level_", StringComparison.OrdinalIgnoreCase))
+        {
+            BeatmapLevel? byId = Loader.GetLevelById(hashOrLevelId);
+            if (byId != null)
+            {
+                return byId;
+            }
+        }
+
+        // Normalize hash to uppercase for SongCore lookup
+        string hash = SongCore.Collections.GetCustomLevelHash(hashOrLevelId);
+        if (string.IsNullOrEmpty(hash))
+        {
+            hash = hashOrLevelId.ToUpperInvariant();
+        }
+
+        return Loader.GetLevelByHash(hash);
+    }
+
+    public int CountLoadedCustomLevels()
+    {
+        // Keyed by folder path; values are Beat Saber 1.35+ BeatmapLevel instances
+        ConcurrentDictionary<string, BeatmapLevel> levels = Loader.CustomLevels;
+        return levels.Count;
+    }
+}
+```
+
+<Aside type="note" title="SongCore 3.15+ Naming Note (Beat Saber 1.40.8)">
+In Beat Saber 1.40.8 (`SongCore` 3.15.x), hash extraction on `SongCore.Collections` is exposed as `GetCustomLevelHash(string levelID)` (and `hashForLevelID(string levelID)`), and capability removal is `DeregisterCapability(string capability)`. Older pre-1.35 tutorials often reference `GetLevelHash` or the typo'd `DeregisterizeCapability`—use the 1.40.8 names above to compile cleanly against modern SongCore.
+</Aside>
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+Add `songcore` to your `qpm.json` dependencies and include `"songcore/shared/SongCore.hpp"`. All public entry points live under `SongCore::API::Loading` and `SongCore::API::Capabilities`.
+
+```cpp
+#include "songcore/shared/SongCore.hpp"
+#include "songcore/shared/SongLoader/RuntimeSongLoader.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <string>
+
+namespace mymod {
+
+bool isCatalogReady() {
+    return SongCore::API::Loading::AreSongsLoaded() &&
+           !SongCore::API::Loading::AreSongsRefreshing();
+}
+
+GlobalNamespace::BeatmapLevel* findCustomLevelByHash(std::string hash) {
+    if (!SongCore::API::Loading::AreSongsLoaded()) {
+        return nullptr;
+    }
+
+    // Strip "custom_level_" prefix if caller passed a full levelID
+    constexpr std::string_view prefix = "custom_level_";
+    if (hash.starts_with(prefix)) {
+        hash.erase(0, prefix.size());
+    }
+
+    // Normalize to uppercase 40-char SHA-1
+    std::transform(hash.begin(), hash.end(), hash.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+
+    // CustomBeatmapLevel inherits from GlobalNamespace::BeatmapLevel
+    return SongCore::API::Loading::GetLevelByHash(hash);
+}
+
+std::filesystem::path getInstallFolderForMap(std::string_view folderName) {
+    auto root = SongCore::API::Loading::GetPreferredCustomLevelPath();
+    if (root.empty()) {
+        root = "/sdcard/ModData/com.beatgames.beatsaber/Mods/SongCore/CustomLevels";
+    }
+    return root / folderName;
+}
+
+}  // namespace mymod
+```
+
+</TabItem>
+</Tabs>
+
+### Quick Cross-Platform Reference
+
+| Operation | PC (`SongCore.dll` 3.15+) | Quest (`songcore/shared/SongCore.hpp`) |
+| --- | --- | --- |
+| Check loaded | `Loader.AreSongsLoaded` | `SongCore::API::Loading::AreSongsLoaded()` |
+| Check refreshing | `Loader.AreSongsLoading` | `SongCore::API::Loading::AreSongsRefreshing()` |
+| Loading progress (`0..1`) | `Loader.LoadingProgress` | `SongCore::API::Loading::LoadProgress()` |
+| All custom levels | `Loader.CustomLevels` (`ConcurrentDictionary<string, BeatmapLevel>`) | `SongCore::API::Loading::GetAllLevels()` (`std::span<CustomBeatmapLevel* const>`) |
+| Lookup by `levelID` | `Loader.GetLevelById(levelId)` | `SongCore::API::Loading::GetLevelByLevelID(levelId)` |
+| Lookup by SHA-1 hash | `Loader.GetLevelByHash(hash)` | `SongCore::API::Loading::GetLevelByHash(hash)` |
+| Extract hash from ID | `Collections.GetCustomLevelHash(levelId)` | `RuntimeSongLoader::GetHashFromLevelID(levelId)` |
+| Trigger incremental scan | `Loader.Instance.RefreshSongs(false)` | `SongCore::API::Loading::RefreshSongs(false)` |
+| Completion event | `Loader.SongsLoadedEvent` | `SongCore::API::Loading::GetSongsLoadedEvent()` |
+| Register capability | `Collections.RegisterCapability(name)` | `SongCore::API::Capabilities::RegisterCapability(name)` |
+| Unregister capability | `Collections.DeregisterCapability(name)` | `SongCore::API::Capabilities::UnregisterCapability(name)` |
+
+---
+
+## Refreshing Songs Asynchronously After a Download
+
+The single most common SongCore bug in map-downloader and multiplayer mods is calling `RefreshSongs(false)` and **immediately** calling `GetLevelByHash(hash)` on the next line.
+
+`RefreshSongs` scans the filesystem and hashes `Info.dat` + difficulty files on background worker threads, then commits the updated dictionary and level packs back on the Unity main thread. Until `SongsLoadedEvent` fires (or Quest's returned `std::shared_future<void>` completes), the newly extracted map **does not exist** in `Loader` or `BeatmapLevelsModel`.
+
+```mermaid
+sequenceDiagram
+    participant Mod as "Your Mod"
+    participant FS as "CustomLevels FS"
+    participant SC as "SongCore Loader"
+    participant BLM as "BeatmapLevelsModel"
+
+    Mod->>FS: "Extract ZIP to .tmp folder & atomic rename"
+    Mod->>SC: "Subscribe SongsLoadedEvent / capture future"
+    Mod->>SC: "RefreshSongs(fullRefresh = false)"
+    SC->>FS: "Background worker hashes new folder"
+    SC->>BLM: "Main thread updates CustomLevels & packs"
+    SC-->>Mod: "SongsLoadedEvent fires (main thread)"
+    Mod->>SC: "GetLevelByHash(sha1) -> BeatmapLevel"
+```
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+Always subscribe to `Loader.SongsLoadedEvent` **before** invoking `Loader.Instance.RefreshSongs(fullRefresh: false)`, wrap the completion in a `TaskCompletionSource<bool>` with a bounded timeout, and always unsubscribe in `finally`:
+
+```csharp
+using System;
+using System.Collections.Concurrent;
+using System.Threading;
+using System.Threading.Tasks;
+using SongCore;
+
+public static class SongCoreRefreshHelper
+{
+    public static async Task<BeatmapLevel?> RefreshAndResolveAsync(
+        string expectedHash,
+        TimeSpan timeout,
+        CancellationToken ct = default)
+    {
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        void OnSongsLoaded(Loader loader, ConcurrentDictionary<string, BeatmapLevel> levels)
+        {
+            tcs.TrySetResult(true);
+        }
+
+        Loader.SongsLoadedEvent += OnSongsLoaded;
+        try
+        {
+            if (Loader.Instance == null)
+            {
+                return null;
+            }
+
+            // fullRefresh: false only hashes newly added/changed folders (fast!)
+            Loader.Instance.RefreshSongs(fullRefresh: false);
+
+            using var reg = ct.Register(() => tcs.TrySetCanceled(ct));
+            Task completed = await Task.WhenAny(tcs.Task, Task.Delay(timeout, ct));
+            if (completed != tcs.Task)
+            {
+                throw new TimeoutException("SongCore refresh timed out.");
+            }
+
+            await tcs.Task;
+            return Loader.GetLevelByHash(expectedHash.ToUpperInvariant());
+        }
+        finally
+        {
+            Loader.SongsLoadedEvent -= OnSongsLoaded;
+        }
+    }
+}
+```
+
+<Aside type="tip" title="Partial vs Full Refresh">
+Pass `fullRefresh: false` whenever you add or remove a single map. Passing `fullRefresh: true` invalidates SongCore's in-memory cache and re-parses every map in the user's library—which can stall libraries with 5,000+ custom songs for tens of seconds.
+</Aside>
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+On Quest, `SongCore::API::Loading::RefreshSongs(false)` returns a `std::shared_future<void>`. **Never call `.get()` or `.wait()` on the Unity main thread**—`RuntimeSongLoader` posts its final pack-update step back onto the main thread, so blocking the main thread will deadlock Beat Saber!
+
+Instead, wait for the future on a background thread (or hook `GetSongsLoadedEvent()`) and bounce back to the Unity main thread via `BSML::MainThreadScheduler::Schedule` before touching any Unity or Beat Saber objects:
+
+```cpp
+#include "songcore/shared/SongCore.hpp"
+#include "bsml/shared/BSML/MainThreadScheduler.hpp"
+
+#include <chrono>
+#include <functional>
+#include <string>
+#include <thread>
+
+namespace mymod {
+
+void refreshAndResolveAsync(
+    std::string expectedHash,
+    std::function<void(GlobalNamespace::BeatmapLevel*)> onMainThreadResult) {
+
+    // Must initiate RefreshSongs on the main thread (or schedule it there first)
+    auto future = SongCore::API::Loading::RefreshSongs(false);
+    if (!future.valid()) {
+        onMainThreadResult(nullptr);
+        return;
+    }
+
+    // Never block Unity's main thread! Await completion on a worker thread.
+    std::thread([future = std::move(future),
+                 hash = std::move(expectedHash),
+                 cb = std::move(onMainThreadResult)]() mutable {
+        using namespace std::chrono_literals;
+        auto status = future.wait_for(60s);
+
+        BSML::MainThreadScheduler::Schedule([status, hash = std::move(hash), cb = std::move(cb)]() {
+            if (status != std::future_status::ready) {
+                cb(nullptr);
+                return;
+            }
+            auto* level = SongCore::API::Loading::GetLevelByHash(hash);
+            cb(level);
+        });
+    }).detach();
+}
+
+}  // namespace mymod
+```
+
+You can also subscribe permanently to `SongCore::API::Loading::GetSongsLoadedEvent()` (which already runs on the main thread after every refresh completes):
+
+```cpp
+SongCore::API::Loading::GetSongsLoadedEvent() +=
+    [](std::span<SongCore::SongLoader::CustomBeatmapLevel* const> levels) {
+        // Safely update cached menus or re-check pending room map hashes here
+    };
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Capabilities & Map Requirements (`Chroma`, `Noodle Extensions`, `Mapping Extensions`)
+
+Custom maps declare required and suggested mods inside `Info.dat`'s `_customData._requirements` and `_customData._suggestions` arrays (for example, `"Chroma"`, `"Noodle Extensions"`, `"Mapping Extensions"`, or `"Cinema"`). SongCore disables the vanilla **Play** button whenever a difficulty lists a requirement that no installed mod has registered as a capability.
+
+### Registering Your Own Capability
+
+If your mod introduces custom map mechanics or custom note behaviors that mappers opt into:
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+using SongCore;
+
+// In OnEnable() / Initialize():
+Collections.RegisterCapability("MyCustomMechanic");
+
+// In OnDisable() / Dispose():
+Collections.DeregisterCapability("MyCustomMechanic");
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "songcore/shared/SongCore.hpp"
+
+// During late_load():
+SongCore::API::Capabilities::RegisterCapability("MyCustomMechanic");
+
+// If your mod supports runtime disabling:
+SongCore::API::Capabilities::UnregisterCapability("MyCustomMechanic");
+```
+
+</TabItem>
+</Tabs>
+
+### Reading Requirements & Checking Whether a Map Is Playable
+
+Multiplayer mods, song browsers, and playlist managers should inspect difficulty requirements **before** launching a map so they can warn the player when `Noodle Extensions` or `Mapping Extensions` is missing.
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+Use [`SongCore.Collections`](/BeatSaber-Modding-Docs/api/songcore/songcore-collections/) and [`SongCore.Data.ExtraSongData`](/BeatSaber-Modding-Docs/api/songcore/songcore-data-extrasongdata/) to inspect the exact [`BeatmapKey`](/BeatSaber-Modding-Docs/api/game-levels/beatmapkey/):
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SongCore;
+using SongCore.Data;
+
+public static class MapRequirementsChecker
+{
+    public static IReadOnlyList<string> GetMissingRequirements(BeatmapLevel level, BeatmapKey key)
+    {
+        ExtraSongData.DifficultyData? diffData = Collections.RetrieveDifficultyData(level, key);
+        string[]? requirements = diffData?.additionalDifficultyData?._requirements;
+        if (requirements == null || requirements.Length == 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        var registered = new HashSet<string>(Collections.capabilities, StringComparer.OrdinalIgnoreCase);
+        return requirements
+            .Where(req => !string.IsNullOrWhiteSpace(req) && !registered.Contains(req))
+            .ToArray();
+    }
+
+    public static bool RequiresModExtensions(BeatmapLevel level, BeatmapKey key)
+    {
+        ExtraSongData.DifficultyData? diffData = Collections.RetrieveDifficultyData(level, key);
+        string[]? reqs = diffData?.additionalDifficultyData?._requirements;
+        if (reqs == null) return false;
+
+        return reqs.Any(r =>
+            r.Equals("Chroma", StringComparison.OrdinalIgnoreCase) ||
+            r.Equals("Noodle Extensions", StringComparison.OrdinalIgnoreCase) ||
+            r.Equals("Mapping Extensions", StringComparison.OrdinalIgnoreCase));
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+On Quest, `SongCore::API::Capabilities::IsCapabilityRegistered` checks live mod capabilities, and `CustomBeatmapLevel::CustomSaveDataInfo` exposes parsed V2/V3/V4 custom difficulty metadata:
+
+```cpp
+#include "songcore/shared/SongCore.hpp"
+
+#include <string>
+#include <vector>
+
+namespace mymod {
+
+std::vector<std::string> getMissingCapabilities(
+    SongCore::SongLoader::CustomBeatmapLevel* customLevel,
+    GlobalNamespace::BeatmapKey const& key) {
+    std::vector<std::string> missing;
+    if (!customLevel || !customLevel->CustomSaveDataInfo.has_value()) {
+        return missing;
+    }
+
+    auto const& saveInfo = customLevel->CustomSaveDataInfo.value();
+    auto detailsOpt = saveInfo.TryGetBasicLevelDetails();
+    if (!detailsOpt.has_value()) {
+        return missing;
+    }
+
+    std::string charName = key.beatmapCharacteristic
+        ? static_cast<std::string>(key.beatmapCharacteristic->serializedName)
+        : "Standard";
+
+    auto const& charMap = detailsOpt->characteristicNameToBeatmapDetails;
+    auto charIt = charMap.find(charName);
+    if (charIt == charMap.end()) {
+        return missing;
+    }
+
+    auto diffIt = charIt->second.difficultyToDetails.find(key.difficulty);
+    if (diffIt == charIt->second.difficultyToDetails.end()) {
+        return missing;
+    }
+
+    for (std::string const& req : diffIt->second.requirements) {
+        if (!SongCore::API::Capabilities::IsCapabilityRegistered(req)) {
+            missing.push_back(req);
+        }
+    }
+    return missing;
+}
+
+}  // namespace mymod
+```
+
+<Aside type="tip" title="Inspecting Requirements Before Extracting a ZIP">
+If you download maps in a multiplayer lobby and want to show a requirement badge before extraction, you can inspect BeatSaver's `versions[].diffs[]` boolean flags (`chroma`, `ne`, `me`) or scan `_requirements` directly inside `Info.dat` during ZIP staging.
+</Aside>
+
+</TabItem>
+</Tabs>
+
+---
+
+## Finding a Custom Level's Disk Folder (PC & Quest)
+
+If your mod needs to read extra files from a song's folder (or re-package a locally installed custom map for peer-to-peer / server sharing):
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+using System.Collections.Generic;
+using IPA.Utilities;
+using SongCore;
+
+public static string? GetCustomLevelFolderPath(string levelId)
+{
+    var loaded = FieldAccessor<CustomLevelLoader, Dictionary<string, CustomLevelLoader.LoadedSaveData>>
+        .Get(Loader.CustomLevelLoader, "_loadedBeatmapSaveData");
+
+    return loaded.TryGetValue(levelId, out CustomLevelLoader.LoadedSaveData data)
+        ? data.customLevelFolderInfo.folderPath
+        : null;
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "songcore/shared/SongCore.hpp"
+
+std::filesystem::path getCustomLevelFolderPath(std::string_view hash) {
+    auto* level = SongCore::API::Loading::GetLevelByHash(hash);
+    if (!level) return {};
+    return level->get_customLevelPath();
+}
+```
+
+</TabItem>
+</Tabs>
+
+## Related API Reference Pages
+
+- [`SongCore.Loader`](/BeatSaber-Modding-Docs/api/songcore/songcore-loader/)
+- [`SongCore.Collections`](/BeatSaber-Modding-Docs/api/songcore/songcore-collections/)
+- [`SongCore.Data.ExtraSongData`](/BeatSaber-Modding-Docs/api/songcore/songcore-data-extrasongdata/)
+- [`SongCore.Utilities.Hashing`](/BeatSaber-Modding-Docs/api/songcore/songcore-utilities-hashing/)
+- [`BeatmapLevel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevel/) & [`BeatmapKey`](/BeatSaber-Modding-Docs/api/game-levels/beatmapkey/)
+- [`BeatmapLevelsModel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevelsmodel/)

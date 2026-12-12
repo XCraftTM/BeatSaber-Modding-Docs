@@ -1,0 +1,86 @@
+---
+title: "AvatarDataModel"
+description: "Verified 1.40.8 API reference for BeatSaber.BeatAvatarSDK.AvatarDataModel (BeatSaber.BeatAvatarSDK.dll) and Quest bs-cordl (BeatSaber/BeatAvatarSDK/AvatarDataModel.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaber.BeatAvatarSDK.AvatarDataModel</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.BeatAvatarSDK.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "BeatSaber/BeatAvatarSDK/AvatarDataModel.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::BeatSaber::BeatAvatarSDK::AvatarDataModel</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Holds the local player's `AvatarData` and raises `didChangeAvatarDataEvent` when edited.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didChangeAvatarDataEvent` | `Action<AvatarData>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `avatarData` | `AvatarData` | get / set |  |
+
+## Constructors
+
+```csharp
+public AvatarDataModel();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `AvatarData CreateRandomAvatarData()` | `public` |  |
+| `Task DeleteAsync()` | `public` |  |
+| `void Init()` | `public` |  |
+| `Task LoadAsync()` | `public` |  |
+| `Task<AvatarSaveData> LoadFromSaveDataAsync(IFileStorage fileStorage)` | `public static` |  |
+| `void ReportAvatarChanged()` | `public` |  |
+| `Task<bool> RequestIsAvatarCreatedAsync()` | `public` |  |
+| `Task SaveAsync()` | `public` |  |
+| `Task<bool> SaveInternalAsync()` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_avatarCreatedTask` | `Task<bool>` | `private` |
+| `_avatarData` | `AvatarData` | `private` |
+| `_avatarPartsModel` | `AvatarPartsModel` | `private` |
+| `_fileStorage` | `IFileStorage` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "BeatSaber/BeatAvatarSDK/AvatarDataModel.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_AvatarDataModel_CreateRandomAvatarData, &::BeatSaber::BeatAvatarSDK::AvatarDataModel::CreateRandomAvatarData, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `didChangeAvatarDataEvent` | `0x10` |
+| `_avatarPartsModel` | `0x18` |
+| `_fileStorage` | `0x20` |
+| `_avatarData` | `0x28` |
+| `_avatarCreatedTask` | `0x30` |
+
+</details>
+

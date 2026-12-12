@@ -1,0 +1,62 @@
+---
+title: "BeatSaberUI"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.BeatSaberUI (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.BeatSaberUI</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Helper methods for creating ViewControllers, FlowCoordinators, and TextMeshProUGUI components.
+</Aside>
+
+<Aside type="tip" title="Quest Equivalent">
+Quest-BSML: `BSML::Helpers::CreateViewController<T>()`, `CreateFlowCoordinator<T>()`, `BSML::Lite::CreateText(...)`.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `BasicUIAudioManager` | `static` `BasicUIAudioManager` | get |  |
+| `DiContainer` | `static` `DiContainer` | get / set |  |
+| `HoverHintController` | `static` `HoverHintController` | get |  |
+| `MainFlowCoordinator` | `static` `MainFlowCoordinator` | get |  |
+| `MainTextFont` | `static` `TMP_FontAsset` | get | Gets the main font used by the game for UI text. |
+| `PhysicsRaycasterWithCache` | `static` `PhysicsRaycasterWithCache` | get |  |
+| `PlatformHelper` | `static` `IVRPlatformHelper` | get |  |
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `TMP_FontAsset CreateFixedUIFontClone(TMP_FontAsset font)` | `public static` | Creates a clone of the given font, with its material fixed to be a no-glow material suitable for use on UI elements. |
+| `TM0 CreateFlowCoordinator()` | `public static` |  |
+| `TMP_FontAsset CreateTMPFont(Font font, string nameOverride = default)` | `public static` | Creates a `TMP_FontAsset` from a Unity `Font`. |
+| `TextMeshProUGUI CreateText(RectTransform parent, string text, Vector2 anchoredPosition)` | `public static` | Creates a TextMeshProUGUI component. |
+| `TextMeshProUGUI CreateText(RectTransform parent, string text, Vector2 anchoredPosition, Vector2 sizeDelta)` | `public static` | Creates a TextMeshProUGUI component. |
+| `TM0 CreateText(RectTransform parent, string text, Vector2 anchoredPosition)` | `public static` | Creates a TextMeshProUGUI component. |
+| `TM0 CreateText(RectTransform parent, string text, Vector2 anchoredPosition, Vector2 sizeDelta)` | `public static` | Creates a TextMeshProUGUI component. |
+| `TM0 CreateViewController()` | `public static` |  |
+| `void DismissFlowCoordinator(FlowCoordinator current, FlowCoordinator flowCoordinator, Action finishedCallback = default, AnimationDirection animationDirection = default, bool immediately = default)` | `public static` |  |
+| `byte[] DownscaleImage(byte[] data, int width, int height, bool maintainAspectRatio = default)` | `public static` | Downscale the image in `data` to the specified size. This method uses `Drawing` (CPU) so it can be run on a non-main thread. |
+| `void PresentFlowCoordinator(FlowCoordinator current, FlowCoordinator flowCoordinator, Action finishedCallback = default, AnimationDirection animationDirection = default, bool immediately = default, bool replaceTopViewController = default)` | `public static` |  |
+| `void SetButtonBackground(Button button, Sprite background)` | `public static` |  |
+| `void SetButtonIcon(Button button, Sprite icon)` | `public static` |  |
+| `void SetButtonStates(Button button, Sprite normal, Sprite hover)` | `public static` |  |
+| `void SetButtonText(Button button, string text)` | `public static` |  |
+| `void SetButtonTextSize(Button button, float fontSize)` | `public static` |  |
+| `void SetImage(Image image, string location)` | `public static` | Sets an image or gif/apng from a resource path. |
+| `void SetImage(Image image, string location, bool loadingAnimation, ScaleOptions scaleOptions)` | `public static` | Sets an image or gif/apng from a resource path. |
+| `void SetImage(Image image, string location, bool loadingAnimation, ScaleOptions scaleOptions, Action callback)` | `public static` | Sets an image or gif/apng from a resource path. |
+| `Task SetImageAsync(Image image, string location, bool loadingAnimation = default, ScaleOptions scaleOptions = default)` | `public static` | Sets an image (PNG/JPEG/GIF/APNG/etc.) from a URL, local file, or resource path. |
+| `string SetName(TMP_FontAsset font, string name)` | `public static` | Sets the `name` of the font, recalculating its hash code as necessary. |
+| `void ToggleWordWrapping(Button button, bool enableWordWrapping)` | `public static` |  |
+

@@ -1,0 +1,51 @@
+---
+title: "IAvatarSystem"
+description: "Verified 1.40.8 API reference for BeatSaber.AvatarCore.IAvatarSystem (BeatSaber.AvatarCore.dll) and Quest bs-cordl (BeatSaber/AvatarCore/IAvatarSystem.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaber.AvatarCore.IAvatarSystem</code></div>
+  <div><strong>Kind</strong><code>interface</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.AvatarCore.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "BeatSaber/AvatarCore/IAvatarSystem.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::BeatSaber::AvatarCore::IAvatarSystem</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Avatar system factory (`InstantiateAvatar`, `GetMultiplayerAvatarsData`, `__GetRandomizedMultiplayerAvatarsData`). Passing `container: null` uses the adapter's own container.
+</Aside>
+
+**Implements:** `BeatSaber.AvatarCore.IAvatarSystemMetadata`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `isFallbackSystem` | `bool` | get |  |
+| `selectableByUser` | `bool` | get |  |
+| `selectionSortOrder` | `int` | get |  |
+| `supportedOptionalAvatarDataTypes` | `IReadOnlyCollection<uint>` | get |  |
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `Task<bool> CreateDefaultAvatarIfUserCreatedAvatarDoesNotExist()` | `public abstract` |  |
+| `void DeleteUserCreatedAvatar()` | `public abstract` |  |
+| `IOptionalAvatarDataProvider GetMultiplayerAvatarOptionalDataProvider()` | `public abstract` |  |
+| `Task<MultiplayerAvatarData> GetMultiplayerAvatarsData()` | `public abstract` |  |
+| `Task<Avatar> InstantiateAvatar(AvatarDisplayContext avatarDisplayContext, int levelOfDetail, DiContainer container = default)` | `public abstract` |  |
+| `Task<AvatarEditorFlowCoordinator> InstantiateAvatarEditorUI(DiContainer container = default)` | `public abstract` |  |
+| `Task<AvatarSelectionView> InstantiateAvatarSelectionView(DiContainer container = default)` | `public abstract` |  |
+| `Task<MultiplayerAvatarData> __GetRandomizedMultiplayerAvatarsData()` | `public abstract` |  |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "BeatSaber/AvatarCore/IAvatarSystem.hpp"
+```
+

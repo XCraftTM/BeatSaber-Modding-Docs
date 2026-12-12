@@ -1,0 +1,109 @@
+---
+title: "ColorScheme"
+description: "Verified 1.40.8 API reference for ColorScheme (Colors.dll) and Quest bs-cordl (GlobalNamespace/ColorScheme.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>ColorScheme</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Colors.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/ColorScheme.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::ColorScheme</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Saber, environment, boost, and obstacle color palette (`saberAColor`, `saberBColor`, `obstaclesColor`).
+</Aside>
+
+**Implements:** `IGameplayColorScheme`, `ILightshowColorScheme`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `colorSchemeId` | `string` | get |  |
+| `colorSchemeNameLocalizationKey` | `string` | get |  |
+| `environmentColor0` | `Color` | get |  |
+| `environmentColor0Boost` | `Color` | get |  |
+| `environmentColor1` | `Color` | get |  |
+| `environmentColor1Boost` | `Color` | get |  |
+| `environmentColorW` | `Color` | get |  |
+| `environmentColorWBoost` | `Color` | get |  |
+| `isEditable` | `bool` | get |  |
+| `nonLocalizedName` | `string` | get |  |
+| `obstaclesColor` | `Color` | get |  |
+| `overrideLights` | `bool` | get |  |
+| `overrideNotes` | `bool` | get |  |
+| `saberAColor` | `Color` | get |  |
+| `saberBColor` | `Color` | get |  |
+| `supportsEnvironmentColorBoost` | `bool` | get |  |
+| `useNonLocalizedName` | `bool` | get |  |
+
+## Constructors
+
+```csharp
+public ColorScheme(string colorSchemeId, string colorSchemeNameLocalizationKey, bool useNonLocalizedName, string nonLocalizedName, bool isEditable, bool overrideNotes, Color saberAColor, Color saberBColor, bool overrideLights, Color environmentColor0, Color environmentColor1, Color environmentColorW, bool supportsEnvironmentColorBoost, Color environmentColor0Boost, Color environmentColor1Boost, Color environmentColorWBoost, Color obstaclesColor);
+public ColorScheme(ColorScheme colorScheme, bool overrideNotes, Color saberAColor, Color saberBColor, bool overrideLights, Color environmentColor0, Color environmentColor1, Color environmentColorW, bool supportsEnvironmentColorBoost, Color environmentColor0Boost, Color environmentColor1Boost, Color environmentColorWBoost, Color obstaclesColor);
+public ColorScheme(ColorScheme colorScheme, ColorSchemeSO environmentColorScheme);
+public ColorScheme(ColorSchemeSO colorScheme);
+```
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_colorSchemeId` | `string` | `private` |
+| `_colorSchemeNameLocalizationKey` | `string` | `private` |
+| `_environmentColor0` | `Color` | `private` |
+| `_environmentColor0Boost` | `Color` | `private` |
+| `_environmentColor1` | `Color` | `private` |
+| `_environmentColor1Boost` | `Color` | `private` |
+| `_environmentColorW` | `Color` | `private` |
+| `_environmentColorWBoost` | `Color` | `private` |
+| `_isEditable` | `bool` | `private` |
+| `_nonLocalizedName` | `string` | `private` |
+| `_obstaclesColor` | `Color` | `private` |
+| `_overrideLights` | `bool` | `private` |
+| `_overrideNotes` | `bool` | `private` |
+| `_saberAColor` | `Color` | `private` |
+| `_saberBColor` | `Color` | `private` |
+| `_supportsEnvironmentColorBoost` | `bool` | `private` |
+| `_useNonLocalizedName` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/ColorScheme.hpp"
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_colorSchemeId` | `0x10` |
+| `_colorSchemeNameLocalizationKey` | `0x18` |
+| `_useNonLocalizedName` | `0x20` |
+| `_nonLocalizedName` | `0x28` |
+| `_isEditable` | `0x30` |
+| `_overrideNotes` | `0x31` |
+| `_saberAColor` | `0x34` |
+| `_saberBColor` | `0x44` |
+| `_obstaclesColor` | `0x54` |
+| `_overrideLights` | `0x64` |
+| `_environmentColor0` | `0x68` |
+| `_environmentColor1` | `0x78` |
+| `_environmentColorW` | `0x88` |
+| `_supportsEnvironmentColorBoost` | `0x98` |
+| `_environmentColor0Boost` | `0x9c` |
+| `_environmentColor1Boost` | `0xac` |
+| `_environmentColorWBoost` | `0xbc` |
+
+</details>
+

@@ -1,0 +1,625 @@
+---
+title: BSML Fundamentals (PC & Quest)
+description: Complete dual-platform guide to Beat Saber Markup Language (BSML) on PC (C#) and Quest-BSML (C++), including ViewControllers, data bindings, entry points, and BSML::Lite programmatic builders.
+---
+
+import { Aside, Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC BSML 1.40.8</span> <span class="badge-quest">Quest-BSML</span> <span class="badge-ver">Verified 1.40.8</span>
+
+**Beat Saber Markup Language (BSML)** is the standard XML-driven UI framework for Beat Saber mods on both PC (`BSML.dll`) and Meta Quest (`bsml` / `Quest-BSML`). Instead of manually instantiating Unity `GameObject` trees and cloning Beat Saber's internal UI prefabs, BSML parses declarative XML tags—such as `<vertical>`, `<horizontal>`, `<button>`, `<toggle-setting>`, and `<slider-setting>`—directly into Beat Saber's native `HMUI` and `TextMeshPro` widgets.
+
+For a complete auto-extracted list of all 40 XML tags and 172 attribute handlers, see the [Complete BSML Tags & Attributes Reference](/BeatSaber-Modding-Docs/bsml/tags-reference/).
+
+## How BSML Works on PC vs Quest
+
+Although PC BSML and Quest-BSML share nearly identical XML tag syntax, their **host binding mechanisms** and **registration APIs** reflect C# reflection vs C++ IL2CPP codegen:
+
+```mermaid
+flowchart LR
+    XML["BSML XML Template"] --> PC_Parser["PC: BSMLParser.Instance.Parse"]
+    XML --> Q_Parser["Quest: BSML::parse_and_construct"]
+    PC_Parser --> PC_Bind["C# Attributes: UIValue / UIAction / UIComponent"]
+    Q_Parser --> Q_Bind["Quest: Codegen Fields or Tag Lookups + BSML::Lite"]
+    PC_Bind --> HMUI["Native Beat Saber HMUI + Unity LayoutGroups"]
+    Q_Bind --> HMUI
+```
+
+| Concept | PC (`BSML.dll` / C#) | Quest (`Quest-BSML` / C++20) |
+| --- | --- | --- |
+| **Base ViewController** | Inherit [`BSMLAutomaticViewController`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-viewcontrollers-bsmlautomaticviewcontroller/) + `[ViewDefinition("...")]` | `DECLARE_CLASS_CODEGEN(..., HMUI::ViewController)` + `DEFINE_TYPE(...)` |
+| **Manual XML Parsing** | [`BSMLParser.Instance.Parse(xml, parentGo, host)`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-bsmlparser/) | `BSML::parse_and_construct(xml, parentTransform, host)` |
+| **Two-Way Data Binding** | `[UIValue("key")]`, `[UIAction("key")]`, `NotifyPropertyChanged()` | `DECLARE_INSTANCE_FIELD` / `DECLARE_BSML_PROPERTY` or tagged `GetObjectsWithTag(...)` + programmatic widgets |
+| **Component Lookup** | `[UIComponent("id")]`, `[UIObject("id")]`, `[UIParams]` | `DECLARE_INSTANCE_FIELD` with `id="..."` or `parser->parserParams->GetObjectsWithTag("tag")` |
+| **Main Menu Entry** | [`MenuButtons.Instance.RegisterButton(...)`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-menubuttons-menubuttons/) | `BSML::Register::RegisterMainMenu<T>(...)` or `RegisterMenuButton(...)` |
+| **Mod Settings Entry** | [`BSMLSettings.Instance.AddSettingsMenu(...)`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-settings-bsmlsettings/) | `BSML::Register::RegisterSettingsMenu<T>(...)` |
+| **Gameplay Setup Tab** | [`GameplaySetup.Instance.AddTab(...)`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-gameplaysetup-gameplaysetup/) | `BSML::Register::RegisterGameplaySetupTab<T>(...)` |
+| **Programmatic UI** | `BeatSaberUI` helpers + BSML parsing | `BSML::Lite` (`CreateUIButton`, `CreateToggle`, `CreateSliderSetting`, `CreateDropdown`, `CreateStringSetting`, `CreateText`) |
+
+<Aside type="tip" title="Hybrid Pattern on Quest">
+On Quest, mixing **BSML XML for static layout shells** (cards, headers, button bars) with **`BSML::Lite` for interactive settings rows** (toggles, sliders, dropdowns, string inputs) is often far faster to iterate on and less error-prone than declaring dozens of IL2CPP codegen properties. Both approaches are fully supported and can live side-by-side inside the same `HMUI::ViewController`.
+</Aside>
+
+---
+
+## PC BSML Core Concepts (C#)
+
+### 1. Embedded `.bsml` Resources and `[ViewDefinition]`
+
+On PC, your `.bsml` files are normally compiled into the mod DLL as **Embedded Resources** in your `.csproj`:
+
+```xml
+<ItemGroup>
+  <EmbeddedResource Include="UI\ExampleView.bsml" />
+</ItemGroup>
+```
+
+Point a [`BSMLAutomaticViewController`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-viewcontrollers-bsmlautomaticviewcontroller/) to that resource using `[ViewDefinition]` (the logical resource name is `<DefaultNamespace>.<FolderPath>.<FileName>`). During development, add `[HotReload]` so saving the `.bsml` file on disk immediately re-parses the screen live in VR without restarting Beat Saber:
+
+```csharp
+using BeatSaberMarkupLanguage.Attributes;
+using BeatSaberMarkupLanguage.ViewControllers;
+
+[ViewDefinition("MyMod.UI.ExampleView.bsml")]
+[HotReload(RelativePathToLayout = @"ExampleView.bsml")]
+internal sealed class ExampleViewController : BSMLAutomaticViewController
+{
+    // BSML automatically parses the XML inside base.DidActivate on firstActivation.
+}
+```
+
+<Aside type="caution" title="Always Call base.DidActivate First">
+When overriding `DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` on a `BSMLAutomaticViewController`, call `base.DidActivate(...)` **before** accessing any `[UIComponent]` or `[UIParams]` fields. BSML parses the XML and populates those fields inside `base.DidActivate`.
+</Aside>
+
+### 2. Binding Attributes (`[UIValue]`, `[UIAction]`, `[UIComponent]`, `[UIParams]`)
+
+BSML binds XML attributes to members of the `host` object (which is `this` for a `BSMLAutomaticViewController`):
+
+- **`[UIValue("key")]`** binds a C# property or field to XML attributes like `text="~key"`, `value="key"`, `active="~key"`, or `options="key"`.
+  - Prefix with `~` (`text="~status-line"`) when you want BSML to **subscribe to `INotifyPropertyChanged`** and update the UI automatically when you call `NotifyPropertyChanged(nameof(StatusLine))` (or `NotifyPropertyChanged()` with `[CallerMemberName]`).
+  - Without `~`, the value is read once at parse time—except setting tags (`<toggle-setting>`, `<slider-setting>`, etc.) when `bind-value="true"` is set.
+- **`[UIAction("key")]`** binds a method to events such as `on-click="save-clicked"`, `on-change="volume-changed"`, `formatter="format-percent"`, or `select-cell="row-selected"`.
+- **`[UIComponent("id")]`** injects the primary Unity/HMUI component from an element with `id="id"` (for example, `TextMeshProUGUI`, `Button`, `ImageView`, or `CustomListTableData`). Use `[UIObject("id")]` to inject the raw `GameObject` instead.
+- **`[UIParams]`** injects the `BSMLParserParams` instance so you can emit custom BSML parser events (`_parserParams.EmitEvent("open-modal")`, `_parserParams.EmitEvent("cancel")`).
+
+### 3. Manual Parsing with `BSMLParser.Instance.Parse`
+
+When you are attaching BSML to an existing native `ViewController`, a `FloatingScreen`, or a plain `GameObject` rather than a `BSMLAutomaticViewController`, parse it directly with [`BSMLParser`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-bsmlparser/):
+
+```csharp
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using BeatSaberMarkupLanguage;
+using BeatSaberMarkupLanguage.Attributes;
+using BeatSaberMarkupLanguage.Parser;
+using UnityEngine;
+
+internal sealed class OverlayHost : INotifyPropertyChanged
+{
+    private string _label = "Ready";
+    private BSMLParserParams? _parserParams;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    [UIValue("label")]
+    public string Label
+    {
+        get => _label;
+        set
+        {
+            _label = value;
+            NotifyPropertyChanged();
+        }
+    }
+
+    public void AttachTo(GameObject parent)
+    {
+        string xml = Utilities.GetResourceContent(
+            typeof(OverlayHost).Assembly,
+            "MyMod.UI.Overlay.bsml");
+
+        _parserParams = BSMLParser.Instance.Parse(xml, parent, this);
+    }
+
+    private void NotifyPropertyChanged([CallerMemberName] string? propertyName = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+}
+```
+
+### 4. Registering UI Entry Points on PC
+
+BSML exposes three standard Zenject-backed singletons (or injectable services in SiraUtil `Location.Menu`):
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+using System;
+using BeatSaberMarkupLanguage.GameplaySetup;
+using BeatSaberMarkupLanguage.MenuButtons;
+using BeatSaberMarkupLanguage.Settings;
+using Zenject;
+
+internal sealed class MyMenuEntryPoints : IInitializable, IDisposable
+{
+    private readonly MainFlowCoordinator _mainFlow;
+    private readonly MyFlowCoordinator _myFlow;
+    private readonly MyGameplayTabHost _tabHost;
+    private readonly MySettingsHost _settingsHost;
+    private MenuButton? _menuButton;
+
+    public MyMenuEntryPoints(
+        MainFlowCoordinator mainFlow,
+        MyFlowCoordinator myFlow,
+        MyGameplayTabHost tabHost,
+        MySettingsHost settingsHost)
+    {
+        _mainFlow = mainFlow;
+        _myFlow = myFlow;
+        _tabHost = tabHost;
+        _settingsHost = settingsHost;
+    }
+
+    public void Initialize()
+    {
+        // 1. Left-hand "Mods" menu button on Main Menu
+        _menuButton = new MenuButton("My Mod", "Open My Mod dashboard", () =>
+            _mainFlow.PresentFlowCoordinator(_myFlow));
+        MenuButtons.Instance.RegisterButton(_menuButton);
+
+        // 2. Tab inside Gameplay Setup -> Mods (left screen in Solo/Party/MP)
+        GameplaySetup.Instance.AddTab(
+            "My Mod",
+            "MyMod.UI.GameplayTab.bsml",
+            _tabHost,
+            MenuType.All);
+
+        // 3. Page inside Options -> Mod Settings
+        BSMLSettings.Instance.AddSettingsMenu(
+            "My Mod",
+            "MyMod.UI.Settings.bsml",
+            _settingsHost);
+    }
+
+    public void Dispose()
+    {
+        if (_menuButton != null)
+        {
+            MenuButtons.Instance.UnregisterButton(_menuButton);
+        }
+
+        GameplaySetup.Instance.RemoveTab("My Mod");
+        BSMLSettings.Instance.RemoveSettingsMenu(_settingsHost);
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "bsml/shared/BSML.hpp"
+#include "bsml/shared/BSML/GameplaySetup/MenuType.hpp"
+#include "custom-types/shared/register.hpp"
+
+#include "MyFlowCoordinator.hpp"
+#include "MySettingsViewController.hpp"
+#include "MyGameplayTab.hpp"
+
+// Call once during late_load() AFTER custom_types::Register::AutoRegister()!
+void registerQuestUi() {
+    BSML::Init();
+
+    // 1a. Left-hand Main Menu button opening a custom FlowCoordinator
+    BSML::Register::RegisterMainMenu<MyMod::MyFlowCoordinator*>(
+        "My Mod",
+        "Open My Mod dashboard");
+
+    // 1b. Or open a single ViewController directly (BSML wraps it in a FlowCoordinator)
+    // BSML::Register::RegisterMainMenu<MyMod::MySettingsViewController*>(
+    //     "My Mod Settings", "My Mod", "Configure My Mod");
+
+    // 2. Tab inside Gameplay Setup -> Mods (MonoBehaviour with void DidActivate(bool))
+    BSML::Register::RegisterGameplaySetupTab<MyMod::MyGameplayTab*>(
+        "My Mod",
+        BSML::MenuType::All);
+
+    // 3. Page inside Options -> Mod Settings
+    BSML::Register::RegisterSettingsMenu<MyMod::MySettingsViewController*>(
+        "My Mod",
+        /*enableExtraButtons=*/false);
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Quest BSML & `BSML::Lite` Core Concepts (C++)
+
+### 1. Defining a Custom `ViewController` with `custom-types`
+
+On Quest, every `HMUI::ViewController` or `HMUI::FlowCoordinator` subclass must be registered with IL2CPP using `DECLARE_CLASS_CODEGEN` (in your header) and `DEFINE_TYPE` (in your `.cpp`), followed by `custom_types::Register::AutoRegister()` during `late_load()`.
+
+Key macros you will use constantly:
+- `DECLARE_CLASS_CODEGEN(Namespace, ClassName, BaseClass)` — declares a managed IL2CPP subclass.
+- `DECLARE_OVERRIDE_METHOD_MATCH(Ret, Name, &Base::Method, ...)` — overrides a virtual method like `HMUI::ViewController::DidActivate` with compile-time signature verification.
+- `DECLARE_INSTANCE_FIELD(Type, fieldName)` — adds a GC-tracked IL2CPP field (visible to BSML `id="..."` bindings when exposed or used for cached Unity components).
+- `DECLARE_INSTANCE_METHOD(Ret, Name, ...)` — exposes a method callable by IL2CPP reflection (including BSML `on-click="..."` or `BSML_PROPERTY` getters/setters).
+
+### 2. Parsing XML with `BSML::parse_and_construct`
+
+`BSML::parse_and_construct(xmlStringView, parentTransform, hostObject)` returns `std::shared_ptr<BSML::BSMLParser>`. You have two clean ways to wire up controls:
+
+1. **Host-bound (like PC):** pass `this` as `host` and declare matching `DECLARE_INSTANCE_FIELD` / `DECLARE_INSTANCE_METHOD` members on your `DECLARE_CLASS_CODEGEN` class.
+2. **Tag-bound (zero codegen boilerplate):** put `tags='my-btn'` on XML elements, pass `nullptr` as `host`, and fetch the `GameObject*` via `parser->parserParams->GetObjectsWithTag("my-btn")`, then attach C++ lambdas via `custom_types::MakeDelegate<UnityEngine::Events::UnityAction*>`.
+
+### 3. Programmatic UI with `BSML::Lite`
+
+Quest-BSML ships `BSML::Lite` (`#include "bsml/shared/BSML-Lite.hpp"`), which provides concise, type-safe C++ factory functions for native Beat Saber widgets. All creation helpers accept a `TransformWrapper` (which implicitly accepts `Transform*`, `GameObject*`, or any `Component*` like `HMUI::ViewController*`):
+
+| `BSML::Lite` Function | Return Type | Typical Signature |
+| --- | --- | --- |
+| `CreateText` | `HMUI::CurvedTextMeshPro*` | `CreateText(parent, "Hello", fontSize, anchoredPos, sizeDelta)` |
+| `CreateUIButton` | `UnityEngine::UI::Button*` | `CreateUIButton(parent, "Click Me", []() { ... })` |
+| `CreateToggle` | `BSML::ToggleSetting*` | `CreateToggle(parent, "Enable Feature", initialBool, [](bool v) { ... })` |
+| `CreateSliderSetting` | `BSML::SliderSetting*` | `CreateSliderSetting(parent, "Volume", increment, current, min, max, applyTimeSec, [](float v) { ... })` |
+| `CreateDropdown` | `BSML::DropdownListSetting*` | `CreateDropdown(parent, "Mode", currentStr, optionsSpan, [](StringW v) { ... })` |
+| `CreateStringSetting` | `HMUI::InputFieldView*` | `CreateStringSetting(parent, "Host", currentStr, [](StringW v) { ... })` |
+| `CreateIncrementSetting` | `BSML::IncrementSetting*` | `CreateIncrementSetting(parent, "Delay", decimals, step, current, min, max, [](float v) { ... })` |
+| `CreateScrollView` | `UnityEngine::GameObject*` | `CreateScrollView(parent)` (returns the inner `Content` GameObject!) |
+
+<Aside type="caution" title="Quest Slider applyValueTime Default">
+In `BSML::Lite::CreateSliderSetting`, the shorthand overload without `applyValueTime` defaults to **`1.0f` second**—meaning your `onValueChange` callback does not fire until 1 second after the player stops dragging! Pass `0.05f` or `0.1f` explicitly for responsive live-preview sliders (like volume or HUD offset controls).
+</Aside>
+
+---
+
+## Complete Working `ViewController` Example (PC & Quest)
+
+Below is a complete, production-ready settings `ViewController` featuring a live status banner, toggle, slider with custom formatter, dropdown, string input, and action button on both PC and Quest.
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+**1. `UI/ExampleSettingsView.bsml` (EmbeddedResource)**
+
+```xml
+<vertical xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'
+          xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'
+          child-control-height='true' child-expand-height='false' child-align='UpperCenter'
+          spacing='2' pad='2' pref-width='110'>
+
+  <!-- Translucent dark status card -->
+  <vertical bg='round-rect-panel' bg-color='#000000B0' pad='3' spacing='0.6'
+            pref-width='104' vertical-fit='PreferredSize'
+            child-control-width='true' child-expand-width='true'
+            child-control-height='true' child-expand-height='false'>
+    <text text='Example Mod Settings' font-size='4.5' color='#00E5FF' align='Center' />
+    <text text='~status-text' font-size='3.2' align='Center' rich-text='true' />
+  </vertical>
+
+  <!-- Scrollable settings body -->
+  <horizontal bg='round-rect-panel' bg-color='#00000088' pad='1' pref-width='104' pref-height='46'>
+    <settings-scroll-view pref-width='102' pref-height='44'>
+      <toggle-setting text='Enable Feature' value='feature-enabled'
+                      apply-on-change='true' bind-value='true'
+                      hover-hint='Toggle the mod feature immediately' />
+
+      <slider-setting text='Effect Volume' value='volume-percent'
+                      min='0' max='100' increment='5' integer-only='true'
+                      formatter='format-percent' apply-on-change='true' bind-value='true' />
+
+      <dropdown-list-setting text='Preset Mode' value='selected-mode'
+                             options='mode-options' apply-on-change='true' bind-value='true' />
+
+      <string-setting text='Server Host' value='server-host'
+                      apply-on-change='true' bind-value='true' />
+    </settings-scroll-view>
+  </horizontal>
+
+  <!-- Action row -->
+  <horizontal spacing='3' child-expand-width='false' child-align='MiddleCenter' pref-height='9'>
+    <primary-button text='Reset Defaults' on-click='reset-defaults' pref-width='36' pref-height='8' />
+    <button text='Test Connection' on-click='test-clicked' pref-width='36' pref-height='8' />
+  </horizontal>
+</vertical>
+```
+
+**2. `UI/ExampleSettingsViewController.cs`**
+
+```csharp
+#nullable enable
+using System.Collections.Generic;
+using BeatSaberMarkupLanguage.Attributes;
+using BeatSaberMarkupLanguage.Parser;
+using BeatSaberMarkupLanguage.ViewControllers;
+using TMPro;
+using Zenject;
+
+namespace MyMod.UI
+{
+    [ViewDefinition("MyMod.UI.ExampleSettingsView.bsml")]
+    [HotReload(RelativePathToLayout = @"ExampleSettingsView.bsml")]
+    internal sealed class ExampleSettingsViewController : BSMLAutomaticViewController
+    {
+        private MyConfig _config = null!;
+
+        [UIParams]
+        private readonly BSMLParserParams _parserParams = null!;
+
+        [Inject]
+        public void Construct(MyConfig config)
+        {
+            _config = config;
+        }
+
+        [UIValue("status-text")]
+        public string StatusText => _config.Enabled
+            ? $"<color=#7CFC8A>Active</color> · {_config.Mode} · {_config.VolumePercent}%"
+            : "<color=#FF6B6B>Disabled</color>";
+
+        [UIValue("feature-enabled")]
+        public bool FeatureEnabled
+        {
+            get => _config.Enabled;
+            set
+            {
+                _config.Enabled = value;
+                NotifyPropertyChanged();
+                NotifyPropertyChanged(nameof(StatusText));
+            }
+        }
+
+        [UIValue("volume-percent")]
+        public int VolumePercent
+        {
+            get => _config.VolumePercent;
+            set
+            {
+                _config.VolumePercent = value;
+                NotifyPropertyChanged();
+                NotifyPropertyChanged(nameof(StatusText));
+            }
+        }
+
+        [UIValue("mode-options")]
+        public List<object> ModeOptions { get; } = new List<object> { "Balanced", "Low Latency", "High Quality" };
+
+        [UIValue("selected-mode")]
+        public string SelectedMode
+        {
+            get => _config.Mode;
+            set
+            {
+                _config.Mode = value;
+                NotifyPropertyChanged();
+                NotifyPropertyChanged(nameof(StatusText));
+            }
+        }
+
+        [UIValue("server-host")]
+        public string ServerHost
+        {
+            get => _config.ServerHost;
+            set
+            {
+                _config.ServerHost = (value ?? string.Empty).Trim();
+                NotifyPropertyChanged();
+            }
+        }
+
+        [UIAction("format-percent")]
+        private string FormatPercent(int value) => value == 0 ? "Muted" : $"{value}%";
+
+        [UIAction("reset-defaults")]
+        private void OnResetDefaults()
+        {
+            _config.Enabled = true;
+            _config.VolumePercent = 80;
+            _config.Mode = "Balanced";
+            _config.ServerHost = "example.com";
+            RefreshAllBindings();
+        }
+
+        [UIAction("test-clicked")]
+        private void OnTestClicked()
+        {
+            // Trigger a custom action or open a modal via _parserParams.EmitEvent(...)
+            NotifyPropertyChanged(nameof(StatusText));
+        }
+
+        protected override void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)
+        {
+            // IMPORTANT: Call base first so BSML parses the XML and populates bindings.
+            base.DidActivate(firstActivation, addedToHierarchy, screenSystemEnabling);
+            RefreshAllBindings();
+        }
+
+        private void RefreshAllBindings()
+        {
+            NotifyPropertyChanged(nameof(StatusText));
+            NotifyPropertyChanged(nameof(FeatureEnabled));
+            NotifyPropertyChanged(nameof(VolumePercent));
+            NotifyPropertyChanged(nameof(SelectedMode));
+            NotifyPropertyChanged(nameof(ServerHost));
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+**1. `include/ExampleSettingsViewController.hpp`**
+
+```cpp
+#pragma once
+
+#include "HMUI/ViewController.hpp"
+#include "HMUI/CurvedTextMeshPro.hpp"
+#include "bsml/shared/BSML/Components/Settings/ToggleSetting.hpp"
+#include "bsml/shared/BSML/Components/Settings/SliderSetting.hpp"
+#include "bsml/shared/BSML/Components/Settings/DropdownListSetting.hpp"
+#include "custom-types/shared/macros.hpp"
+
+DECLARE_CLASS_CODEGEN(MyMod, ExampleSettingsViewController, HMUI::ViewController) {
+    DECLARE_INSTANCE_FIELD(HMUI::CurvedTextMeshPro*, statusText);
+    DECLARE_INSTANCE_FIELD(BSML::ToggleSetting*, enabledToggle);
+    DECLARE_INSTANCE_FIELD(BSML::SliderSetting*, volumeSlider);
+    DECLARE_INSTANCE_FIELD(BSML::DropdownListSetting*, modeDropdown);
+
+    DECLARE_OVERRIDE_METHOD_MATCH(void, DidActivate, &HMUI::ViewController::DidActivate,
+                                  bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling);
+    DECLARE_INSTANCE_METHOD(void, RefreshStatus);
+};
+```
+
+**2. `src/ExampleSettingsViewController.cpp`**
+
+```cpp
+#include "ExampleSettingsViewController.hpp"
+
+#include <array>
+#include <string>
+#include <string_view>
+
+#include "UnityEngine/RectTransform.hpp"
+#include "UnityEngine/UI/ContentSizeFitter.hpp"
+#include "UnityEngine/UI/LayoutElement.hpp"
+#include "UnityEngine/UI/VerticalLayoutGroup.hpp"
+#include "bsml/shared/BSML.hpp"
+#include "bsml/shared/BSML-Lite.hpp"
+
+DEFINE_TYPE(MyMod, ExampleSettingsViewController);
+
+namespace {
+struct ModConfig {
+    bool enabled = true;
+    int volumePercent = 80;
+    std::string mode = "Balanced";
+    std::string serverHost = "example.com";
+} gConfig;
+
+constexpr std::string_view kShellBsml = R"xml(
+<vertical child-control-height='true' child-expand-height='false' child-align='UpperCenter'
+          spacing='2' pad='2' pref-width='110'>
+  <vertical bg='round-rect-panel' background-color='#000000' background-alpha='0.60'
+            pad='3' spacing='0.6' pref-width='104' vertical-fit='PreferredSize'
+            child-control-height='true' child-expand-height='false'>
+    <text text='Example Mod Settings' font-size='4.5' color='#00E5FF' align='Center' />
+    <text tags='status-line' text='Loading...' font-size='3.2' align='Center' rich-text='true' />
+  </vertical>
+
+  <!-- Bounded container for BSML::Lite scroll content -->
+  <vertical tags='scroll-host' bg='round-rect-panel' background-color='#000000' background-alpha='0.52'
+            pref-width='104' pref-height='46' />
+
+  <horizontal tags='action-row' spacing='3' child-expand-width='false'
+              child-align='MiddleCenter' pref-height='9' />
+</vertical>
+)xml";
+
+void fixRowHeight(UnityEngine::Component* widget, UnityEngine::Transform* listContent, float h = 7.6f) {
+    auto row = widget->get_transform();
+    while (row && row->get_parent() && row->get_parent().ptr() != listContent) {
+        row = row->get_parent();
+    }
+    if (!row) return;
+    auto* go = row->get_gameObject();
+    auto* le = go->GetComponent<UnityEngine::UI::LayoutElement*>();
+    if (!le) le = go->AddComponent<UnityEngine::UI::LayoutElement*>();
+    le->set_minHeight(h);
+    le->set_preferredHeight(h);
+    le->set_flexibleHeight(0.0f);
+}
+}  // namespace
+
+void MyMod::ExampleSettingsViewController::DidActivate(
+    bool firstActivation, bool /*addedToHierarchy*/, bool /*screenSystemEnabling*/) {
+    if (firstActivation) {
+        auto parser = BSML::parse_and_construct(kShellBsml, this->get_transform(), this);
+
+        // Grab tagged placeholders from the parsed XML
+        if (const auto& objs = parser->parserParams->GetObjectsWithTag("status-line"); !objs.empty()) {
+            statusText = objs.front()->GetComponent<HMUI::CurvedTextMeshPro*>();
+        }
+
+        if (const auto& hosts = parser->parserParams->GetObjectsWithTag("scroll-host"); !hosts.empty()) {
+            auto* scrollContent = BSML::Lite::CreateScrollView(hosts.front()->get_transform());
+            auto* contentTr = scrollContent->get_transform();
+
+            // Add BSML::Lite settings rows inside the scrollable container
+            enabledToggle = BSML::Lite::CreateToggle(contentTr, "Enable Feature", gConfig.enabled, [this](bool v) {
+                gConfig.enabled = v;
+                RefreshStatus();
+            });
+            fixRowHeight(enabledToggle, contentTr);
+
+            volumeSlider = BSML::Lite::CreateSliderSetting(
+                contentTr, "Effect Volume", 5.0f, static_cast<float>(gConfig.volumePercent),
+                0.0f, 100.0f, 0.1f, [this](float v) {
+                    gConfig.volumePercent = static_cast<int>(v + 0.5f);
+                    RefreshStatus();
+                });
+            fixRowHeight(volumeSlider, contentTr);
+
+            static constexpr std::array<std::string_view, 3> kModes = {"Balanced", "Low Latency", "High Quality"};
+            modeDropdown = BSML::Lite::CreateDropdown(contentTr, "Preset Mode", gConfig.mode, kModes, [this](StringW v) {
+                gConfig.mode = static_cast<std::string>(v);
+                RefreshStatus();
+            });
+            fixRowHeight(modeDropdown, contentTr);
+
+            auto* hostInput = BSML::Lite::CreateStringSetting(contentTr, "Server Host", gConfig.serverHost, [](StringW v) {
+                gConfig.serverHost = static_cast<std::string>(v);
+            });
+            fixRowHeight(hostInput, contentTr);
+        }
+
+        if (const auto& rows = parser->parserParams->GetObjectsWithTag("action-row"); !rows.empty()) {
+            BSML::Lite::CreateUIButton(rows.front()->get_transform(), "Reset Defaults", [this]() {
+                gConfig = ModConfig{};
+                if (enabledToggle) enabledToggle->set_Value(gConfig.enabled);
+                if (volumeSlider) volumeSlider->set_Value(static_cast<float>(gConfig.volumePercent));
+                RefreshStatus();
+            });
+        }
+    }
+
+    RefreshStatus();
+}
+
+void MyMod::ExampleSettingsViewController::RefreshStatus() {
+    if (!statusText) return;
+    if (gConfig.enabled) {
+        statusText->set_text("<color=#7CFC8A>Active</color> · " + gConfig.mode +
+                             " · " + std::to_string(gConfig.volumePercent) + "%");
+    } else {
+        statusText->set_text("<color=#FF6B6B>Disabled</color>");
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Lifecycle & Cleanup Checklist
+
+<Steps>
+1. **Only construct UI once on `firstActivation`:** Both PC (`BSMLAutomaticViewController`) and Quest (`HMUI::ViewController`) call `DidActivate` every time the screen becomes visible again. Always guard XML parsing and `BSML::Lite` creation behind `if (firstActivation)`, while refreshing dynamic labels/values outside the `if`.
+2. **Subscribe in `DidActivate`, unsubscribe in `DidDeactivate`:** Never leave C# events or Quest `System::Action` delegates subscribed while a view is inactive or after a soft restart.
+3. **Never touch UI from background threads:** Always marshal `NotifyPropertyChanged(...)` or `BSML::Lite` updates onto Unity's main thread (see [Async, Tasks & Main-Thread Scheduling](/BeatSaber-Modding-Docs/core/async-and-threading/)).
+4. **Reset cached `SafePtrUnity<T>` handles on Quest soft restart:** Subscribe to `BSML::Events::onGameDidRestart` and null out every cached `ViewController`, `TextMeshProUGUI`, and `Button` handle before Beat Saber tears down the scene.
+</Steps>
+
+## Related Reference Pages
+
+- [Layout System & Sizing Pitfalls](/BeatSaber-Modding-Docs/bsml/layouts-and-pitfalls/)
+- [Complete BSML Tags & Attributes Reference](/BeatSaber-Modding-Docs/bsml/tags-reference/)
+- [Floating Screens & World-Space HUDs](/BeatSaber-Modding-Docs/bsml/floating-screens/)
+- [API: `BSMLAutomaticViewController`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-viewcontrollers-bsmlautomaticviewcontroller/) · [`BSMLParser`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-bsmlparser/) · [`MenuButtons`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-menubuttons-menubuttons/) · [`GameplaySetup`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-gameplaysetup-gameplaysetup/) · [`BSMLSettings`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-settings-bsmlsettings/)

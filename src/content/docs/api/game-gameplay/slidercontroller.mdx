@@ -1,0 +1,142 @@
+---
+title: "SliderController"
+description: "Verified 1.40.8 API reference for SliderController (Main.dll) and Quest bs-cordl (GlobalNamespace/SliderController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SliderController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>SliderControllerBase</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/SliderController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::SliderController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Arc/Chain slider controller during gameplay.
+</Aside>
+
+**Implements:** `IBeatmapObjectController`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `closeSmoothedSaberInteractionPos` | `FixedUpdateVector3SmoothValue` | get |  |
+| `initColor` | `Color` | get |  |
+| `jumpOffsetY` | `float` | get |  |
+| `lengthType` | `LengthType` | get |  |
+| `randomValue` | `float` | get |  |
+| `saberInteractionParam` | `float` | get |  |
+| `sliderData` | `SliderData` | get |  |
+| `sliderDidDissolveEvent` | `ILazyCopyHashSet<ISliderDidDissolveEvent>` | get |  |
+| `sliderDidFinishJumpEvent` | `ILazyCopyHashSet<ISliderDidFinishJumpEvent>` | get |  |
+| `sliderDidStartDissolvingEvent` | `ILazyCopyHashSet<ISliderDidStartDissolvingEvent>` | get |  |
+| `sliderDuration` | `float` | get |  |
+| `sliderHeadDidMovePastCutMark` | `ILazyCopyHashSet<ISliderHeadDidMovePastCutMarkEvent>` | get |  |
+| `sliderIntensityEffect` | `SliderIntensityEffect` | get |  |
+| `sliderMeshController` | `SliderMeshController` | get |  |
+| `sliderMovement` | `SliderMovement` | get |  |
+| `sliderSpawnData` | `SliderSpawnData` | get |  |
+| `sliderTailDidMovePastCutMark` | `ILazyCopyHashSet<ISliderTailDidMovePastCutMarkEvent>` | get |  |
+| `zDistanceBetweenNotes` | `float` | get |  |
+
+## Constructors
+
+```csharp
+public SliderController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Dissolve(float duration)` | `public virtual` |  |
+| `Vector3 GetSaberInteractionPoint(Saber saber)` | `public static` |  |
+| `void Hide(bool hide)` | `public virtual` |  |
+| `void Init(LengthType lengthType, SliderData sliderData, ref SliderSpawnData sliderSpawnData, float noteUniformScale, float randomValue)` | `public` |  |
+| `void ManualUpdate()` | `public` |  |
+| `void Pause(bool pause)` | `public virtual` |  |
+| `void Awake()` | `protected` |  |
+| `void FixedUpdate()` | `protected` |  |
+| `void OnDestroy()` | `protected` |  |
+| `void Start()` | `protected` |  |
+| `void Update()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_attractingSaber` | `bool` | `private` |
+| `_beatmapObjectManager` | `BeatmapObjectManager` | `private` |
+| `_closeInteractionSaberPosSmoothParam` | `float` | `private` |
+| `_closeSmoothedSaberInteractionPos` | `FixedUpdateVector3SmoothValue` | `private` |
+| `_colorManager` | `ColorManager` | `private` |
+| `_initColor` | `Color` | `private` |
+| `_jumpOffsetY` | `float` | `private` |
+| `_jumpOffsetYProvider` | `IJumpOffsetYProvider` | `private` |
+| `_lengthType` | `LengthType` | `private` |
+| `_randomValue` | `float` | `private` |
+| `_saber` | `Saber` | `private` |
+| `_saberManager` | `SaberManager` | `private` |
+| `_sliderData` | `SliderData` | `private` |
+| `_sliderDidDissolve` | `LazyCopyHashSet<ISliderDidDissolveEvent>` | `private` |
+| `_sliderDidFinishMovement` | `LazyCopyHashSet<ISliderDidFinishJumpEvent>` | `private` |
+| `_sliderDidStartDissolving` | `LazyCopyHashSet<ISliderDidStartDissolvingEvent>` | `private` |
+| `_sliderDuration` | `float` | `private` |
+| `_sliderHeadDidMovePastCutMark` | `LazyCopyHashSet<ISliderHeadDidMovePastCutMarkEvent>` | `private` |
+| `_sliderIntensityEffect` | `SliderIntensityEffect` | `protected` |
+| `_sliderMeshController` | `SliderMeshController` | `private` |
+| `_sliderMovement` | `SliderMovement` | `private` |
+| `_sliderSpawnData` | `SliderSpawnData` | `private` |
+| `_sliderTailDidMovePastCutMark` | `LazyCopyHashSet<ISliderTailDidMovePastCutMarkEvent>` | `private` |
+| `_variableMovementDataProvider` | `IVariableMovementDataProvider` | `private` |
+| `_zDistanceBetweenNotes` | `float` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/SliderController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_SliderController_Awake, &::GlobalNamespace::SliderController::Awake, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_sliderIntensityEffect` | `0x38` |
+| `_sliderMeshController` | `0x40` |
+| `_sliderMovement` | `0x48` |
+| `_closeInteractionSaberPosSmoothParam` | `0x50` |
+| `_colorManager` | `0x58` |
+| `_beatmapObjectManager` | `0x60` |
+| `_saberManager` | `0x68` |
+| `_variableMovementDataProvider` | `0x70` |
+| `_jumpOffsetYProvider` | `0x78` |
+| `_sliderDidFinishMovement` | `0x80` |
+| `_sliderDidStartDissolving` | `0x88` |
+| `_sliderDidDissolve` | `0x90` |
+| `_sliderHeadDidMovePastCutMark` | `0x98` |
+| `_sliderTailDidMovePastCutMark` | `0xa0` |
+| `_lengthType` | `0xa8` |
+| `_sliderData` | `0xb0` |
+| `_sliderSpawnData` | `0xb8` |
+| `_saber` | `0xd8` |
+| `_sliderDuration` | `0xe0` |
+| `_initColor` | `0xe4` |
+| `_attractingSaber` | `0xf4` |
+| `_randomValue` | `0xf8` |
+| `_zDistanceBetweenNotes` | `0xfc` |
+| `_jumpOffsetY` | `0x100` |
+
+</details>
+

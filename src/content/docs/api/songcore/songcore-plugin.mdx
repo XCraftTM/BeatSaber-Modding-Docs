@@ -1,0 +1,47 @@
+---
+title: "Plugin"
+description: "Verified 1.40.8 API reference for SongCore.Plugin (SongCore.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SongCore.Plugin</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>SongCore.dll</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+SongCore BSIPA plugin entry point.
+</Aside>
+
+## Constructors
+
+```csharp
+public Plugin(Logger logger, PluginMetadata metadata, Zenjector zenjector);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void OnApplicationExit()` | `public` |  |
+| `void OnApplicationStart()` | `public` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `CustomSongPlatformSelectionDidChange` | `Action<bool, string, string, BeatmapLevel>` | `static` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_harmony` | `Harmony` | `private` |
+| `_metadata` | `PluginMetadata` | `private` |
+

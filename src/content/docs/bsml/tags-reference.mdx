@@ -1,0 +1,438 @@
+---
+title: Complete BSML Tags & Attributes Reference
+description: Auto-extracted reference of every BSML 1.40.8 XML tag, alias, and component attribute handler for PC & Quest.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC BSML 1.40.8</span> <span class="badge-quest">Quest-BSML</span> <span class="badge-ver">Auto-Extracted</span>
+
+This page is automatically extracted from Beat Saber `1.40.8` `BSML.dll` (`BSMLTag` and `TypeHandler` metadata) so every tag alias and attribute name is verified against the actual runtime parser.
+
+<Aside type="tip" title="Quest-BSML Compatibility Note">
+Quest-BSML implements almost all core layout, text, button, modal, and setting tags with the same XML names, **except** a few attributes differ slightly:
+- Use `background-color='#000000'` + `background-alpha='0.75'` on Quest-BSML (PC uses `bg-color='#000000BB'`).
+- For dynamic lists or complex settings panels on Quest, `BSML::Lite` (`CreateToggle`, `CreateSliderSetting`, `CreateDropdown`, `CreateStringSetting`) inside a `RectMask2D` scroll container is often cleaner and more reliable than custom XML bindings.
+</Aside>
+
+## All BSML XML Tags (40 Tags)
+
+| Primary Tag | Aliases | Handler Class |
+| --- | --- | --- |
+| `<bg>` | `<background>`, `<div>` | `BackgroundTag` |
+| `<button>` | — | `ButtonTag` |
+| `<button-with-icon>` | `<icon-button>` | `ButtonWithIconTag` |
+| `<clickable-image>` | — | `ClickableImageTag` |
+| `<clickable-text>` | — | `ClickableTextTag` |
+| `<color-setting>` | — | `ColorSettingTag` |
+| `<custom-list>` | — | `CustomListTag` |
+| `<dropdown-list-setting>` | — | `DropdownListSettingTag` |
+| `<grid>` | — | `GridLayoutTag` |
+| `<horizontal>` | — | `HorizontalLayoutTag` |
+| `<icon-segments>` | — | `IconSegmentedControlTag` |
+| `<image>` | `<img>` | `ImageTag` |
+| `<increment-setting>` | — | `IncrementSettingTag` |
+| `<leaderboard>` | — | `LeaderboardTag` |
+| `<list>` | — | `ListTag` |
+| `<list-setting>` | — | `ListSettingTag` |
+| `<list-slider-setting>` | — | `ListSliderSettingTag` |
+| `<loading>` | `<loading-indicator>` | `LoadingIndicatorTag` |
+| `<modal>` | — | `ModalTag` |
+| `<modal-color-picker>` | — | `ModalColorPickerTag` |
+| `<modal-keyboard>` | — | `ModalKeyboardTag` |
+| `<modifier>` | — | `ModifierTag` |
+| `<modifier-container>` | — | `ModifierContainerTag` |
+| `<page-button>` | `<pg-button>` | `PageButtonTag` |
+| `<primary-button>` | `<action-button>` | `PrimaryButtonTag` |
+| `<raw-image>` | — | `RawImageTag` |
+| `<scroll-view>` | — | `ScrollViewTag` |
+| `<settings-scroll-view>` | `<scrollable-settings-container>`, `<settings-container>` | `ScrollableSettingsContainerTag` |
+| `<settings-submenu>` | — | `SubmenuTag` |
+| `<slider-setting>` | — | `SliderSettingTag` |
+| `<stack>` | — | `StackLayoutTag` |
+| `<string-setting>` | — | `StringSettingTag` |
+| `<tab>` | — | `TabTag` |
+| `<tab-select>` | `<tab-selector>` | `TabSelectorTag` |
+| `<text>` | `<label>` | `TextTag` |
+| `<text-page>` | — | `TextPageScrollViewTag` |
+| `<text-segments>` | — | `TextSegmentedControlTag` |
+| `<toggle-setting>` | `<bool-setting>`, `<checkbox-setting>`, `<checkbox>` | `ToggleSettingTag` |
+| `<vertical>` | — | `VerticalLayoutTag` |
+| `<vertical-icon-segments>` | — | `VerticalIconSegmentedControlTag` |
+
+## Component Attribute Handlers
+
+Every XML attribute in BSML is processed by a `TypeHandler` attached to one of the Unity/HMUI/BSML components on that element:
+
+### `BackgroundableHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `background` | `bg`, `background` |
+| `backgroundAlpha` | `bg-alpha`, `background-alpha` |
+| `backgroundColor` | `bg-color`, `background-color` |
+| `backgroundColor0` | `bg-color0`, `background-color0` |
+| `backgroundColor1` | `bg-color1`, `background-color1` |
+| `backgroundGradient` | `background-gradient` |
+
+### `ButtonArtworkHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `artwork` | `artwork`, `art`, `bg-artwork`, `bg-art` |
+
+### `ButtonHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `clickEvent` | `click-event`, `event-click` |
+| `onClick` | `on-click` |
+
+### `ButtonIconHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `icon` | `icon` |
+| `iconSkew` | `icon-skew` |
+| `showUnderline` | `show-underline` |
+
+### `ClickableImageHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `clickEvent` | `click-event`, `event-click` |
+| `defaultColor` | `default-color` |
+| `highlightColor` | `highlight-color` |
+| `onClick` | `on-click` |
+
+### `ClickableTextHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `clickEvent` | `click-event`, `event-click` |
+| `defaultColor` | `default-color` |
+| `highlightColor` | `highlight-color` |
+| `onClick` | `on-click` |
+
+### `ContentSizeFitterHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `horizontalFit` | `horizontal-fit` |
+| `verticalFit` | `vertical-fit` |
+
+### `CustomCellListTableDataHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `alignCenter` | `align-to-center` |
+| `cellClickable` | `clickable-cells` |
+| `cellSize` | `cell-size` |
+| `cellTemplate` | `_children` |
+| `data` | `contents`, `data` |
+| `id` | `id` |
+| `listDirection` | `list-direction` |
+| `listHeight` | `list-height` |
+| `listWidth` | `list-width` |
+| `selectCell` | `select-cell` |
+| `showScrollbar` | `show-scrollbar` |
+| `visibleCells` | `visible-cells` |
+
+### `CustomListTableDataHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `alignCenter` | `align-to-center` |
+| `cellSize` | `cell-size` |
+| `data` | `data`, `content` |
+| `expandCell` | `expand-cell` |
+| `id` | `id` |
+| `listDirection` | `list-direction` |
+| `listHeight` | `list-height` |
+| `listStyle` | `list-style` |
+| `listWidth` | `list-width` |
+| `selectCell` | `select-cell` |
+| `showScrollbar` | `show-scrollbar` |
+| `visibleCells` | `visible-cells` |
+
+### `DropDownListSettingHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `options` | `options`, `choices` |
+
+### `FormattableTextHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `data` | `data` |
+| `dataFormat` | `data-format` |
+| `dataFormatter` | `data-formatter` |
+
+### `GenericInteractableSettingHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `interactable` | `interactable` |
+
+### `GenericSettingHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `applyOnChange` | `apply-on-change` |
+| `bindValue` | `bind-value` |
+| `formatter` | `formatter` |
+| `getEvent` | `get-event` |
+| `onChange` | `on-change` |
+| `setEvent` | `set-event` |
+| `value` | `value` |
+
+### `GlowableHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `glowColor` | `glow-color` |
+
+### `GraphicHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `raycastPadding` | `raycast-padding` |
+| `raycastTarget` | `raycast-target`, `raycast` |
+
+### `GridLayoutGroupHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `cellSize` | `cell-size` |
+| `cellSizeX` | `cell-size-x` |
+| `cellSizeY` | `cell-size-y` |
+| `spacing` | `spacing` |
+| `spacingX` | `spacing-x` |
+| `spacingY` | `spacing-y` |
+
+### `HorizontalOrVerticalLayoutGroupHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `childControlHeight` | `child-control-height` |
+| `childControlWidth` | `child-control-width` |
+| `childForceExpandHeight` | `child-expand-height` |
+| `childForceExpandWidth` | `child-expand-width` |
+| `spacing` | `spacing` |
+
+### `IconSegmentedControlHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `data` | `contents`, `data` |
+| `selectCell` | `select-cell` |
+
+### `ImageHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `image` | `source`, `src` |
+| `imageColor` | `image-color`, `img-color` |
+| `preserveAspect` | `preserve-aspect` |
+
+### `IncrementSettingHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `increment` | `increment` |
+| `isInt` | `integer-only` |
+| `maxValue` | `max` |
+| `minValue` | `min` |
+
+### `LayoutElementHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `flexibleHeight` | `flexible-height` |
+| `flexibleWidth` | `flexible-width` |
+| `ignoreLayout` | `ignore-layout` |
+| `minHeight` | `min-height` |
+| `minWidth` | `min-width` |
+| `preferredHeight` | `preferred-height`, `pref-height` |
+| `preferredWidth` | `preferred-width`, `pref-width` |
+
+### `LayoutGroupHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `childAlign` | `child-alignment`, `child-align` |
+| `pad` | `padding`, `pad` |
+| `padBottom` | `pad-bottom` |
+| `padLeft` | `pad-left` |
+| `padRight` | `pad-right` |
+| `padTop` | `pad-top` |
+
+### `LeaderboardHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `cellSize` | `cell-size` |
+
+### `ListSettingHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `options` | `options`, `choices` |
+
+### `ListSliderSettingHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `options` | `options`, `choices` |
+| `showButtons` | `show-buttons` |
+
+### `LocalizedTextMeshProUGUIHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `maintainTextAlignment` | `maintain-text-alignment` |
+| `textKey` | `text-key` |
+
+### `ModalColorPickerHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `onCancel` | `on-cancel` |
+| `onChange` | `color-change` |
+| `onDone` | `on-done` |
+| `value` | `value` |
+
+### `ModalKeyboardHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `clearOnOpen` | `clear-on-open` |
+| `onEnter` | `on-enter` |
+| `showEvent` | `show-event` |
+| `value` | `value` |
+
+### `ModalViewHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `clickOffCloses` | `click-off-closes`, `clickerino-offerino-closerino` |
+| `hideEvent` | `hide-event` |
+| `moveToCenter` | `move-to-center` |
+| `showEvent` | `show-event` |
+
+### `PageButtonHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `direction` | `dir`, `direction` |
+
+### `RawImageHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `image` | `source`, `src` |
+
+### `RectTransformHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `active` | `active` |
+| `anchorMax` | `anchor-max` |
+| `anchorMaxX` | `anchor-max-x` |
+| `anchorMaxY` | `anchor-max-y` |
+| `anchorMin` | `anchor-min` |
+| `anchorMinX` | `anchor-min-x` |
+| `anchorMinY` | `anchor-min-y` |
+| `anchorPos` | `anchored-position` |
+| `anchorPosX` | `anchored-position-x`, `anchor-pos-x` |
+| `anchorPosY` | `anchored-position-y`, `anchor-pos-y` |
+| `hoverHint` | `hover-hint` |
+| `hoverHintKey` | `hover-hint-key` |
+| `localScale` | `local-scale`, `scale` |
+| `name` | `name` |
+| `pivot` | `pivot` |
+| `pivotX` | `pivot-x` |
+| `pivotY` | `pivot-y` |
+| `sizeDelta` | `size-delta` |
+| `sizeDeltaX` | `size-delta-x` |
+| `sizeDeltaY` | `size-delta-y` |
+
+### `SelectableHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `interactable` | `interactable` |
+
+### `SliderSettingHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `increment` | `increment` |
+| `isInt` | `integer-only` |
+| `maxValue` | `max` |
+| `minValue` | `min` |
+| `showButtons` | `show-buttons` |
+
+### `StrokableHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `strokeColor` | `stroke-color` |
+| `strokeType` | `stroke-type` |
+
+### `TabHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `tabName` | `tab-name` |
+| `tabNameKey` | `tab-name-key` |
+
+### `TabSelectorHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `leftButtonTag` | `left-button-tag` |
+| `pageCount` | `page-count` |
+| `rightButtonTag` | `right-button-tag` |
+| `tabTag` | `tab-tag` |
+
+### `TextMeshProUGUIHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `alignment` | `font-align`, `align` |
+| `allUppercase` | `all-uppercase` |
+| `bold` | `bold` |
+| `color` | `font-color`, `color` |
+| `enableAutoSizing` | `enable-auto-sizing` |
+| `faceColor` | `face-color` |
+| `fontSize` | `font-size` |
+| `fontSizeMax` | `font-size-max` |
+| `fontSizeMin` | `font-size-min` |
+| `italics` | `italics` |
+| `lineSpacing` | `line-spacing` |
+| `lineSpacingAdjustment` | `line-spacing-adjustment` |
+| `outlineColor` | `outline-color` |
+| `outlineWidth` | `outline-width` |
+| `overflowMode` | `overflow-mode` |
+| `paragraphSpacing` | `paragraph-spacing` |
+| `richText` | `rich-text` |
+| `strikethrough` | `strikethrough` |
+| `text` | `text` |
+| `underlined` | `underlined` |
+| `wordWrapping` | `word-wrapping` |
+
+### `TextPageScrollViewHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `text` | `text` |
+
+### `TextSegmentedControlHandler`
+
+| Property Key | XML Attributes |
+| --- | --- |
+| `data` | `contents`, `data` |
+| `selectCell` | `select-cell` |
+

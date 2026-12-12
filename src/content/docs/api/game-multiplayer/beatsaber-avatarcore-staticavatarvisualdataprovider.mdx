@@ -1,0 +1,58 @@
+---
+title: "StaticAvatarVisualDataProvider"
+description: "Verified 1.40.8 API reference for BeatSaber.AvatarCore.StaticAvatarVisualDataProvider (BeatSaber.AvatarCore.dll) and Quest bs-cordl (BeatSaber/AvatarCore/StaticAvatarVisualDataProvider.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaber.AvatarCore.StaticAvatarVisualDataProvider</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.AvatarCore.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "BeatSaber/AvatarCore/StaticAvatarVisualDataProvider.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::BeatSaber::AvatarCore::StaticAvatarVisualDataProvider</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Wraps a `MultiplayerAvatarsData` struct as an `IAvatarVisualDataProvider` to apply a remote player's look to an instantiated `Avatar`.
+</Aside>
+
+**Implements:** `BeatSaber.AvatarCore.IAvatarVisualDataProvider`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `avatarsData` | `MultiplayerAvatarsData` | get |  |
+
+## Constructors
+
+```csharp
+public StaticAvatarVisualDataProvider(MultiplayerAvatarsData avatarsData);
+```
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_avatarsData` | `MultiplayerAvatarsData` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "BeatSaber/AvatarCore/StaticAvatarVisualDataProvider.hpp"
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_avatarsData` | `0x10` |
+
+</details>
+

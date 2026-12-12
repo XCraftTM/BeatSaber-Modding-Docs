@@ -1,0 +1,447 @@
+---
+title: Vanilla Multiplayer Avatars & VR Camera Rigs
+description: Instantiating Beat Saber 1.40.8 BeatAvatar models via AvatarSystemCollection on PC and Quest, cloning vanilla SaberModelController with SaberTrail, wrapping PlayerTransforms._originTransform for multi-angle VR spectator rigs, and antisymmetric mutual-gaze lobby ring math.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Beat Saber `1.40.8` ships a modular avatar architecture (`BeatSaber.AvatarCore` + `BeatSaber.BeatAvatarAdapter` + `BeatSaber.BeatAvatarSDK`) that lets mods instantiate the game's **real customizable robot avatars** (`BeatAvatar`) completely offline on both PC and modded Quest—without shipping a single custom 3D mesh!
+
+This guide covers:
+1. Capturing `AvatarSystemCollection`, serializing `MultiplayerAvatarsData`, instantiating `BeatAvatar`, and driving head/hand poses every frame.
+2. Attaching real `SaberModelController` + `SaberTrail` blades to remote avatars safely (even when custom saber mods are installed).
+3. Moving the VR player cleanly into spectator angles (`Right`, `Left`, `Behind`, `POV`) via a `SpectatorRig` parent around `PlayerTransforms._originTransform`.
+4. Positioning remote lobby/gameplay avatars with **antisymmetric mutual gaze** so two VR players looking at each other always make direct eye contact without mirroring.
+
+---
+
+## Instantiating Real Beat Saber `BeatAvatar` Models (PC & Quest)
+
+### How Beat Saber's `AvatarCore` Pipeline Works
+
+```mermaid
+flowchart LR
+    Col["AvatarSystemCollection (Menu Scene)"] --> Wait["Await anyAvatarCreated"]
+    Wait --> Look["GetMultiplayerAvatarsData() -> MultiplayerAvatarsData"]
+    Look --> Net["Send (typeHash, byte[]) entries over network"]
+    Net --> Resolve["GetAvatarSystem(typeHash) -> BeatAvatarSystem"]
+    Resolve --> Inst["InstantiateAvatar(AvatarDisplayContext, 0, null)"]
+    Inst --> Apply["SetVisualDataProvider(new StaticAvatarVisualDataProvider(data))"]
+    Apply --> Pose["Every frame: BeatAvatarPoseController.UpdateTransforms(...)"]
+```
+
+Key 1.40.8 details to get right on the first try:
+- **Capture in Menu, reuse in Gameplay:** [`AvatarSystemCollection`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-avatarcore-avatarsystemcollection/) is bound in the **Menu** Zenject container (and held on `MainFlowCoordinator._avatarSystemCollection`), *not* in the standard solo gameplay container. Capture it once the main menu is active and keep a reference across scenes!
+- **Wait for `anyAvatarCreated`:** Beat Saber loads avatar metadata asynchronously during boot. Always await (PC) or poll `get_IsCompleted()` (Quest) on `collection.anyAvatarCreated` before reading `GetMultiplayerAvatarsData`.
+- **Pass `container: null` to `InstantiateAvatar`:** Calling `system.InstantiateAvatar(AvatarDisplayContext.MultiplayerGameplay, 0, null)` tells `BeatAvatarSystem` to inject dependencies from its *own* internal Zenject container (`AvatarPartsModel`), avoiding missing-binding exceptions in solo gameplay!
+- **Crossplay compatibility:** A Quest client may send multiple `MultiplayerAvatarData` entries (e.g. Meta Avatar + BeatAvatar fallback). Loop through all entries and call `collection.GetAvatarSystem(entry.avatarTypeIdentifierHash)` to pick the first system installed on the receiving platform—preferring [`BeatAvatarSystem`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-beatavataradapter-beatavatarsystem/), which works 100% offline on both PC and modded Quest.
+- **`AvatarDisplayContext` variants:** Use `MultiplayerGameplay`, `MultiplayerLobby`, or `MultiplayerBigAvatar` depending on scale/detail needed (`MultiplayerGameplay` works cleanly in both lobbies and gameplay lanes).
+
+<Aside type="danger" title="CRITICAL Gameplay Scene Lifetime Warning!">
+When launching a level via `MenuTransitionsHelper.StartStandardLevel`, Beat Saber **deactivates the `MainMenu` scene** while gameplay runs. Any `GameObject` instantiated *before* `afterSceneSwitchToGameplayCallback` lands in the `MainMenu` scene and becomes completely invisible during the song!
+
+- **Rule 1:** Only create gameplay avatars **after** `afterSceneSwitchToGameplayCallback` completes (or once the gameplay scene is loaded).
+- **Rule 2:** On Quest (or when instantiating from a Menu-scoped `AvatarSystemCollection`), call **`UnityEngine::Object::DontDestroyOnLoad(avatarRoot)`** on gameplay avatar roots so they never get deactivated with `MainMenu`, and **explicitly destroy them** inside `levelFinishedCallback` / gameplay teardown!
+</Aside>
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using BeatSaber.AvatarCore;
+using BeatSaber.BeatAvatarSDK;
+using UnityEngine;
+using Avatar = BeatSaber.AvatarCore.Avatar;
+
+internal sealed class VanillaAvatarFactory
+{
+    private AvatarSystemCollection? _collection;
+    private PlayerDataModel? _playerData;
+    private AvatarDataModel? _avatarData;
+
+    // Call once from a Menu-location installer so gameplay can reuse it later
+    public void CaptureFromMenu(
+        AvatarSystemCollection collection,
+        PlayerDataModel playerData,
+        AvatarDataModel? avatarData)
+    {
+        _collection = collection;
+        _playerData = playerData;
+        _avatarData = avatarData;
+    }
+
+    // 1. Serialize local player's avatar appearance for network transmission
+    public async Task<List<(uint TypeHash, byte[] Data)>?> ReadLocalAvatarAsync()
+    {
+        if (_collection == null || _playerData == null) return null;
+
+        await _collection.anyAvatarCreated;
+        MultiplayerAvatarsData data = await _collection.GetMultiplayerAvatarsData(
+            _playerData.playerData.selectedAvatarSystemTypeId);
+
+        return data.multiplayerAvatarsData
+            .Where(e => e.data != null)
+            .Select(e => (e.avatarTypeIdentifierHash, e.data))
+            .ToList();
+    }
+
+    // 2. Instantiate a remote player's BeatAvatar under `parent`
+    public async Task<(Avatar Avatar, BeatAvatarPoseController? Pose)?> SpawnRemoteAvatarAsync(
+        IReadOnlyList<(uint TypeHash, byte[] Data)> remoteEntries,
+        Transform parent)
+    {
+        if (_collection == null || remoteEntries.Count == 0 || parent == null) return null;
+
+        var entries = remoteEntries.Select(e => new MultiplayerAvatarData(e.TypeHash, e.Data)).ToList();
+        var avatarsData = new MultiplayerAvatarsData(entries, entries.Select(e => e.avatarTypeIdentifierHash));
+
+        // Pick the first avatar system supported on this client (handles PC <-> Quest crossplay)
+        IAvatarSystem? system = entries
+            .Select(e => _collection.GetAvatarSystem(e.avatarTypeIdentifierHash))
+            .FirstOrDefault(s => s != null);
+        if (system == null) return null;
+
+        // Passing container: null lets BeatAvatarSystem use its own internal container
+        Avatar? avatar = await system.InstantiateAvatar(AvatarDisplayContext.MultiplayerGameplay, 0, null);
+        if (avatar == null) return null;
+
+        // Guard against the player leaving while the async Task was loading
+        if (parent == null)
+        {
+            Object.Destroy(avatar.gameObject);
+            return null;
+        }
+
+        avatar.transform.SetParent(parent, false);
+        avatar.transform.localPosition = Vector3.zero;
+        avatar.transform.localRotation = Quaternion.identity;
+        avatar.SetVisualDataProvider(new StaticAvatarVisualDataProvider(avatarsData));
+
+        var poseController = avatar.GetComponentInChildren<BeatAvatarPoseController>();
+        return (avatar, poseController);
+    }
+}
+
+// 3. Drive head & hands every frame in local avatar-anchor space:
+// poseController.UpdateTransforms(headPos, leftHandPos, rightHandPos, headRot, leftHandRot, rightHandRot);
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+On Quest, **never block the main thread** waiting on an IL2CPP `System::Threading::Tasks::Task_1<T>` (calling `.Result` synchronously deadlocks Unity!). Instead:
+1. Capture `MainFlowCoordinator::_avatarSystemCollection` **only after** `MainFlowCoordinator::DidActivate` (or `HandleMainMenuViewControllerDidFinish`) has run.
+2. Keep a simple procedural cube/saber fallback visible immediately while `InstantiateAvatar` runs asynchronously.
+3. Poll `task->get_IsCompleted()` once per frame on the main thread; when `task->get_IsCompletedSuccessfully()` is `true`, parent the instantiated `Avatar*`, attach `StaticAvatarVisualDataProvider`, cache `BeatAvatarPoseController*`, and hide the fallback head/hand cubes!
+
+```cpp
+#include "BeatSaber/AvatarCore/Avatar.hpp"
+#include "BeatSaber/AvatarCore/AvatarDisplayContext.hpp"
+#include "BeatSaber/AvatarCore/AvatarSystemCollection.hpp"
+#include "BeatSaber/AvatarCore/IAvatarSystem.hpp"
+#include "BeatSaber/AvatarCore/StaticAvatarVisualDataProvider.hpp"
+#include "BeatSaber/BeatAvatarSDK/BeatAvatarPoseController.hpp"
+#include "GlobalNamespace/MainFlowCoordinator.hpp"
+#include "GlobalNamespace/MultiplayerAvatarsData.hpp"
+#include "System/Threading/Tasks/Task_1.hpp"
+#include "UnityEngine/GameObject.hpp"
+#include "UnityEngine/Object.hpp"
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+
+SafePtr<BeatSaber::AvatarCore::AvatarSystemCollection> gAvatarCollection;
+
+struct RemoteAvatarState {
+    SafePtrUnity<UnityEngine::GameObject> root;
+    SafePtrUnity<UnityEngine::GameObject> fallbackMesh;
+    SafePtr<System::Threading::Tasks::Task_1<UnityW<BeatSaber::AvatarCore::Avatar>>> instantiateTask;
+    SafePtrUnity<BeatSaber::AvatarCore::Avatar> gameAvatar;
+    SafePtrUnity<BeatSaber::BeatAvatarSDK::BeatAvatarPoseController> poseController;
+    GlobalNamespace::MultiplayerAvatarsData pendingVisualData;
+};
+
+// Step 1: Capture AFTER MainFlowCoordinator is live (never during early boot!)
+void captureAvatarCollection(GlobalNamespace::MainFlowCoordinator* mainFlow) {
+    if (mainFlow && mainFlow->_avatarSystemCollection && !gAvatarCollection) {
+        gAvatarCollection = mainFlow->_avatarSystemCollection;
+    }
+}
+
+// Step 2: Kick off non-blocking instantiation
+void beginAvatarLoad(RemoteAvatarState& av, BeatSaber::AvatarCore::IAvatarSystem* sys,
+                     GlobalNamespace::MultiplayerAvatarsData visualData) {
+    if (!sys) return;
+    av.pendingVisualData = visualData;
+    av.instantiateTask = sys->InstantiateAvatar(
+        BeatSaber::AvatarCore::AvatarDisplayContext::MultiplayerGameplay, 0, nullptr);
+}
+
+// Step 3: Poll once per frame on main thread (zero deadlocks!)
+void pollAvatarLoad(RemoteAvatarState& av) {
+    if (!av.instantiateTask || !av.instantiateTask->get_IsCompleted()) return;
+    auto* task = av.instantiateTask.ptr();
+    av.instantiateTask = nullptr;
+
+    if (!task->get_IsCompletedSuccessfully()) return;
+    auto* avatar = task->get_Result().ptr();
+    if (!avatar) return;
+
+    if (!av.root.isAlive()) {
+        UnityEngine::Object::Destroy(avatar->get_gameObject());
+        return;
+    }
+
+    auto* tr = avatar->get_transform();
+    tr->SetParent(av.root->get_transform(), false);
+    tr->set_localPosition({0.0f, 0.0f, 0.0f});
+    tr->set_localRotation(UnityEngine::Quaternion::get_identity());
+
+    auto* provider = BeatSaber::AvatarCore::StaticAvatarVisualDataProvider::New_ctor(av.pendingVisualData);
+    avatar->SetVisualDataProvider(provider->i___BeatSaber__AvatarCore__IAvatarVisualDataProvider());
+
+    av.gameAvatar = avatar;
+    av.poseController = avatar->GetComponentInChildren<BeatSaber::BeatAvatarSDK::BeatAvatarPoseController*>();
+    if (av.fallbackMesh.isAlive()) {
+        av.fallbackMesh->SetActive(false);  // Swap seamlessly from fallback to real BeatAvatar!
+    }
+}
+
+// Step 4: Every frame while visible:
+void applyRemotePose(RemoteAvatarState& av,
+                     UnityEngine::Vector3 headPos, UnityEngine::Quaternion headRot,
+                     UnityEngine::Vector3 leftPos, UnityEngine::Quaternion leftRot,
+                     UnityEngine::Vector3 rightPos, UnityEngine::Quaternion rightRot) {
+    if (av.poseController.isAlive()) {
+        av.poseController->UpdateTransforms(headPos, leftPos, rightPos, headRot, leftRot, rightRot);
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Attaching Vanilla Sabers & Trails to Remote Avatars
+
+To give remote players real Beat Saber sabers with glowing ribbon trails in gameplay:
+
+1. Locate the active [`SaberModelContainer`](/BeatSaber-Modding-Docs/api/game-gameplay/sabermodelcontainer/) in the gameplay scene and read its serialized `_saberModelControllerPrefab` (`SaberModelController`) and `_saber` (`Saber`).
+2. **Custom Saber Safety Check:** Some custom saber mods (e.g. `CustomSabersLite` / `SiraUtil`) replace `_saberModelControllerPrefab` with an empty shell that only populates meshes inside `Init(parent, saber)`. Check whether the instantiated clone actually has an active `MeshFilter` + enabled `Renderer` (`HasVisibleMesh`); if not, fall back to the built-in `BasicSaberModel` asset from `Resources.FindObjectsOfTypeAll<SaberModelController>()` (where `!c.gameObject.scene.IsValid()`) or simple glowing fallback bars!
+3. Call `model.InitColor(left ? SaberType.SaberA : SaberType.SaberB)` so the saber matches the active `ColorManager` scheme.
+4. Set up the ribbon trail ([`SaberTrail`](/BeatSaber-Modding-Docs/api/game-gameplay/sabertrail/)) using a dedicated [`SaberMovementData`](/BeatSaber-Modding-Docs/api/game-gameplay/sabermovementdata/) ring buffer:
+
+```csharp
+var movementData = new SaberMovementData();
+SaberTrail? trail = FieldAccessor<SaberModelController, SaberTrail>.Get(model, "_saberTrail");
+if (trail != null)
+{
+    Color saberColor = colorManager.ColorForSaberType(saberType);
+    trail.Setup(saberColor.linear, movementData);
+}
+
+// Every frame, push world-space blade top & bottom points into the ring buffer:
+movementData.AddNewData(
+    holder.TransformPoint(bladeTopLocal),
+    holder.TransformPoint(bladeBottomLocal),
+    TimeHelper.time);
+```
+
+---
+
+## VR Camera Rigs & Multi-Angle Spectating (`PlayerTransforms` + `VRCenterAdjust`)
+
+Moving a VR player's camera directly by modifying `Camera.main.transform.position` does **not** work—OpenXR / Oculus head tracking overwrites `Camera.main.localPosition` and `localRotation` every single frame!
+
+### Beat Saber's VR Rig Hierarchy
+
+Beat Saber's gameplay rig follows this exact transform chain:
+
+```mermaid
+flowchart TD
+    Parent["Original Parent (Scene Root / PlayerSpace)"] --> Rig["SpectatorRig (Your Custom Parent Transform)"]
+    Rig --> Origin["PlayerTransforms._originTransform (VRCenterAdjust applies Room Adjust here)"]
+    Origin --> Head["Camera.main / _headTransform (HMD Local Tracking)"]
+    Origin --> Hands["LeftHand & RightHand VRControllers"]
+    Rig --> HUD["Optional: Spectator FloatingScreen Controls (moves with rig!)"]
+```
+
+- [`VRCenterAdjust`](/BeatSaber-Modding-Docs/api/game-gameplay/vrcenteradjust/) applies the player's **Room Adjust** offset & rotation onto `Origin` (`PlayerTransforms._originTransform`).
+- [`PlayerTransforms`](/BeatSaber-Modding-Docs/api/game-gameplay/playertransforms/) reads `_headTransform`, `_leftHandTransform`, and `_rightHandTransform` relative to `_originTransform` to expose both world and pseudo-local coordinates (`headPseudoLocalPos`, `leftHandPseudoLocalPos`, `rightHandPseudoLocalPos`).
+
+### Wrapping `_originTransform` in a `SpectatorRig`
+
+Just like Beat Saber's native [`MultiplayerSpectatorController`](/BeatSaber-Modding-Docs/api/game-multiplayer/multiplayerspectatorcontroller/), wrap `_originTransform` in a custom parent `GameObject` (`SpectatorRig`):
+- HMD local tracking (`Camera.main`) and `VRCenterAdjust` Room Adjust both continue working **100% natively**.
+- Parenting your spectator `FloatingScreen` (e.g. a waist-level switcher bar at `localPosition = (0, 0.9, 1.6)`) to `SpectatorRig` automatically rotates and moves the UI with every camera angle!
+- **In POV mode (`Vector3.zero`, `Quaternion.identity`), hide the watched player's own avatar meshes** so the spectator's eyes aren't stuck inside the back of a `BeatAvatar` head!
+- **Always restore `_originTransform.SetParent(_originalOriginParent, false)`** and destroy `SpectatorRig` cleanly on gameplay exit.
+
+### Recommended Spectator Camera Presets
+
+| View Mode | `SpectatorRig.localPosition` | `SpectatorRig.localRotation` | Experience |
+| --- | --- | --- | --- |
+| **Right** | `(1.85, 0, -0.75)` | `Euler(0, -35, 0)` | Classic right-side broadcast angle looking inward across the note lane |
+| **Left** | `(-1.85, 0, -0.75)` | `Euler(0, 35, 0)` | Mirror left-side angle |
+| **Behind** | `(0, 0, -1.75)` | `Identity` | Over-the-shoulder view directly behind the player |
+| **POV** | `(0, 0, 0)` | `Identity` | First-person view from the player's platform (hide watched avatar!) |
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+#nullable enable
+using IPA.Utilities;
+using UnityEngine;
+
+internal sealed class SpectatorCameraRig
+{
+    private GameObject? _rig;
+    private Transform? _origin;
+    private Transform? _originalParent;
+
+    public bool Attach(Transform? spectatorHud = null)
+    {
+        if (_rig != null) return true;
+
+        PlayerTransforms? pt = Object.FindObjectOfType<PlayerTransforms>();
+        Transform? origin = pt != null
+            ? FieldAccessor<PlayerTransforms, Transform>.Get(pt, "_originTransform")
+            : Camera.main?.transform.parent;
+
+        if (origin == null) return false;
+
+        _origin = origin;
+        _originalParent = origin.parent;
+        _rig = new GameObject("MyMod.SpectatorRig");
+        _rig.transform.SetParent(_originalParent, false);
+        _rig.transform.localPosition = Vector3.zero;
+        _rig.transform.localRotation = Quaternion.identity;
+
+        // Reparent Origin under Rig (preserving Room Adjust local offset!)
+        _origin.SetParent(_rig.transform, false);
+
+        if (spectatorHud != null)
+        {
+            spectatorHud.SetParent(_rig.transform, false);
+            spectatorHud.localPosition = new Vector3(0f, 0.9f, 1.6f);
+            spectatorHud.localRotation = Quaternion.Euler(35f, 0f, 0f);
+        }
+        return true;
+    }
+
+    public void SetPose(Vector3 localPos, Quaternion localRot)
+    {
+        if (_rig == null) return;
+        _rig.transform.localPosition = localPos;
+        _rig.transform.localRotation = localRot;
+    }
+
+    public void Detach()
+    {
+        if (_origin != null && _rig != null && _origin.parent == _rig.transform)
+        {
+            _origin.SetParent(_originalParent, false);
+        }
+        if (_rig != null)
+        {
+            Object.Destroy(_rig);
+            _rig = null;
+        }
+        _origin = null;
+        _originalParent = null;
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "GlobalNamespace/PlayerTransforms.hpp"
+#include "UnityEngine/Camera.hpp"
+#include "UnityEngine/GameObject.hpp"
+#include "UnityEngine/Object.hpp"
+#include "UnityEngine/Quaternion.hpp"
+#include "UnityEngine/Transform.hpp"
+#include "UnityEngine/Vector3.hpp"
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+
+SafePtrUnity<UnityEngine::GameObject> gSpectatorRig;
+SafePtrUnity<UnityEngine::Transform> gOrigin;
+SafePtrUnity<UnityEngine::Transform> gOriginalOriginParent;
+
+void attachSpectatorRig(GlobalNamespace::PlayerTransforms* pt) {
+    if (gSpectatorRig.isAlive()) return;
+    UnityEngine::Transform* origin = (pt && pt->_originTransform) ? pt->_originTransform.ptr() : nullptr;
+    if (!origin) {
+        if (auto cam = UnityEngine::Camera::get_main()) {
+            origin = cam->get_transform()->get_parent().ptr();
+        }
+    }
+    if (!origin) return;
+
+    auto* origParent = origin->get_parent().ptr();
+    auto* rig = UnityEngine::GameObject::New_ctor("MyMod_SpectatorRig");
+    rig->get_transform()->SetParent(origParent, false);
+    rig->get_transform()->set_localPosition({0.0f, 0.0f, 0.0f});
+    rig->get_transform()->set_localRotation(UnityEngine::Quaternion::get_identity());
+    origin->SetParent(rig->get_transform(), false);
+
+    gSpectatorRig = rig;
+    gOrigin = origin;
+    gOriginalOriginParent = origParent;
+}
+
+void detachSpectatorRig() {
+    if (gOrigin.isAlive() && gSpectatorRig.isAlive() &&
+        gOrigin->get_parent().ptr() == gSpectatorRig->get_transform().ptr()) {
+        gOrigin->SetParent(gOriginalOriginParent.isAlive() ? gOriginalOriginParent.ptr() : nullptr, false);
+    }
+    if (gSpectatorRig.isAlive()) {
+        UnityEngine::Object::Destroy(gSpectatorRig.ptr());
+    }
+    gSpectatorRig = nullptr;
+    gOrigin = nullptr;
+    gOriginalOriginParent = nullptr;
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Lobby Ring Layout & Antisymmetric Mutual Gaze
+
+In a VR lobby, every player stands at `(0, 0, 0)` facing `+Z` toward their curved menu screens (`~5 m` away). If you place remote players around a naive circle behind you, you can't see them while browsing songs; if you place them arbitrarily in front of you, **head-turn eye contact breaks** (when Alice turns right to look at Bob, Bob sees Alice turn *away* from him!).
+
+### The Antisymmetric Front-Arc Solution
+
+Place all remote players on a forward arc **behind the menu panels** (`radius >= 6.5 m`, scaling outward for large lobbies so neighbors keep `>= 2.15 m` chord spacing, clamped within `±52°` so nobody spawns behind your back):
+
+1. Sort all room `playerId`s deterministically so every client agrees on circular order.
+2. Compute an **antisymmetric viewing angle** `viewDeg(A -> B)` such that `viewDeg(A -> B) == -viewDeg(B -> A)` for every pair of players.
+3. Position `B` in `A`'s room at:
+   ```csharp
+   float rad = viewDeg * Mathf.Deg2Rad;
+   Vector3 position = new Vector3(Mathf.Sin(rad) * radius, 0f, Mathf.Cos(rad) * radius);
+   ```
+4. Rotate `B`'s avatar anchor by **`180° + viewDeg - reverseViewDeg`**:
+   ```csharp
+   Quaternion rotation = Quaternion.Euler(0f, 180f + viewDeg - reverseViewDeg, 0f);
+   ```
+
+**Why the math works without mirroring:** When `B` turns their head locally toward `A` (at angle `reverseViewDeg` in `B`'s room), `B`'s world head yaw inside `A`'s room becomes `(180° + viewDeg - reverseViewDeg) + reverseViewDeg = 180° + viewDeg`—pointing **straight back along the line of sight directly into `A`'s eyes**!
+
+## Related Reference Pages
+
+- [Reusing Native Beat Saber UI & FlowCoordinators](/BeatSaber-Modding-Docs/bsml/native-ui-reuse/)
+- [Floating Screens & World-Space HUDs](/BeatSaber-Modding-Docs/bsml/floating-screens/)
+- [Notes, Sabers, Scoring & Pause Control](/BeatSaber-Modding-Docs/gameplay/notes-sabers-pause/)
+- [API: `AvatarSystemCollection`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-avatarcore-avatarsystemcollection/) · [`BeatAvatarSystem`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-beatavataradapter-beatavatarsystem/) · [`Avatar`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-avatarcore-avatar/) · [`BeatAvatarPoseController`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-beatavatarsdk-beatavatarposecontroller/) · [`StaticAvatarVisualDataProvider`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-avatarcore-staticavatarvisualdataprovider/) · [`PlayerTransforms`](/BeatSaber-Modding-Docs/api/game-gameplay/playertransforms/) · [`VRCenterAdjust`](/BeatSaber-Modding-Docs/api/game-gameplay/vrcenteradjust/) · [`SaberModelContainer`](/BeatSaber-Modding-Docs/api/game-gameplay/sabermodelcontainer/) · [`SaberTrail`](/BeatSaber-Modding-Docs/api/game-gameplay/sabertrail/)

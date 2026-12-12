@@ -1,0 +1,351 @@
+---
+title: Floating Screens & World-Space HUDs
+description: Creating interactive BSML FloatingScreens, grab handles, curved vs flat panels, camera-locked VR visor HUDs, scene-transition lifetime safety, and VR laser raycast configuration on PC and Quest.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC BSML 1.40.8</span> <span class="badge-quest">Quest-BSML</span> <span class="badge-ver">Verified 1.40.8</span>
+
+When your UI needs to exist **outside** Beat Saber's fixed 5-screen menu system—such as an in-gameplay live scoreboard, a spectator control bar, a draggable utility panel, or a head-locked microphone indicator—you have two primary building blocks:
+
+1. **BSML [`FloatingScreen`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-floatingscreen-floatingscreen/)** (`HMUI.Screen` subclass): Best for interactive panels, scoreboards, and draggable widgets that host BSML XML or a `ViewController` and respond to VR controller lasers.
+2. **Lightweight World-Space `Canvas` HUD**: Best for minimal non-interactive indicators (like a helmet-visor icon or status dot) locked to `Camera.main` with zero `VRGraphicRaycaster` overhead.
+
+---
+
+## Creating a `FloatingScreen` (PC & Quest)
+
+Both PC `BSML.dll` and `Quest-BSML` expose `CreateFloatingScreen` with matching parameters:
+
+| Parameter | Type | Meaning |
+| --- | --- | --- |
+| `screenSize` | `Vector2` | Canvas dimensions in **Beat Saber UI units** (1 UI unit = `0.02` m at default `0.02` canvas scale; e.g. `(70, 52)` is `1.40 m × 1.04 m`) |
+| `createHandle` | `bool` | Whether to spawn a VR-grabbable positioning bar (`ShowHandle` toggles it at runtime) |
+| `position` | `Vector3` | World-space center position in meters (`x` right, `y` up, `z` forward from playspace origin) |
+| `rotation` | `Quaternion` | World-space orientation (e.g. `Quaternion.Euler(0, -32, 0)` angles a left-side panel inward toward the player) |
+| `curvatureRadius` | `float` | `0f` = completely **flat** panel; positive values (e.g. `140f`) curve the canvas horizontally like Beat Saber's menus |
+| `hasBackground` | `bool` | Attaches Beat Saber's default rounded-rectangle panel background (`ImageView`) |
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+using BeatSaberMarkupLanguage.FloatingScreen;
+using HMUI;
+using UnityEngine;
+
+// Create a flat, angled live scoreboard floating to the left of the note lane
+FloatingScreen screen = FloatingScreen.CreateFloatingScreen(
+    screenSize: new Vector2(70f, 52f),
+    createHandle: true,
+    position: new Vector3(-2.35f, 1.75f, 2.75f),
+    rotation: Quaternion.Euler(0f, -32f, 0f),
+    curvatureRadius: 0f,
+    hasBackground: true);
+
+screen.name = "MyMod.LiveScoreboard";
+screen.ShowHandle = true;
+screen.HandleSide = FloatingScreen.Side.Bottom;
+screen.HighlightHandle = true;
+
+// Persist user-dragged position & rotation when they release the grab handle
+screen.HandleReleased += (sender, args) =>
+{
+    _config.PanelPos = args.Position;
+    _config.PanelRot = args.Rotation;
+    _config.Save();
+};
+
+// Host a BSMLAutomaticViewController (or parse BSML XML directly onto screen.gameObject)
+screen.SetRootViewController(_myViewController, ViewController.AnimationType.None);
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "bsml/shared/BSML/FloatingScreen/FloatingScreen.hpp"
+#include "bsml/shared/BSML-Lite.hpp"
+#include "HMUI/ImageView.hpp"
+#include "UnityEngine/Color.hpp"
+#include "UnityEngine/Quaternion.hpp"
+#include "UnityEngine/Vector2.hpp"
+#include "UnityEngine/Vector3.hpp"
+
+auto* screen = BSML::FloatingScreen::CreateFloatingScreen(
+    UnityEngine::Vector2(70.0f, 52.0f),
+    /*createHandle=*/true,
+    UnityEngine::Vector3(-2.35f, 1.75f, 2.75f),
+    UnityEngine::Quaternion::Euler(0.0f, -32.0f, 0.0f),
+    /*curvatureRadius=*/0.0f,
+    /*hasBackground=*/true);
+
+if (screen) {
+    screen->get_gameObject()->set_name("MyMod_LiveScoreboard");
+    screen->set_ShowHandle(true);
+    screen->set_HandleSide(BSML::Side::Bottom);
+    screen->set_HighlightHandle(true);
+
+    // Optional: subscribe to HandleReleased to persist user placement
+    screen->HandleReleased += [](BSML::FloatingScreen* /*fs*/,
+                                 const BSML::FloatingScreenHandleEventArgs& args) {
+        savePanelPose(args.position, args.rotation);
+    };
+
+    // Tint the built-in background to translucent dark glass
+    auto imgs = screen->get_gameObject()->GetComponentsInChildren<HMUI::ImageView*>(true);
+    if (imgs) {
+        for (int i = 0; i < static_cast<int>(imgs.size()); ++i) {
+            if (auto* img = imgs[i]) {
+                img->set_gradient(false);
+                img->set_color(UnityEngine::Color(0.03f, 0.05f, 0.11f, 0.62f));
+            }
+        }
+    }
+
+    // Or attach a ViewController:
+    // screen->SetRootViewController(myViewController, HMUI::ViewController_AnimationType::None);
+}
+```
+
+</TabItem>
+</Tabs>
+
+### Flat vs Curved Panels (`CurvedCanvasSettings`)
+
+[`HMUI.CurvedCanvasSettings`](/BeatSaber-Modding-Docs/api/game-ui/hmui-curvedcanvassettings/) bends `HMUI.ImageView` and `HMUI.CurvedTextMeshPro` meshes along a cylinder of radius `r`:
+
+- Pass `curvatureRadius: 0f` to `CreateFloatingScreen` (or call `curvedCanvasSettings.SetRadius(0f)`) for **flat panels**. Flat panels are almost always better for compact HUDs, tilted waist-level spectator bars (`Euler(35, 0, 0)`), and small side scoreboards because curved shaders distort text when pitched upward or downward.
+- Use `curvatureRadius: 140f` (matching Beat Saber's menus) only for wide (`>= 110` UI units), eye-level upright screens centered around the player.
+- **Important:** `HMUI.ImageView` and `HMUI.CurvedTextMeshPro` expect a `CurvedCanvasSettings` component somewhere on their parent `Canvas` (even with radius `0f`) to initialize their custom shaders properly—never destroy `CurvedCanvasSettings` from a `FloatingScreen`.
+
+---
+
+## Handle Grabbing & Interactive vs Non-Interactive Raycasting
+
+### Configuring the Grab Handle
+
+When `createHandle` is `true`, BSML spawns a `FloatingScreenHandle` collider with grab physics:
+- `ShowHandle` (`bool`): Toggle handle visibility (e.g. show only in Menu or Pause, hide while playing a song so saber swings never bump it!).
+- `HandleSide`: `Left`, `Right`, `Bottom`, `Top`, or `Full` (`Full` makes the entire screen grabbable—only use when the screen has no buttons).
+- `UpdateHandle()`: Call this after changing `ScreenSize` or `HandleSide` at runtime so the grab bar repositions cleanly.
+- Events: `HandleGrabbed` and `HandleReleased` both pass `FloatingScreenHandleEventArgs` containing the updated world `Position` and `Rotation`.
+
+### Preventing Gameplay HUDs from Stealing VR Pointer Clicks
+
+Every `FloatingScreen` inherits from [`HMUI.Screen`](/BeatSaber-Modding-Docs/api/game-ui/hmui-screen/) and attaches Beat Saber's `VRGraphicRaycaster`. That is great for interactive controls (like a spectator switcher bar), **but dangerous for non-interactive gameplay HUDs**: if a read-only scoreboard sits near the pause menu, its `VRGraphicRaycaster` can intercept laser hits meant for Pause buttons behind it!
+
+**Checklist for non-interactive HUDs:**
+1. Attach a `CanvasGroup` to the HUD root and set `blocksRaycasts = false` and `interactable = false`.
+2. Set `raycastTarget = false` on all `Image` / `ImageView` / `TMP_Text` components.
+3. On a read-only `FloatingScreen`, disable its `VRGraphicRaycaster` (and set `ShowHandle = false`) so the VR pointer system skips ray-plane tests completely.
+
+---
+
+## Camera-Locked VR Visor HUDs (`Camera.main`)
+
+For persistent status icons—such as a microphone mute/speaking indicator or recording dot—you want the icon anchored to the player's **headset view** rather than the room floor.
+
+### Rigid Visor Lock vs Smooth Follow
+
+| Positioning Mode | How It Works | Best For |
+| --- | --- | --- |
+| **Helmet-Visor Viewport Lock** | `Camera.main.ViewportToWorldPoint(new Vector3(offsetX, offsetY, distance))` + `Camera.main.transform.rotation * tilt` every frame | Tiny corner icons (mic status, FPS/ping dot) at `0.45–0.70 m` depth; stays crisp inside the peripheral field of view without motion sickness |
+| **Damped / Lazy Head-Follow** | Exponentially slerp toward a target pose in front of `Camera.main` (`1 - exp(-speed * dt)`) | Larger text panels or notifications where rigid head-locking feels claustrophobic in VR |
+
+<Aside type="tip" title="Use Beat Saber's UINoGlow Material">
+Beat Saber's gameplay bloom post-processing will blow out bright white/cyan `Image` sprites on a world-space HUD unless you assign Beat Saber's built-in `UINoGlow` material (`Resources.FindObjectsOfTypeAll<Material>()` matching `"UINoGlow"`). Also set `canvas.overrideSorting = true` and `canvas.sortingOrder = 50` so the visor icon renders cleanly in front of menu panels.
+</Aside>
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+using System.Linq;
+using HMUI;
+using UnityEngine;
+using UnityEngine.UI;
+using Zenject;
+
+internal sealed class VisorHudIndicator : ITickable
+{
+    private const float BaseWorldScale = 0.0005f;
+    private static readonly Quaternion VisorTilt = Quaternion.Euler(12f, 15f, 0f);
+
+    private GameObject? _root;
+    private CanvasGroup? _canvasGroup;
+    private Image? _icon;
+    private Camera? _mainCam;
+
+    // Configurable visor coordinates: bottom-right corner, 0.50m in front of eyes
+    public float OffsetX { get; set; } = 0.68f;
+    public float OffsetY { get; set; } = 0.30f;
+    public float DistanceMeters { get; set; } = 0.50f;
+
+    public void EnsureCreated(Sprite iconSprite)
+    {
+        if (_root != null) return;
+
+        _root = new GameObject("MyMod.VisorHud") { layer = 5 }; // UI layer
+        Object.DontDestroyOnLoad(_root);
+
+        Canvas canvas = _root.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = 50;
+
+        _root.AddComponent<CanvasScaler>();
+        _root.AddComponent<CurvedCanvasSettings>().SetRadius(0f);
+
+        // Strictly non-interactive: never steals VR laser clicks!
+        _canvasGroup = _root.AddComponent<CanvasGroup>();
+        _canvasGroup.blocksRaycasts = false;
+        _canvasGroup.interactable = false;
+        _canvasGroup.alpha = 0.85f;
+
+        var iconObj = new GameObject("Icon") { layer = 5 };
+        iconObj.transform.SetParent(_root.transform, false);
+        RectTransform rect = iconObj.AddComponent<RectTransform>();
+        rect.sizeDelta = new Vector2(100f, 100f);
+
+        _icon = iconObj.AddComponent<Image>();
+        _icon.raycastTarget = false;
+        _icon.sprite = iconSprite;
+
+        Material? noGlow = Resources.FindObjectsOfTypeAll<Material>()
+            .FirstOrDefault(m => m != null && m.name == "UINoGlow");
+        if (noGlow != null) _icon.material = noGlow;
+
+        _root.transform.localScale = Vector3.one * BaseWorldScale;
+    }
+
+    public void Tick()
+    {
+        if (_root == null) return;
+
+        // Re-acquire Camera.main cleanly across Menu <-> Gameplay scene transitions
+        if (_mainCam == null || !_mainCam.isActiveAndEnabled)
+        {
+            _mainCam = Camera.main;
+            if (_mainCam == null) return;
+        }
+
+        Transform t = _root.transform;
+        t.position = _mainCam.ViewportToWorldPoint(new Vector3(OffsetX, OffsetY, DistanceMeters));
+        t.rotation = _mainCam.transform.rotation * VisorTilt;
+    }
+
+    public void Destroy()
+    {
+        if (_root != null)
+        {
+            Object.Destroy(_root);
+            _root = null;
+        }
+        _canvasGroup = null;
+        _icon = null;
+        _mainCam = null;
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "HMUI/CurvedCanvasSettings.hpp"
+#include "UnityEngine/Camera.hpp"
+#include "UnityEngine/Canvas.hpp"
+#include "UnityEngine/CanvasGroup.hpp"
+#include "UnityEngine/GameObject.hpp"
+#include "UnityEngine/Material.hpp"
+#include "UnityEngine/Object.hpp"
+#include "UnityEngine/Quaternion.hpp"
+#include "UnityEngine/RectTransform.hpp"
+#include "UnityEngine/RenderMode.hpp"
+#include "UnityEngine/Resources.hpp"
+#include "UnityEngine/UI/CanvasScaler.hpp"
+#include "UnityEngine/UI/Image.hpp"
+#include "UnityEngine/Vector2.hpp"
+#include "UnityEngine/Vector3.hpp"
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+
+SafePtrUnity<UnityEngine::GameObject> gHudRoot;
+SafePtrUnity<UnityEngine::CanvasGroup> gHudGroup;
+SafePtrUnity<UnityEngine::Camera> gHudCamera;
+
+void createVisorHud(UnityEngine::Sprite* sprite) {
+    if (gHudRoot.isAlive()) return;
+
+    auto* root = UnityEngine::GameObject::New_ctor("MyMod_VisorHud");
+    root->set_layer(5);  // UI
+    UnityEngine::Object::DontDestroyOnLoad(root);
+
+    auto* canvas = root->AddComponent<UnityEngine::Canvas*>();
+    canvas->set_renderMode(UnityEngine::RenderMode::WorldSpace);
+    canvas->set_overrideSorting(true);
+    canvas->set_sortingOrder(50);
+
+    root->AddComponent<UnityEngine::UI::CanvasScaler*>();
+    if (auto* curved = root->AddComponent<HMUI::CurvedCanvasSettings*>()) {
+        curved->SetRadius(0.0f);
+    }
+
+    auto* cg = root->AddComponent<UnityEngine::CanvasGroup*>();
+    cg->set_blocksRaycasts(false);
+    cg->set_interactable(false);
+    cg->set_alpha(0.85f);
+
+    auto* iconObj = UnityEngine::GameObject::New_ctor("Icon");
+    iconObj->set_layer(5);
+    iconObj->get_transform()->SetParent(root->get_transform(), false);
+    auto* rt = iconObj->AddComponent<UnityEngine::RectTransform*>();
+    rt->set_sizeDelta({100.0f, 100.0f});
+
+    auto* img = iconObj->AddComponent<UnityEngine::UI::Image*>();
+    img->set_raycastTarget(false);
+    img->set_sprite(sprite);
+
+    root->get_transform()->set_localScale({0.0005f, 0.0005f, 0.0005f});
+    gHudRoot = root;
+    gHudGroup = cg;
+}
+
+void tickVisorHud(float offsetX, float offsetY, float distMeters) {
+    if (!gHudRoot.isAlive()) return;
+    if (!gHudCamera.isAlive() || !gHudCamera->get_isActiveAndEnabled()) {
+        gHudCamera = UnityEngine::Camera::get_main().ptr();
+        if (!gHudCamera.isAlive()) return;
+    }
+
+    auto* tr = gHudRoot->get_transform();
+    tr->set_position(gHudCamera->ViewportToWorldPoint({offsetX, offsetY, distMeters}));
+    tr->set_rotation(
+        UnityEngine::Quaternion::op_Multiply(
+            gHudCamera->get_transform()->get_rotation(),
+            UnityEngine::Quaternion::Euler(12.0f, 15.0f, 0.0f)));
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Scene Transition Lifetime & Cleanup Rules
+
+Beat Saber loads and unloads scenes additively (`MainMenu`, `GameCore`, `StandardGameplay`, `MultiplayerGameplay`) and **deactivates** `MainMenu` root objects while you are inside a song! That leads to three crucial rules:
+
+1. **Gameplay-only screens should be scoped to gameplay:** Create scoreboards, waiting banners, and spectator bars in a gameplay Zenject installer (PC `Location.StandardPlayer`) or after `afterSceneSwitchToGameplayCallback` (Quest), and destroy them in `Dispose()` / `levelFinishedCallback`.
+2. **Cross-scene persistent HUDs must use `DontDestroyOnLoad`:** If a visor HUD (like a voice-chat mic icon) should stay visible across Menu *and* Gameplay, call `Object.DontDestroyOnLoad(root)`—otherwise it gets attached to `MainMenu` and silently vanishes the moment a song starts!
+3. **Always handle pause and soft-restart cleanly:**
+   - Hide HUDs cleanly during pause if they overlap `PauseMenuManager` (subscribe to `PauseController.didPauseEvent` / `didResumeEvent`), or leave small corner visor indicators active while dimming opacity.
+   - Re-acquire `Camera.main` whenever `!_mainCam || !_mainCam.isActiveAndEnabled` because Menu and Gameplay use different `Camera` instances.
+   - On Quest, subscribe to `BSML::Events::onGameDidRestart` and destroy/null every `SafePtrUnity<T>` before the game restarts its scene hierarchy.
+
+## Related Reference Pages
+
+- [Layout System & Sizing Pitfalls](/BeatSaber-Modding-Docs/bsml/layouts-and-pitfalls/)
+- [Vanilla Multiplayer Avatars & VR Camera Rigs](/BeatSaber-Modding-Docs/gameplay/avatars-and-vr-rig/) (parenting spectator floating screens to `SpectatorRig`)
+- [API: `FloatingScreen`](/BeatSaber-Modding-Docs/api/bsml/beatsabermarkuplanguage-floatingscreen-floatingscreen/) · [`CurvedCanvasSettings`](/BeatSaber-Modding-Docs/api/game-ui/hmui-curvedcanvassettings/) · [`Screen`](/BeatSaber-Modding-Docs/api/game-ui/hmui-screen/)

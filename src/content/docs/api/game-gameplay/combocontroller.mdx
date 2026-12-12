@@ -1,0 +1,84 @@
+---
+title: "ComboController"
+description: "Verified 1.40.8 API reference for ComboController (Main.dll) and Quest bs-cordl (GlobalNamespace/ComboController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>ComboController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/ComboController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::ComboController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Tracks current combo and max combo (`comboDidChangeEvent`, `comboBreakingEventHappenedEvent`, `_combo`).
+</Aside>
+
+**Implements:** `IComboController`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `comboBreakingEventHappenedEvent` | `System.Action` |  |
+| `comboDidChangeEvent` | `Action<int>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `maxCombo` | `int` | get |  |
+
+## Constructors
+
+```csharp
+public ComboController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void OnDestroy()` | `protected` |  |
+| `void Start()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_beatmapObjectManager` | `BeatmapObjectManager` | `private` |
+| `_combo` | `int` | `private` |
+| `_maxCombo` | `int` | `private` |
+| `_playerHeadAndObstacleInteraction` | `PlayerHeadAndObstacleInteraction` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/ComboController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_ComboController_Start, &::GlobalNamespace::ComboController::Start, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_playerHeadAndObstacleInteraction` | `0x20` |
+| `_beatmapObjectManager` | `0x28` |
+| `comboDidChangeEvent` | `0x30` |
+| `comboBreakingEventHappenedEvent` | `0x38` |
+| `_combo` | `0x40` |
+| `_maxCombo` | `0x44` |
+
+</details>
+

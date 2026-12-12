@@ -1,0 +1,350 @@
+---
+title: Layout System & Sizing Pitfalls
+description: Deep practical guide to Unity LayoutGroup math inside BSML, Beat Saber screen dimensions, fixing clipped panels and ghost gaps, raycast blockers, PC vs Quest-BSML attribute differences, icon scaling, and VR slider precision.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC BSML 1.40.8</span> <span class="badge-quest">Quest-BSML</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Most "why does my BSML UI look broken in VR?" bugs come from one place: **BSML is a thin XML wrapper over Unity's `UGUI` `LayoutGroup` + `LayoutElement` + `ContentSizeFitter` pipeline**. Once you understand how those three Unity components negotiate sizes—and how Beat Saber's menu screens constrain them—every clipping, overlapping, or ghost-gap bug becomes predictable and easy to fix.
+
+## Unity `LayoutGroup` Math Inside BSML
+
+Every BSML layout container maps directly to a Unity layout component:
+
+| BSML Tag | Unity Component(s) Created | Default Sizing Behavior |
+| --- | --- | --- |
+| `<horizontal>` | `HorizontalLayoutGroup` + `ContentSizeFitter` (optional) | Arranges children left-to-right; **force-expands children by default** (`childForceExpandWidth = true`, `childForceExpandHeight = true`) |
+| `<vertical>` | `VerticalLayoutGroup` + `ContentSizeFitter` (optional) | Arranges children top-to-bottom; **force-expands children by default** |
+| `<grid>` | `GridLayoutGroup` | Uniform grid driven strictly by `cell-size-x` / `cell-size-y` and `spacing-x` / `spacing-y` (ignores child `LayoutElement` widths/heights!) |
+| `<stack>` | `StackLayoutGroup` (BSML custom) | Overlays all children on top of each other (useful for layering badges over cover art or swapping views inside one slot) |
+| `<bg>` / `<div>` | `RectTransform` + `BSML.Backgroundable` | Stretches to fill parent (`anchorMin=(0,0), anchorMax=(1,1)`). No automatic child flow—use for absolute positioning (`anchor-pos-x/y`) or as a full-screen background wrapper |
+
+### How Size Negotiation Works Each Layout Pass
+
+```mermaid
+flowchart TD
+    Child["Child LayoutElement (min / preferred / flexible)"] --> Parent["Parent LayoutGroup (child-control / child-expand / spacing / pad)"]
+    Parent --> Fitter["Parent ContentSizeFitter (horizontal-fit / vertical-fit)"]
+    Fitter --> Rect["Final RectTransform width & height"]
+```
+
+When Unity computes layout inside a `<vertical>` or `<horizontal>`:
+
+1. **Child reports sizes (`LayoutElement`):**
+   - `min-width` / `min-height`: hard lower bound.
+   - `pref-width` / `pref-height`: ideal size the element wants.
+   - `flexible-width` / `flexible-height`: share of *extra remaining space* (`0` = do not stretch, `1` = absorb remaining space).
+2. **Parent distributes space (`LayoutGroup`):**
+   - `pad` (or `pad-left`, `pad-right`, `pad-top`, `pad-bottom`) shrinks the inner available rectangle first.
+   - `spacing` reserves gaps between adjacent active children.
+   - `child-control-width` / `child-control-height`: when `true`, the parent writes the computed size onto each child's `RectTransform`. When `false`, the child keeps its own `sizeDelta`, which causes overlapping if you only set `pref-height` without `child-control-height='true'`.
+   - `child-expand-width` / `child-expand-height`: when `true` (Unity's default!), every child behaves as if `flexible-* >= 1`, **stretching empty space between rows or widening buttons across the whole panel**.
+   - `child-align`: anchors the children block when total child size is smaller than the container (`UpperCenter`, `MiddleLeft`, `MiddleCenter`, etc.).
+3. **Container shrinks or expands to fit (`ContentSizeFitter`):**
+   - `horizontal-fit='PreferredSize'` / `vertical-fit='PreferredSize'` resizes the container itself to the exact sum of its children + `spacing` + `pad`.
+   - `Unconstrained` (default) leaves the container's `RectTransform` at whatever its own parent gave it.
+
+<Aside type="tip" title="The Golden Rule for Clean Vertical Stacks">
+On almost every `<vertical>` container, explicitly set:
+```xml
+<vertical child-control-width='true' child-expand-width='true'
+          child-control-height='true' child-expand-height='false'
+          child-align='UpperCenter' spacing='1.5' pad='2'>
+```
+Turning **`child-expand-height='false'`** immediately eliminates 90% of mysterious vertical gaps!
+</Aside>
+
+---
+
+## Pitfall 1: Menus Clipping Into the Floor or Overflowing Screen Bounds
+
+### Beat Saber Screen Dimensions
+
+Beat Saber's three main curved menu screens (`MainScreen`, `LeftScreen`, `RightScreen`) live inside [`HMUI.ScreenSystem`](/BeatSaber-Modding-Docs/api/game-ui/hmui-screensystem/) at a canvas scale of `0.02` world meters per UI unit:
+
+| Screen | Approximate Usable Bounds (UI Units) | Practical Safe Content Box |
+| --- | --- | --- |
+| `MainScreen` (Center) | `~160 × 80` | `pref-width="110"` to `"135"`, total height `<= 76` |
+| `LeftScreen` / `RightScreen` | `~120 × 80` (narrower visual cone) | `pref-width="92"` to `"104"`, total height `<= 72` |
+| `TopScreen` (`TitleViewController`) | `~140 × 12` | Single compact horizontal bar (`pref-height="8"`) |
+| `BottomScreen` | `~140 × 16` | Compact status or control bar |
+
+If you stack 10 setting rows (`~8` UI units each = `80+` units) plus a header and footer inside a plain `<vertical>`, the bottom rows overflow below the screen's `RectTransform` and visibly **clip into the lobby floor**—and anything below the screen canvas may fail VR laser hit-testing.
+
+### The Fix: Bounded Scroll Container + `RectMask2D`
+
+Wrap long lists or settings inside a fixed-height panel containing `<settings-scroll-view>` (or `<scroll-view>`), which clips overflow with a Unity `RectMask2D` and adds Beat Saber's native Up/Down VR scroll arrows + thumbstick scrolling.
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```xml
+<!-- Header (~18 units) + Scroll Box (50 units) + Footer (8 units) = 76 units -> fits safely inside 80! -->
+<vertical child-control-height='true' child-expand-height='false' child-align='UpperCenter'
+          spacing='1.5' pad='2' pref-width='110'>
+  <vertical bg='round-rect-panel' bg-color='#000000B0' pad='2' pref-width='104' vertical-fit='PreferredSize'>
+    <text text='Mod Settings' font-size='4.2' color='#00E5FF' align='Center' />
+  </vertical>
+
+  <horizontal bg='round-rect-panel' bg-color='#00000088' pad='1' pref-width='104' pref-height='52' child-align='MiddleCenter'>
+    <settings-scroll-view pref-width='102' pref-height='50'>
+      <toggle-setting text='Option 1' value='opt-1' apply-on-change='true' bind-value='true' />
+      <slider-setting text='Option 2' value='opt-2' min='0' max='100' increment='5' apply-on-change='true' bind-value='true' />
+      <!-- Add 20 more settings safely without ever overflowing the screen -->
+    </settings-scroll-view>
+  </horizontal>
+</vertical>
+```
+
+**Bonus PC fix — left-edge clipping inside `<settings-scroll-view>`:**
+BSML's `<settings-scroll-view>` spawns an inner `ScrollView.contentTransform` whose default `VerticalLayoutGroup` padding can let wide labels touch the left edge of the `RectMask2D`. Fix it once in `DidActivate`:
+
+```csharp
+using HMUI;
+using UnityEngine;
+using UnityEngine.UI;
+
+private void FixScrollContentPadding()
+{
+    ScrollView? scroll = GetComponentInChildren<ScrollView>(true);
+    if (scroll == null || scroll.contentTransform == null) return;
+
+    if (scroll.contentTransform.TryGetComponent(out VerticalLayoutGroup vlg))
+    {
+        vlg.childControlWidth = true;
+        vlg.childForceExpandWidth = true;
+        vlg.padding = new RectOffset(5, 3, 1, 2);
+        LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.contentTransform);
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+On Quest-BSML, calling `BSML::Lite::CreateScrollView(panelBox)` inside a fixed-height XML `<vertical tags='scroll-box' pref-width='104' pref-height='48' />` can suffer from two quirks:
+1. The generated `BSMLScrollView` wrapper may use default negative offsets that bleed outside `panelBox`.
+2. `BSML::Lite` rows added to the inner `Content` `VerticalLayoutGroup` can be **crushed to height `0` and stack on top of each other** unless each direct row has an explicit `LayoutElement` height!
+
+Use these two battle-tested helpers to guarantee clean clipping and zero overlapping rows:
+
+```cpp
+#include "UnityEngine/RectTransform.hpp"
+#include "UnityEngine/UI/ContentSizeFitter.hpp"
+#include "UnityEngine/UI/LayoutElement.hpp"
+#include "UnityEngine/UI/VerticalLayoutGroup.hpp"
+#include "bsml/shared/BSML-Lite.hpp"
+
+UnityEngine::Transform* createBoundedScrollContent(
+    UnityEngine::Transform* panelBox, float contentWidth, float spacing = 1.2f) {
+    auto* contentGo = BSML::Lite::CreateScrollView(panelBox);
+    if (!contentGo) return nullptr;
+
+    // Stretch the BSMLScrollView root cleanly inside panelBox with 2-unit inset
+    auto scrollRoot = contentGo->get_transform();
+    while (scrollRoot && scrollRoot->get_parent() && scrollRoot->get_parent().ptr() != panelBox) {
+        scrollRoot = scrollRoot->get_parent();
+    }
+    if (scrollRoot) {
+        if (auto* rt = scrollRoot->GetComponent<UnityEngine::RectTransform*>()) {
+            rt->set_anchorMin({0.0f, 0.0f});
+            rt->set_anchorMax({1.0f, 1.0f});
+            rt->set_offsetMin({2.0f, 2.0f});
+            rt->set_offsetMax({-2.0f, -2.0f});
+            rt->set_anchoredPosition({0.0f, 0.0f});
+        }
+    }
+
+    if (auto* vlg = contentGo->GetComponent<UnityEngine::UI::VerticalLayoutGroup*>()) {
+        vlg->set_spacing(spacing);
+        vlg->set_childControlWidth(true);
+        vlg->set_childForceExpandWidth(true);
+        vlg->set_childControlHeight(true);
+        vlg->set_childForceExpandHeight(false);
+    }
+    auto* csf = contentGo->GetComponent<UnityEngine::UI::ContentSizeFitter*>();
+    if (!csf) csf = contentGo->AddComponent<UnityEngine::UI::ContentSizeFitter*>();
+    csf->set_verticalFit(UnityEngine::UI::ContentSizeFitter_FitMode::PreferredSize);
+
+    if (auto* crt = contentGo->GetComponent<UnityEngine::RectTransform*>()) {
+        crt->set_sizeDelta({contentWidth, 0.0f});
+    }
+    return contentGo->get_transform().ptr();
+}
+
+void fixSettingRow(UnityEngine::Component* widget, UnityEngine::Transform* listContent,
+                   float rowHeight = 7.6f, float rowWidth = 84.0f) {
+    auto row = widget->get_transform();
+    while (row && row->get_parent() && row->get_parent().ptr() != listContent) {
+        row = row->get_parent();
+    }
+    if (!row) return;
+    auto* go = row->get_gameObject();
+    auto* le = go->GetComponent<UnityEngine::UI::LayoutElement*>();
+    if (!le) le = go->AddComponent<UnityEngine::UI::LayoutElement*>();
+    le->set_minHeight(rowHeight);
+    le->set_preferredHeight(rowHeight);
+    le->set_flexibleHeight(0.0f);
+    le->set_minWidth(rowWidth);
+    le->set_preferredWidth(rowWidth);
+    le->set_flexibleWidth(1.0f);
+    if (auto* rt = go->GetComponent<UnityEngine::RectTransform*>()) {
+        rt->set_sizeDelta({rowWidth, rowHeight});
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Pitfall 2: Unclickable Tab Switchers & Invisible Raycast Blockers
+
+You place a button or [`HMUI.TextSegmentedControl`](/BeatSaber-Modding-Docs/api/game-ui/hmui-textsegmentedcontrol/) on screen, it looks crisp—and yet your VR laser passes right through it or refuses to highlight it. Check these four root causes in order:
+
+1. **Wrong `Screen` / `VRGraphicRaycaster` host:**
+   If you attach buttons to `MainScreen` and offset them upward above `MainScreen`'s top edge (`anchoredPosition.y > 40`), **`TopScreen`'s full-width `HMUI.Touchable` canvas sits in front and swallows every VR raycast!**
+   - **Fix:** Attach top title-bar buttons directly to `screenSystem.titleViewController.rectTransform` so `TopScreen`'s own `VRGraphicRaycaster` handles hover, haptics, and clicks.
+2. **Sibling Z-Order:**
+   In Unity `UGUI`, **later siblings render on top and receive raycasts first**. An invisible decorative `<bg>`, full-screen `ImageView`, or `HMUI.Touchable` added *after* your interactive widget blocks every click underneath it.
+   - **Fix:** Call `myControlRect.SetAsLastSibling()` on overlays, and set `raycast-target='false'` (`image.raycastTarget = false`) on purely visual backgrounds and badges.
+3. **`CanvasGroup.blocksRaycasts` / `interactable`:**
+   Beat Saber fades inactive screens using `CanvasGroup`. If an ancestor `CanvasGroup` has `blocksRaycasts = false` or `interactable = false`, nothing inside can be clicked. Conversely, if a floating status overlay leaves `blocksRaycasts = true`, it will eat clicks meant for the menu behind it.
+4. **`TextSegmentedControl` zero-width parent collapse:**
+   [`TextSegmentedControl`](/BeatSaber-Modding-Docs/api/game-ui/hmui-textsegmentedcontrol/) sizes its tab pills proportionally to its own `RectTransform.rect.width`. Inside a `<horizontal>` with `child-expand-width='false'` and no `pref-width`, the control collapses to width `0`—the text may still render via `overflowMode = Overflow`, making the labels look visible while their hitboxes have width `0`!
+   - **Fix:** Always give `<text-segments>` or its parent container an explicit `pref-width` (e.g., `pref-width="64" pref-height="7.5"`) or explicit `RectTransform.sizeDelta`.
+
+---
+
+## Pitfall 3: Ghost Gaps & Huge Unwanted Spacing
+
+**Symptom:** Two compact panels sit in a `<vertical>` with a massive 30-unit empty void between them, even though `spacing="1.5"`.
+
+**Cause:** Unity's `VerticalLayoutGroup` defaults to `childForceExpandHeight = true`. If the parent `<vertical>` stretches to the full 80-unit height of `MainScreen`, Unity divides all leftover space across every child—even children with `pref-height="12"`!
+
+**Fix (pick the right combination):**
+- Set `child-expand-height='false'` and `child-align='UpperCenter'` (or `MiddleCenter`) on the outer `<vertical>`.
+- Add `vertical-fit='PreferredSize'` on cards that should hug their text tightly (like a 3-line status header).
+- On `<horizontal>` button bars, set `child-expand-width='false'` and `child-align='MiddleCenter'` so two `pref-width='28'` buttons sit snugly side by side instead of being pushed to opposite edges of the screen.
+- For `<text>` inside `<vertical>` cards, set `word-wrapping='false' overflow-mode='Ellipsis'` and an explicit `pref-width` so long player or song names never wrap onto 3 lines and blow out card height.
+
+---
+
+## Pitfall 4: PC vs Quest-BSML Attribute Differences & Dark Glass Panels
+
+There are a few subtle runtime differences between PC `BSML.dll` and `Quest-BSML` that will make an identical XML file look pitch-black or misaligned on Quest unless you account for them:
+
+| Visual Feature | PC (`BSML.dll`) | Quest (`Quest-BSML`) |
+| --- | --- | --- |
+| **Translucent panel background** | `bg='round-rect-panel' bg-color='#00000099'` (8-digit `#RRGGBBAA` works!) | `bg='round-rect-panel' background-color='#000000' background-alpha='0.60'` (6-digit color + separate `background-alpha`!) |
+| **Gradient override on `Backgroundable`** | Applying `bg-color` tints cleanly | `round-rect-panel` can keep Beat Saber's default vertex gradient unless you set `bg->background->set_gradient(false)` in C++ |
+| **Scrolling settings container** | `<settings-scroll-view>` / `<scrollable-settings-container>` works directly with child setting tags | Prefer an empty `<vertical tags='scroll-box' pref-height='48' />` + `BSML::Lite::CreateScrollView` + `fixSettingRow` for 100% reliable row heights |
+| **Dynamic visibility** | `active='~my-bool'` updates reactively via `NotifyPropertyChanged` | Either bind a `DECLARE_BSML_PROPERTY` or toggle `go->SetActive(visible)` via cached tagged `GameObject*` |
+
+### Creating Beat Saber's Native Translucent Dark Glass Look on Quest
+
+On Quest, calling a tiny post-parse helper right after `BSML::parse_and_construct` converts every `BSML::Backgroundable` panel into a uniform translucent dark glass tint matching PC's `#00000099` cards:
+
+```cpp
+#include "bsml/shared/BSML/Components/Backgroundable.hpp"
+
+void applyGlassBackgrounds(UnityEngine::Transform* root, float alpha = 0.56f) {
+    if (!root) return;
+    UnityEngine::Color tint(0.03f, 0.05f, 0.09f, alpha);
+    auto bgs = root->GetComponentsInChildren<BSML::Backgroundable*>(true);
+    if (!bgs) return;
+    for (int i = 0; i < static_cast<int>(bgs.size()); ++i) {
+        if (auto* bg = bgs[i]; bg && bg->background) {
+            bg->background->set_gradient(false);
+            bg->background->set_color(tint);
+        }
+    }
+}
+```
+
+---
+
+## Pitfall 5: Scaling the Icon Inside `<button-with-icon>` Without Enlarging the Button
+
+In BSML, `<button-with-icon>` (alias `<icon-button>`) wraps an inner `Content` `HorizontalLayoutGroup` with generous padding around an `Icon` (`HMUI.ImageView`). If you make a compact `8 × 8` icon button (for example, a gear, lock, or dice button in a title bar), the inner icon often shrinks to a tiny hard-to-read speck—and enlarging `pref-width`/`pref-height` makes the whole button gigantic.
+
+**The clean fix:** shrink `Content`'s `LayoutGroup.padding` and scale only the inner `Icon` `RectTransform` (`localScale`) while leaving the button's `8 × 8` frame and hitbox untouched!
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+using UnityEngine;
+using UnityEngine.UI;
+
+// Run once right after BSMLParser.Instance.Parse(...) on your icon bar GameObject
+foreach (Button button in iconBarRoot.GetComponentsInChildren<Button>(true))
+{
+    Transform? content = button.transform.Find("Content");
+    if (content != null && content.TryGetComponent(out LayoutGroup layout))
+    {
+        layout.padding = new RectOffset(1, 1, 1, 1);
+    }
+
+    Transform? icon = content != null ? content.Find("Icon") : button.transform.Find("Icon");
+    if (icon != null)
+    {
+        icon.localScale = new Vector3(1.5f, 1.5f, 1f);
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "UnityEngine/RectOffset.hpp"
+#include "UnityEngine/UI/Button.hpp"
+#include "UnityEngine/UI/LayoutGroup.hpp"
+#include "bsml/shared/BSML/Components/ButtonIconImage.hpp"
+
+void enlargeButtonIcon(UnityEngine::UI::Button* button, float scale = 1.5f) {
+    if (!button) return;
+    auto* tr = button->get_transform();
+    if (auto* content = tr->Find("Content")) {
+        if (auto* lg = content->GetComponent<UnityEngine::UI::LayoutGroup*>()) {
+            lg->set_padding(UnityEngine::RectOffset::New_ctor(1, 1, 1, 1));
+        }
+        if (auto* icon = content->Find("Icon")) {
+            icon->set_localScale({scale, scale, 1.0f});
+            return;
+        }
+    }
+    if (auto* iconComp = button->GetComponent<BSML::ButtonIconImage*>()) {
+        if (iconComp->image) {
+            iconComp->image->get_transform()->set_localScale({scale, scale, 1.0f});
+        }
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Pitfall 6: VR Laser Slider Increment Precision
+
+[`HMUI.RangeValuesTextSlider`](/BeatSaber-Modding-Docs/api/game-ui/hmui-rangevaluestextslider/) (used by `<slider-setting>`) maps your VR controller ray's horizontal hit position onto `numberOfSteps = ((max - min) / increment) + 1`. Because VR controllers have natural hand micro-jitter at 2–3 meters from the curved canvas:
+
+- **Too fine (`increment="0.001"` on `0..1` = 1,001 steps):** It becomes nearly impossible for a VR player to land cleanly on `0.50`, and releasing the trigger often shifts the value by `±0.004`.
+- **Too coarse (`increment="0.10"` on a HUD viewport offset `0..1`):** Each notch jumps ~10% of the headset's field of view, making it impossible to place a HUD icon comfortably at the edge of the visor.
+- **Sweet spots for VR sliders:**
+  - **Normalized viewport offsets (`0.00..1.00`):** `increment="0.02"` (51 steps — fine enough for precise visor placement, wide enough to hit exact values cleanly with a laser).
+  - **World distances in meters (`0.30..1.20`):** `increment="0.05"` (19 steps — 5 cm per notch).
+  - **Percentages (`0..200%` volume/opacity):** `integer-only="true" increment="5"` (or `increment="10"` for `20..300%` mic gain).
+  - **Discrete small counts (countdown seconds `3..15`):** Prefer `<increment-setting>` (`<` / `>` arrow buttons) instead of a continuous slider so players click exact integers effortlessly!
+
+## Related Reference Pages
+
+- [BSML Fundamentals (PC & Quest)](/BeatSaber-Modding-Docs/bsml/fundamentals/)
+- [Complete BSML Tags & Attributes Reference](/BeatSaber-Modding-Docs/bsml/tags-reference/)
+- [API: `ScreenSystem`](/BeatSaber-Modding-Docs/api/game-ui/hmui-screensystem/) · [`ScrollView`](/BeatSaber-Modding-Docs/api/game-ui/hmui-scrollview/) · [`RangeValuesTextSlider`](/BeatSaber-Modding-Docs/api/game-ui/hmui-rangevaluestextslider/) · [`Touchable`](/BeatSaber-Modding-Docs/api/game-ui/hmui-touchable/)

@@ -1,0 +1,109 @@
+---
+title: "PlayerTransforms"
+description: "Verified 1.40.8 API reference for PlayerTransforms (Main.dll) and Quest bs-cordl (GlobalNamespace/PlayerTransforms.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>PlayerTransforms</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/PlayerTransforms.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::PlayerTransforms</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Tracks head and left/right hand transforms in both world and pseudo-local room space (`headPseudoLocalPos`, `leftHandPseudoLocalPos`, `rightHandPseudoLocalPos`, `_originTransform`).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `headPseudoLocalPos` | `Vector3` | get |  |
+| `headPseudoLocalRot` | `Quaternion` | get |  |
+| `headPseudoLocalZOnlyPos` | `Vector3` | get |  |
+| `headWorldPos` | `Vector3` | get |  |
+| `headWorldRot` | `Quaternion` | get |  |
+| `leftHandPseudoLocalPos` | `Vector3` | get |  |
+| `leftHandPseudoLocalRot` | `Quaternion` | get |  |
+| `rightHandPseudoLocalPos` | `Vector3` | get |  |
+| `rightHandPseudoLocalRot` | `Quaternion` | get |  |
+
+## Constructors
+
+```csharp
+public PlayerTransforms();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ClearHeadPositionOverride()` | `public` |  |
+| `void OverrideHeadPos(Vector3 pos)` | `public` |  |
+| `void Awake()` | `protected` |  |
+| `void Update()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_beatmapKey` | `BeatmapKey?` | `private` |
+| `_headPseudoLocalPos` | `Vector3` | `private` |
+| `_headPseudoLocalRot` | `Quaternion` | `private` |
+| `_headPseudoLocalZOnlyPos` | `Vector3` | `private` |
+| `_headTransform` | `Transform` | `private` |
+| `_headWorldPos` | `Vector3` | `private` |
+| `_headWorldRot` | `Quaternion` | `private` |
+| `_leftHandPseudoLocalPos` | `Vector3` | `private` |
+| `_leftHandPseudoLocalRot` | `Quaternion` | `private` |
+| `_leftHandTransform` | `Transform` | `private` |
+| `_originParentTransform` | `Transform` | `private` |
+| `_originTransform` | `Transform` | `private` |
+| `_overrideHeadPos` | `bool` | `private` |
+| `_rightHandPseudoLocalPos` | `Vector3` | `private` |
+| `_rightHandPseudoLocalRot` | `Quaternion` | `private` |
+| `_rightHandTransform` | `Transform` | `private` |
+| `_useOriginParentTransformForPseudoLocalCalculations` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/PlayerTransforms.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_PlayerTransforms_Awake, &::GlobalNamespace::PlayerTransforms::Awake, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_headTransform` | `0x20` |
+| `_originTransform` | `0x28` |
+| `_leftHandTransform` | `0x30` |
+| `_rightHandTransform` | `0x38` |
+| `_beatmapKey` | `0x40` |
+| `_overrideHeadPos` | `0x60` |
+| `_headWorldPos` | `0x64` |
+| `_headWorldRot` | `0x70` |
+| `_headPseudoLocalPos` | `0x80` |
+| `_headPseudoLocalRot` | `0x8c` |
+| `_headPseudoLocalZOnlyPos` | `0x9c` |
+| `_leftHandPseudoLocalPos` | `0xa8` |
+| `_leftHandPseudoLocalRot` | `0xb4` |
+| `_rightHandPseudoLocalPos` | `0xc4` |
+| `_rightHandPseudoLocalRot` | `0xd0` |
+| `_originParentTransform` | `0xe0` |
+| `_useOriginParentTransformForPseudoLocalCalculations` | `0xe8` |
+
+</details>
+

@@ -1,0 +1,99 @@
+/* Beat Saber Neon Cyan / Crimson accent palette for Starlight */
+:root {
+  --sl-color-accent-low: #0a2d3a;
+  --sl-color-accent: #00b8e6;
+  --sl-color-accent-high: #7ee8ff;
+  --sl-content-width: 56rem;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d6f5ff;
+  --sl-color-accent: #0077a3;
+  --sl-color-accent-high: #003e57;
+}
+
+.api-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 1.5rem 0;
+  padding: 0.9rem 1rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--sl-color-hairline-shade);
+  background: var(--sl-color-bg-nav);
+  font-size: 0.9rem;
+}
+
+.api-meta-grid strong {
+  display: block;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--sl-color-gray-3);
+  margin-bottom: 0.2rem;
+}
+
+.api-meta-grid code {
+  font-size: 0.85rem;
+}
+
+.badge-pc,
+.badge-quest,
+.badge-ver {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-right: 0.35rem;
+}
+
+.badge-pc {
+  background: rgba(0, 184, 230, 0.16);
+  color: var(--sl-color-accent-high);
+  border: 1px solid rgba(0, 184, 230, 0.45);
+}
+
+.badge-quest {
+  background: rgba(235, 58, 90, 0.16);
+  color: #ff859b;
+  border: 1px solid rgba(235, 58, 90, 0.45);
+}
+
+.badge-ver {
+  background: rgba(80, 210, 120, 0.14);
+  color: #7ee7a4;
+  border: 1px solid rgba(80, 210, 120, 0.4);
+}
+
+:root[data-theme='light'] .badge-quest {
+  color: #b41838;
+}
+
+:root[data-theme='light'] .badge-ver {
+  color: #166534;
+}
+
+.mermaid-diagram {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--sl-color-hairline-shade);
+  background: var(--sl-color-bg-nav);
+  overflow-x: auto;
+  display: flex;
+  justify-content: center;
+}
+
+.mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+table {
+  font-size: 0.9rem;
+}
+
+table code {
+  white-space: nowrap;
+}

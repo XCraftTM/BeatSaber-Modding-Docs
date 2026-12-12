@@ -1,0 +1,277 @@
+---
+title: AudioTimeSyncController & Sync Invariants
+description: Verified Beat Saber 1.40.8 deep-dive into AudioTimeSyncController math (_songTimeOffset & _audioLatency), timeScale speed modifiers, hooking GameSongController.StartSong for synchronized start gates with MultiplayerIntroCountdown, and SongPreviewPlayer menu audio.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Every note jump, lighting event, lyric overlay, replay frame, and multiplayer drift check in Beat Saber revolves around one master clock: [`AudioTimeSyncController`](/BeatSaber-Modding-Docs/api/game-gameplay/audiotimesynccontroller/) (exposed read-only through [`IAudioTimeSource`](/BeatSaber-Modding-Docs/api/game-gameplay/iaudiotimesource/)).
+
+Misunderstanding how `_songTimeOffset`, `_audioLatency`, and `_timeScale` interact inside `AudioTimeSyncController` is the #1 cause of subtle multiplayer desyncs—especially for players who use Bluetooth headphones or custom audio latency calibration.
+
+---
+
+## The Verified 1.40.8 `AudioTimeSyncController` Invariant
+
+Beat Saber's gameplay clock tracks **beatmap time** (`songTime`), while the underlying Unity `AudioSource` plays **shifted audio time** (`_audioSource.time`). Verified directly against Beat Saber `1.40.8` behavior:
+
+1. **When `StartSong(float startTimeOffset)` or `SeekTo(float startTimeOffset)` runs:**
+   - The logical beatmap clock is set to:
+     ```text
+     _songTime = _startSongTime + startTimeOffset * _timeScale
+     ```
+   - The `AudioSource` playback head is shifted forward by both the map's `songTimeOffset` and the player's calibrated audio latency:
+     ```text
+     _audioSource.time = _songTime + _songTimeOffset + _audioLatency
+     ```
+2. **Every frame during `Update()`:**
+   - `AudioTimeSyncController` advances `_songTime` by `deltaTime * _timeScale` and compares it against the actual audio hardware playback head—**subtracting `(_songTimeOffset + _audioLatency)` back out** when computing the audio sync error!
+
+```mermaid
+flowchart LR
+    Seek["SeekTo(offsetSec)"] --> SongClock["_songTime = _startSongTime + offsetSec * _timeScale"]
+    SongClock --> AudioHead["_audioSource.time = _songTime + _songTimeOffset + _audioLatency"]
+    AudioHead --> UpdateLoop["Update(): compares _songTime vs (_audioSource.time - _songTimeOffset - _audioLatency)"]
+    UpdateLoop --> Exposed["Public songTime = Pure Logical Beatmap Clock!"]
+```
+
+<Aside type="danger" title="NEVER Add _audioLatency or _songTimeOffset to Drift Calculations!">
+Because `SeekTo` adds `(_songTimeOffset + _audioLatency)` to `_audioSource.time` and `Update()` subtracts the exact same sum back out, **`audioTimeSyncController.songTime` ALREADY tracks the pure logical beatmap/round clock directly!**
+
+If your multiplayer or replay mod mistakenly adds `_audioLatency` or `_songTimeOffset` when comparing against an expected server round clock, **every player with non-zero Audio Latency settings will permanently think they are drifting and stutter-seek continuously!**
+</Aside>
+
+### Exact Cross-Player Drift & Resync Formula
+
+Notice the units carefully:
+- **`songTime` and `startSongTime`** are in **chart/beatmap seconds** (which advance faster or slower according to `timeScale`).
+- **`StartSong(offset)` and `SeekTo(offset)`** take **real wall-clock seconds** elapsed since the level's start position!
+
+Therefore, given a synchronized wall-clock round timer `roundSec` (real seconds since round start):
+
+```csharp
+// Convert the level's starting beatmap position into real wall-clock seconds
+// (Usually 0f, or > 0f if launched mid-song with PracticeSettings!)
+float levelStartRoundSec = audio.startSongTime / audio.timeScale;
+
+// Expected beatmap songTime right now
+float expectedSongTime = audio.startSongTime + (heldStartOffsetSec + roundSec - levelStartRoundSec) * audio.timeScale;
+
+// Drift expressed in real wall-clock seconds (positive = ahead, negative = behind)
+float driftWallSec = (audio.songTime - expectedSongTime) / audio.timeScale;
+
+// If |driftWallSec| exceeds your threshold (e.g. 0.25s), seek cleanly:
+if (Math.Abs(driftWallSec) > 0.25f)
+{
+    gameSongController.SeekTo(heldStartOffsetSec + Math.Max(0f, roundSec - levelStartRoundSec));
+}
+```
+
+### `timeScale` Values for Song Speed Modifiers
+
+| `GameplayModifiers.SongSpeed` | `AudioTimeSyncController.timeScale` | Real Duration of a 120s Song |
+| --- | --- | --- |
+| `Slower` | `0.85f` | `~141.2 s` |
+| `Normal` | `1.00f` | `120.0 s` |
+| `Faster` | `1.20f` | `100.0 s` |
+| `SuperFast` | `1.50f` | `80.0 s` |
+
+When `PracticeSettings` is active (`songSpeedMul != 1f`), `timeScale` reflects the practice multiplier instead of `GameplayModifiers.songSpeed`. Reading `audioTimeSyncController.timeScale` at runtime handles **both** cases uniformly.
+
+---
+
+## The Synchronized Start Gate Pattern (`GameSongController.StartSong`)
+
+In multiplayer, tournament, or coordinated-replay mods, every player loads the gameplay scene at a different speed (PC SSD vs Quest storage). If you let Beat Saber play immediately, fast loaders start slicing notes 3 seconds before slow loaders finish loading!
+
+The cleanest 1.40.8 pattern is to **hold [`GameSongController.StartSong(float songTimeOffset)`](/BeatSaber-Modding-Docs/api/game-gameplay/gamesongcontroller/)**:
+
+1. While held, the gameplay scene, environment, sabers, and `AudioClip` are **100% loaded**, but `AudioTimeSyncController` remains paused (`State.Stopped`) so no notes move and audio stays silent.
+2. Notify your server/coordinator that this client is ready, and optionally display a floating `"WAITING FOR PLAYERS..."` banner.
+3. Once all players finish loading (or a timeout expires), schedule a synchronized `startTime` ~`3.0s` in the future and trigger the vanilla **`MultiplayerIntroCountdown`** (`READY · SET · GO`).
+4. When the target clock arrives, release the gate by calling `gameSongController.StartSong(heldOffsetSec + lateBySec)`.
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+#nullable enable
+using System;
+using SiraUtil.Affinity;
+using UnityEngine;
+
+internal sealed class SongStartGate : IAffinity
+{
+    private bool _armed;
+    private bool _releasing;
+    private GameSongController? _controller;
+    private AudioTimeSyncController? _audio;
+    private float _heldOffsetSec;
+    private float _levelStartSongTime;
+    private float _timeScale = 1f;
+
+    public event Action? LevelReadyAndHeld;
+
+    public void Arm()
+    {
+        _armed = true;
+        _releasing = false;
+        _controller = null;
+    }
+
+    [AffinityPrefix]
+    [AffinityPatch(typeof(GameSongController), nameof(GameSongController.StartSong))]
+    private bool BeforeStartSong(GameSongController __instance, float songTimeOffset)
+    {
+        if (!_armed || _releasing)
+        {
+            return true; // Pass through cleanly for normal solo play or when releasing!
+        }
+
+        _controller = __instance;
+        _heldOffsetSec = songTimeOffset;
+        _audio = UnityEngine.Object.FindObjectOfType<AudioTimeSyncController>();
+        _levelStartSongTime = _audio != null ? _audio.startSongTime : 0f;
+        _timeScale = (_audio != null && _audio.timeScale > 0f) ? _audio.timeScale : 1f;
+
+        LevelReadyAndHeld?.Invoke();
+        return false; // Hold playback until ReleaseAtRoundTime() is called
+    }
+
+    public void ReleaseAtRoundTime(float roundSec)
+    {
+        if (_controller == null || _releasing) return;
+
+        _releasing = true;
+        _armed = false;
+        float levelStartRoundSec = _levelStartSongTime / _timeScale;
+        float lateBySec = Math.Max(0f, roundSec - levelStartRoundSec);
+
+        // Calls the original StartSong (prefix now returns true because _releasing == true)
+        _controller.StartSong(_heldOffsetSec + lateBySec);
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "GlobalNamespace/AudioTimeSyncController.hpp"
+#include "GlobalNamespace/GameSongController.hpp"
+#include "beatsaber-hook/shared/utils/hooking.hpp"
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+
+bool gGateArmed = false;
+bool gGateReleasing = false;
+float gHeldOffsetSec = 0.0f;
+float gLevelStartSongTime = 0.0f;
+float gLevelTimeScale = 1.0f;
+SafePtrUnity<GlobalNamespace::GameSongController> gSongController;
+SafePtrUnity<GlobalNamespace::AudioTimeSyncController> gAudioSync;
+
+MAKE_HOOK_MATCH(GameSongController_StartSong,
+                &GlobalNamespace::GameSongController::StartSong,
+                void,
+                GlobalNamespace::GameSongController* self,
+                float_t songTimeOffset) {
+    if (!gGateArmed || gGateReleasing) {
+        GameSongController_StartSong(self, songTimeOffset);
+        return;
+    }
+
+    gSongController = self;
+    gHeldOffsetSec = songTimeOffset;
+    if (self && self->_audioTimeSyncController) {
+        gAudioSync = self->_audioTimeSyncController;
+        gLevelStartSongTime = self->_audioTimeSyncController->startSongTime;
+        float ts = self->_audioTimeSyncController->timeScale;
+        gLevelTimeScale = (ts > 0.0f) ? ts : 1.0f;
+    }
+
+    onLocalLevelHeldReady();  // Send LevelLoaded(true) to server
+}
+
+void releaseStartGate(float roundSec) {
+    if (!gSongController.isAlive() || gGateReleasing) return;
+    gGateReleasing = true;
+    gGateArmed = false;
+    float levelStartRoundSec = gLevelStartSongTime / gLevelTimeScale;
+    float lateBySec = std::max(0.0f, roundSec - levelStartRoundSec);
+    gSongController->StartSong(gHeldOffsetSec + lateBySec);
+}
+```
+
+</TabItem>
+</Tabs>
+
+### Playing Beat Saber's Vanilla `MultiplayerIntroCountdown`
+
+While your start gate holds the song during the final 3 seconds before launch, you can instantiate Beat Saber's real 4-layer glowing 3D `"READY · SET · GO"` countdown prefab via Unity Addressables:
+
+- **Addressables key:** `"Assets/Prefabs/Effects/MultiplayerIntroCountdown.prefab"`
+- **Component:** [`MultiplayerIntroCountdown`](/BeatSaber-Modding-Docs/api/game-multiplayer/multiplayerintrocountdown/) (`StartCountdown(float seconds, float delay, float durationMultiplier)`).
+- **Audio clips note:** The countdown prefab itself references the visual meshes/animations, while the 4 original countdown `AudioClip` assets (`MultiplayerCountdownBuildUp`, `MultiplayerCountdownReady`, `MultiplayerCountdownSet`, `MultiplayerCountdownGo`) live inside Beat Saber's `MultiplayerGameplay` scene assets. Always preload the Addressables prefab cleanly in menu/init and keep a lightweight fallback `FloatingScreen` countdown if Addressables loading is still pending or fails.
+
+---
+
+## Menu Background Audio with `SongPreviewPlayer`
+
+In the menu scene, Beat Saber plays song previews through [`SongPreviewPlayer`](/BeatSaber-Modding-Docs/api/game-levels/songpreviewplayer/) (injectable on PC; on Quest locate via `Resources::FindObjectsOfTypeAll<GlobalNamespace::SongPreviewPlayer*>()`).
+
+### Critical Difference: OST vs Custom `GetPreviewAudioClip()`
+
+[`IPreviewMediaData.GetPreviewAudioClip()`](/BeatSaber-Modding-Docs/api/game-levels/ipreviewmediadata/) behaves differently depending on the song source:
+
+| Level Source | What `GetPreviewAudioClip()` Returns | Practical Consequence |
+| --- | --- | --- |
+| **OST / DLC levels** | A dedicated **~12-second preview `AudioClip`** (pre-trimmed around `previewStartTime`) | Seeking to `positionSec >= clip.length` (e.g. `45s` into a lobby sync track) fails or clamps! Check `positionSec < clip.length` before seeking |
+| **Custom maps (SongCore)** | The **entire full-length song `AudioClip`** | Use `level.previewStartTime` and `level.previewDuration` for normal previews, or seek to `positionSec + level.songTimeOffset` to sync lobby music with a running round! |
+
+```csharp
+#nullable enable
+using System.Threading.Tasks;
+using UnityEngine;
+
+public async Task<bool> PlaySyncedLobbyPreviewAsync(
+    SongPreviewPlayer previewPlayer,
+    BeatmapLevel level,
+    float positionSec,
+    float volume = 1.0f)
+{
+    AudioClip? clip = await level.previewMediaData.GetPreviewAudioClip();
+    if (previewPlayer == null || clip == null || positionSec >= clip.length)
+    {
+        return false;
+    }
+
+    // Shift by the chart's songTimeOffset so audio aligns with logical song time
+    float maxStart = Mathf.Max(0f, clip.length - 0.1f);
+    float start = Mathf.Clamp(positionSec + level.songTimeOffset, 0f, maxStart);
+    float remainingDuration = Mathf.Max(0f, clip.length - start);
+
+    previewPlayer.CrossfadeTo(clip, volume, start, remainingDuration, onFadeOutCallback: null);
+    return true;
+}
+
+// Always restore Beat Saber's default menu ambiance when leaving your screen!
+public void RestoreDefaultMenuMusic(SongPreviewPlayer previewPlayer)
+{
+    if (previewPlayer != null)
+    {
+        previewPlayer.CrossfadeToDefault();
+    }
+}
+```
+
+<Aside type="tip" title="Race-Condition Guard on Async Preview Loads">
+Because `GetPreviewAudioClip()` is asynchronous, a user clicking rapidly through songs can complete an *older* clip load after a *newer* selection (or after `CrossfadeToDefault()` was already called). Always increment a monotonic `_playVersion` counter before `await` and bail out if `version != _playVersion` after resuming!
+</Aside>
+
+## Related Reference Pages
+
+- [Song Catalog, BeatmapKey & Level Launching](/BeatSaber-Modding-Docs/gameplay/levels-and-launching/)
+- [Notes, Sabers, Scoring & Pause Control](/BeatSaber-Modding-Docs/gameplay/notes-sabers-pause/)
+- [API: `AudioTimeSyncController`](/BeatSaber-Modding-Docs/api/game-gameplay/audiotimesynccontroller/) · [`IAudioTimeSource`](/BeatSaber-Modding-Docs/api/game-gameplay/iaudiotimesource/) · [`GameSongController`](/BeatSaber-Modding-Docs/api/game-gameplay/gamesongcontroller/) · [`MultiplayerIntroCountdown`](/BeatSaber-Modding-Docs/api/game-multiplayer/multiplayerintrocountdown/) · [`SongPreviewPlayer`](/BeatSaber-Modding-Docs/api/game-levels/songpreviewplayer/) · [`IPreviewMediaData`](/BeatSaber-Modding-Docs/api/game-levels/ipreviewmediadata/)

@@ -1,0 +1,31 @@
+---
+title: "MenuButtons"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.MenuButtons.MenuButtons (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.MenuButtons.MenuButtons</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+  <div><strong>Inherits</strong><code>ZenjectSingleton&lt;MenuButtons&gt;</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Registers buttons in Beat Saber's left-hand `Mods` main menu panel (`RegisterButton`).
+</Aside>
+
+<Aside type="tip" title="Quest Equivalent">
+Quest-BSML: `BSML::Register::RegisterMainMenu<T>(title, subTitle, tooltip)`.
+</Aside>
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void RegisterButton(MenuButton menuButton)` | `public` |  |
+| `void UnregisterButton(MenuButton menuButton)` | `public` |  |
+

@@ -1,0 +1,50 @@
+---
+title: "Zenjector"
+description: "Verified 1.40.8 API reference for SiraUtil.Zenject.Zenjector (SiraUtil.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SiraUtil.Zenject.Zenjector</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>SiraUtil.dll</code></div>
+</div>
+
+A constructor class for building Zenject installer registration events.
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Entry point injected into `[Init]` of a BSIPA plugin to register Zenject installers (`Install(Location, ...)`, `UseLogger`, `UseMetadataBinder`).
+</Aside>
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Expose(string contractName)` | `public` |  |
+| `void Install(Location location, object[] parameters)` | `public` | Install bindings to a custom location with a backing installer(s). |
+| `void Install(object[] parameters)` | `public` |  |
+| `void Install(Location location, Action<DiContainer> installCallback)` | `public` | Install bindings to a custom location with a backing installer(s). |
+| `void Install(Action<DiContainer> installCallback)` | `public` |  |
+| `void Mutate(string contractName, Action<SceneDecoratorContext, TM0> mutationCallback)` | `public` |  |
+| `void UseAutoBinder()` | `public` | Registers autobinding support, which provides easy zenject binding installations through the `BindAttribute` attribute. |
+| `void UseHttpService(HttpServiceType type = default)` | `public` | Allows you to use SiraUtil's HTTP service system. |
+| `void UseLogger(Logger logger = default)` | `public` | Sets up a logger to be used in Zenject. |
+| `void UseMetadataBinder()` | `public` |  |
+| `void UseSiraSync(SiraSyncServiceType type = default, string userID = default, string modID = default)` | `public` | SiraSync allows you to get generic info about your mod from the internet like the latest version and changelog. |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_autoBinded` | `bool` | `private` |
+| `_autobindInstructions` | `HashSet<AutobindInstruction>` | `private` |
+| `_exposeSets` | `HashSet<ExposeSet>` | `private` |
+| `_installInstructions` | `HashSet<InstallInstruction>` | `private` |
+| `_installSets` | `HashSet<InstallSet>` | `private` |
+| `_mutateSets` | `HashSet<MutateSet>` | `private` |
+

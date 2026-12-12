@@ -1,0 +1,99 @@
+---
+title: "EnvironmentInfoSO"
+description: "Verified 1.40.8 API reference for EnvironmentInfoSO (DataModels.dll) and Quest bs-cordl (GlobalNamespace/EnvironmentInfoSO.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>EnvironmentInfoSO</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Inherits</strong><code>PersistentScriptableObject</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/EnvironmentInfoSO.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::EnvironmentInfoSO</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Descriptor for a Beat Saber lighting environment.
+</Aside>
+
+**Implements:** `IEnvironmentInfo`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `colorScheme` | `ColorSchemeSO` | get |  |
+| `defaultLightshowAsset` | `TextAsset` | get |  |
+| `environmentIntensityReductionOptions` | `EnvironmentIntensityReductionOptions` | get |  |
+| `environmentKeywords` | `IReadOnlyList<string>` | get |  |
+| `environmentLightGroups` | `IEnvironmentLightGroups` | get |  |
+| `environmentName` | `string` | get |  |
+| `environmentSizeData` | `EnvironmentSizeData` | get |  |
+| `environmentType` | `EnvironmentType` | get |  |
+| `isBranded` | `bool` | get |  |
+| `isInDevelopment` | `bool` | get |  |
+| `order` | `int` | get |  |
+| `sceneInfo` | `SceneInfo` | get |  |
+| `serializedName` | `string` | get |  |
+
+## Constructors
+
+```csharp
+public EnvironmentInfoSO();
+```
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `kLightGroupSubDir` | `string` | `static const = "LightGroups"` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_colorScheme` | `ColorSchemeSO` | `internal` |
+| `_defaultLightshowAsset` | `TextAsset` | `internal` |
+| `_environmentIntensityReductionOptions` | `EnvironmentIntensityReductionOptions` | `internal` |
+| `_environmentKeywords` | `List<string>` | `internal` |
+| `_environmentName` | `string` | `internal` |
+| `_environmentSizeData` | `EnvironmentSizeData` | `internal` |
+| `_environmentType` | `EnvironmentType` | `internal` |
+| `_lightGroups` | `EnvironmentLightGroups` | `internal` |
+| `_order` | `int` | `internal` |
+| `_sceneInfo` | `SceneInfo` | `internal` |
+| `_serializedName` | `string` | `internal` |
+| `_tags` | `Tags` | `internal` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/EnvironmentInfoSO.hpp"
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_environmentName` | `0x18` |
+| `_colorScheme` | `0x20` |
+| `_sceneInfo` | `0x28` |
+| `_serializedName` | `0x30` |
+| `_tags` | `0x38` |
+| `_environmentType` | `0x3c` |
+| `_environmentSizeData` | `0x40` |
+| `_environmentIntensityReductionOptions` | `0x48` |
+| `_environmentKeywords` | `0x50` |
+| `_lightGroups` | `0x58` |
+| `_defaultLightshowAsset` | `0x60` |
+| `_order` | `0x68` |
+
+</details>
+

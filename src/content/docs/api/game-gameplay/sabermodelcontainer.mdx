@@ -1,0 +1,66 @@
+---
+title: "SaberModelContainer"
+description: "Verified 1.40.8 API reference for SaberModelContainer (Main.dll) and Quest bs-cordl (GlobalNamespace/SaberModelContainer.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SaberModelContainer</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/SaberModelContainer.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::SaberModelContainer</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Instantiates the local saber's `SaberModelController` prefab (`_saberModelControllerPrefab`, `_saber`).
+</Aside>
+
+## Constructors
+
+```csharp
+public SaberModelContainer();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Start()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_container` | `DiContainer` | `private` |
+| `_initData` | `InitData` | `private` |
+| `_saber` | `Saber` | `private` |
+| `_saberModelControllerPrefab` | `SaberModelController` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/SaberModelContainer.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_SaberModelContainer_Start, &::GlobalNamespace::SaberModelContainer::Start, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_saber` | `0x20` |
+| `_saberModelControllerPrefab` | `0x28` |
+| `_container` | `0x30` |
+| `_initData` | `0x38` |
+
+</details>
+

@@ -1,0 +1,82 @@
+---
+title: "AvatarSystemCollection"
+description: "Verified 1.40.8 API reference for BeatSaber.AvatarCore.AvatarSystemCollection (BeatSaber.AvatarCore.dll) and Quest bs-cordl (BeatSaber/AvatarCore/AvatarSystemCollection.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaber.AvatarCore.AvatarSystemCollection</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.AvatarCore.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "BeatSaber/AvatarCore/AvatarSystemCollection.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::BeatSaber::AvatarCore::AvatarSystemCollection</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Registry of installed avatar systems (`BeatAvatarSystem`, etc.). Captured via Zenject on PC or `MainFlowCoordinator._avatarSystemCollection` on Quest (only after main menu is active!).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `anyAvatarCreated` | `Task<bool>` | get |  |
+| `selectableAvatarSystems` | `IReadOnlyList<IAvatarSystemMetadata>` | get |  |
+| `supportedOptionalAvatarDataType` | `IReadOnlyCollection<uint>` | get |  |
+
+## Constructors
+
+```csharp
+public AvatarSystemCollection(List<IAvatarSystem> boundAvatarSystems);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `Task CreateDefaultAvatarsForAvatarSystemsWithoutUserCreatedAvatarAsync()` | `public` |  |
+| `IAvatarSystem GetAvatarSystem(IAvatarSystemMetadata avatarSystemMetadata)` | `public` |  |
+| `IAvatarSystem GetAvatarSystem(AvatarSystemIdentifier avatarSystemIdentifier)` | `public` |  |
+| `IAvatarSystem GetAvatarSystem(string avatarTypeIdentifier)` | `public` |  |
+| `IAvatarSystem GetAvatarSystem(uint avatarTypeIdentifierHash)` | `public` |  |
+| `IOptionalAvatarDataProvider GetMultiplayerAvatarOptionalDataProvider(string selectedAvatarTypeIdentifier)` | `public` |  |
+| `Task<MultiplayerAvatarsData> GetMultiplayerAvatarsData(string selectedAvatarTypeIdentifier)` | `public` |  |
+| `bool HasAvatarSystem(uint avatarTypeIdentifierHash)` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_availableAvatarSystemList` | `IReadOnlyList<IAvatarSystem>` | `private` |
+| `_availableAvatarSystems` | `Dictionary<uint, IAvatarSystem>` | `private` |
+| `_availableUserSelectableAvatarSystems` | `List<IAvatarSystem>` | `private` |
+| `_fallbackAvatarSystem` | `IAvatarSystem` | `private` |
+| `_supportedOptionalAvatarDataTypes` | `IReadOnlyCollection<uint>` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "BeatSaber/AvatarCore/AvatarSystemCollection.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_AvatarSystemCollection_CreateDefaultAvatarsForAvatarSystemsWithoutUserCreatedAvatarAsync, &::BeatSaber::AvatarCore::AvatarSystemCollection::CreateDefaultAvatarsForAvatarSystemsWithoutUserCreatedAvatarAsync, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_availableAvatarSystems` | `0x10` |
+| `_availableUserSelectableAvatarSystems` | `0x18` |
+| `_supportedOptionalAvatarDataTypes` | `0x20` |
+| `_fallbackAvatarSystem` | `0x28` |
+| `_availableAvatarSystemList` | `0x30` |
+
+</details>
+

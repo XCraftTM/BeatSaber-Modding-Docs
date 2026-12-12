@@ -1,0 +1,95 @@
+---
+title: "ImageView"
+description: "Verified 1.40.8 API reference for HMUI.ImageView (BeatSaber.ViewSystem.dll) and Quest bs-cordl (HMUI/ImageView.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.ImageView</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.ViewSystem.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.ImageViewBase</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/ImageView.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::ImageView</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Curved UI Image component with skew (`_skew`) and gradient support (`_gradient`, `_color0`, `_color1`).
+</Aside>
+
+**Implements:** `IComponentRefresher`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `color` | `Color` | get / set |  |
+| `color0` | `Color` | get / set |  |
+| `color1` | `Color` | get / set |  |
+| `gradient` | `bool` | get / set |  |
+| `skew` | `float` | get |  |
+| `useScriptableObjectColors` | `bool` | get / set |  |
+
+## Constructors
+
+```csharp
+public ImageView();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void __Refresh()` | `public virtual` |  |
+| `void OnEnable()` | `protected virtual` |  |
+| `void OnPopulateMesh(VertexHelper toFill)` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_color0` | `Color` | `private` |
+| `_color0So` | `ColorSO` | `private` |
+| `_color1` | `Color` | `private` |
+| `_color1So` | `ColorSO` | `private` |
+| `_colorSo` | `ColorSO` | `private` |
+| `_curvedCanvasSettingsHelper` | `CurvedCanvasSettingsHelper` | `private` |
+| `_flipGradientColors` | `bool` | `private` |
+| `_gradient` | `bool` | `private` |
+| `_gradientDirection` | `GradientDirection` | `private` |
+| `_skew` | `float` | `private` |
+| `_useScriptableObjectColors` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/ImageView.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_ImageView___Refresh, &::HMUI::ImageView::__Refresh, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_useScriptableObjectColors` | `0x110` |
+| `_colorSo` | `0x118` |
+| `_color0So` | `0x120` |
+| `_color1So` | `0x128` |
+| `_skew` | `0x130` |
+| `_gradient` | `0x134` |
+| `_color0` | `0x138` |
+| `_color1` | `0x148` |
+| `_gradientDirection` | `0x158` |
+| `_flipGradientColors` | `0x15c` |
+| `_curvedCanvasSettingsHelper` | `0x160` |
+
+</details>
+

@@ -1,0 +1,73 @@
+---
+title: "NoTransitionsButton"
+description: "Verified 1.40.8 API reference for HMUI.NoTransitionsButton (HMUI.dll) and Quest bs-cordl (HMUI/NoTransitionsButton.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.NoTransitionsButton</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>HMUI.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.UI.Button</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/NoTransitionsButton.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::NoTransitionsButton</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Lightweight UI button without transition animations; often used for custom hoverable buttons.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `selectionStateDidChangeEvent` | `Action<SelectionState>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `selectionState` | `SelectionState` | get |  |
+
+## Constructors
+
+```csharp
+public NoTransitionsButton();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void DoStateTransition(SelectionState state, bool instant)` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_selectionState` | `SelectionState` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/NoTransitionsButton.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_NoTransitionsButton_DoStateTransition, &::HMUI::NoTransitionsButton::DoStateTransition, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `selectionStateDidChangeEvent` | `0x108` |
+| `_selectionState` | `0x110` |
+
+</details>
+

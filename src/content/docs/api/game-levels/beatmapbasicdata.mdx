@@ -1,0 +1,66 @@
+---
+title: "BeatmapBasicData"
+description: "Verified 1.40.8 API reference for BeatmapBasicData (DataModels.dll) and Quest bs-cordl (GlobalNamespace/BeatmapBasicData.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatmapBasicData</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/BeatmapBasicData.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::BeatmapBasicData</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Per-difficulty chart metadata (NJS, offset, note count, bomb count, obstacle count, color scheme).
+</Aside>
+
+## Constructors
+
+```csharp
+public BeatmapBasicData(float noteJumpMovementSpeed, float noteJumpStartBeatOffset, EnvironmentName environmentName, ColorScheme beatmapColorScheme, int notesCount, int cuttableObjectsCount, int obstaclesCount, int bombsCount, string[] mappers, string[] lighters);
+```
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `beatmapColorScheme` | `ColorScheme` | `readonly` |
+| `bombsCount` | `int` | `readonly` |
+| `cuttableObjectsCount` | `int` | `readonly` |
+| `environmentName` | `EnvironmentName` | `readonly` |
+| `lighters` | `string[]` | `readonly` |
+| `mappers` | `string[]` | `readonly` |
+| `noteJumpMovementSpeed` | `float` | `readonly` |
+| `noteJumpStartBeatOffset` | `float` | `readonly` |
+| `notesCount` | `int` | `readonly` |
+| `obstaclesCount` | `int` | `readonly` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/BeatmapBasicData.hpp"
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `noteJumpMovementSpeed` | `0x10` |
+| `noteJumpStartBeatOffset` | `0x14` |
+| `environmentName` | `0x18` |
+| `beatmapColorScheme` | `0x20` |
+| `notesCount` | `0x28` |
+| `cuttableObjectsCount` | `0x2c` |
+| `obstaclesCount` | `0x30` |
+| `bombsCount` | `0x34` |
+| `mappers` | `0x38` |
+| `lighters` | `0x40` |
+
+</details>
+

@@ -1,0 +1,112 @@
+---
+title: Overview & Platform Matrix
+description: Compare Beat Saber 1.40.8+ PC (BSIPA, SiraUtil, BSML) and Meta Quest (Scotland2, bs-cordl, Quest-BSML) toolchains, breaking changes, and architecture choices.
+---
+
+import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC 1.40.8+</span> <span class="badge-quest">Quest 1.40.8_7379</span> <span class="badge-ver">Verified</span>
+
+Beat Saber runs on Unity on both desktop VR (**PC**) and standalone Android VR (**Meta Quest**), sharing almost the entire C# game codebase (`Main.dll`, `HMUI.dll`, `BeatSaber.ViewSystem.dll`, `BeatSaber.AvatarCore.dll`). However, the **compilation backend, mod loader, and modding SDK** differ dramatically between the two platforms:
+
+- **PC (Steam / Oculus PC)** runs Unity's **Mono** runtime. Mods are compiled as `.NET Framework 4.7.2` (`net472`) C# assemblies loaded by **BSIPA 4** and wired into Beat Saber's Zenject containers via **SiraUtil**.
+- **Meta Quest (Android ARM64)** runs Unity's **IL2CPP** ahead-of-time native compiler. C# game code is compiled into `libil2cpp.so`, so mods are native **C++20** shared libraries (`.so`) built with Android NDK 27, loaded by **Scotland2**, and interacting with IL2CPP classes through **`bs-cordl`** headers and **`beatsaber-hook`**.
+
+## Platform Comparison Matrix (1.40.8+)
+
+| Layer | PC (Windows / Proton) | Meta Quest (Android ARM64) |
+| --- | --- | --- |
+| **Unity Scripting Backend** | Mono (JIT, .NET 4.x) | IL2CPP (AOT native `arm64-v8a`, `libil2cpp.so`) |
+| **Mod Language & Toolchain** | C# (`net472`, .NET SDK / MSBuild) | C++20 (Android NDK 27, CMake, Ninja) |
+| **Mod Loader** | BSIPA 4 (`IPA.Loader.dll`) | Scotland2 (`modloader::ModInfo`, `setup` + `late_load`) |
+| **Package / Dependency Manager** | NuGet + local `BeatSaberDir` references | QPM (`qpm.json`, `qpm restore`) |
+| **Game API Bindings** | Direct assembly references (`Main.dll`, `HMUI.dll`, etc.) | `bs-cordl` (`^4008.0.0`) generated C++ IL2CPP headers |
+| **Runtime Hooking / Patching** | SiraUtil `IAffinity` or HarmonyX (`0Harmony.dll`) | `beatsaber-hook` (`MAKE_HOOK_MATCH` + `And64InlineHook`) |
+| **Private Field Access** | `IPA.Utilities.FieldAccessor<T, TField>` | Direct struct/property access in `bs-cordl` (`obj->_field`) |
+| **Custom Unity Components** | Standard C# `class Foo : MonoBehaviour` | `custom-types` (`DECLARE_CLASS_CODEGEN`, `AutoRegister`) |
+| **Dependency Injection** | SiraUtil (`Zenjector`, `Location`) | Lapiz (`Lapiz::Zenject::Zenjector`) or safe scene lookups |
+| **UI Framework** | BSML (`BeatSaberMarkupLanguage`) + native `HMUI` | Quest-BSML (`BSML` + `BSML::Lite`) + native `HMUI` |
+| **Custom Song Loader** | SongCore (`SongCore.Loader`) | Quest SongCore (`SongCore::API::Loading`) |
+| **HTTP / Networking** | `System.Net.Http.HttpClient` / SiraUtil `IHttpService` | `WebUtils` (`libcurl`) / native POSIX sockets / JNI |
+| **Logging** | `IPA.Logging.Logger` / `SiraLog` (`Logs/`) | `Paper2` (`Paper::ConstLoggerContext`, `adb logcat` + files) |
+| **Config Persistence** | `IPA.Config.Generated` (`UserData/*.json`) | JSON file in `/sdcard/ModData/<appId>/Configs/` |
+| **Distribution Format** | `.zip` extracting to `Plugins/` and `Libs/` | `.qmod` archive (installed via ModsBeforeFriday / QuestPatcher) |
+| **Memory & GC Model** | Managed CLR GC tracks all C# references automatically | Native C++ heap + IL2CPP Boehm GC (requires `SafePtr` / `SafePtrUnity`) |
+
+<Aside type="caution" title="The Single Biggest Mental Shift for Quest">
+On PC, the .NET garbage collector automatically scans every C# field, lambda closure, and `List<T>`. On Quest, the IL2CPP garbage collector **cannot see C++ memory** (`std::vector`, globals, or lambda captures). Storing raw `Il2CppObject*` or `UnityEngine::Object*` pointers across frames without `SafePtr<T>` or `SafePtrUnity<T>` causes silent use-after-free crashes. See [Quest IL2CPP Stability & Crash Prevention](/BeatSaber-Modding-Docs/core/quest-il2cpp-safety/).
+</Aside>
+
+## Beat Saber 1.35–1.40.8 Breaking Changes Summary
+
+Much of the older Beat Saber modding documentation still targets `1.29.1` or `1.34.2`. Between `1.35` and `1.40.8`, Beat Games refactored four major subsystems that break legacy tutorials:
+
+### 1. New Level Data Model (`BeatmapLevel` + `BeatmapKey`)
+Legacy interfaces `IPreviewBeatmapLevel`, `IBeatmapLevel`, and `IDifficultyBeatmap` are **gone**.
+- Every song (OST, DLC, and custom SongCore map) is now represented by a single concrete [`BeatmapLevel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevel/) class.
+- A specific difficulty + characteristic combination is now a value-type [`BeatmapKey`](/BeatSaber-Modding-Docs/api/game-levels/beatmapkey/) struct (`levelId`, `beatmapCharacteristic`, `difficulty`).
+- Catalog lookups go through [`BeatmapLevelsModel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevelsmodel/) and level launching passes `BeatmapLevel` + `BeatmapKey` into [`MenuTransitionsHelper`](/BeatSaber-Modding-Docs/api/game-levels/menutransitionshelper/) or [`StandardLevelScenesTransitionSetupDataSO`](/BeatSaber-Modding-Docs/api/game-levels/standardlevelscenestransitionsetupdataso/).
+- See [Song Catalog, BeatmapKey & Level Launching](/BeatSaber-Modding-Docs/gameplay/levels-and-launching/) for complete 1.40.8 examples.
+
+### 2. Split UI & Engine Assemblies (`BeatSaber.ViewSystem`)
+Several core UI and engine types were extracted from `Main.dll` and `HMUI.dll` into dedicated assemblies:
+- `BeatSaber.ViewSystem.dll` (and `HMUI.dll`, `HMLib.dll`) must be referenced explicitly in PC `.csproj` files if you work with screens, views, or flow coordinators.
+- `BGLib.*` assemblies (`BGLib.AppFlow`, `BGLib.UnityExtension`, `BGLib.Polyglot`) hold utility and localization helpers that previously lived in `GlobalNamespace`.
+- On Quest, `bs-cordl` mirrors every C# namespace directly as a C++ `#include` path (for example, `GlobalNamespace/BeatmapLevel.hpp` and `HMUI/FlowCoordinator.hpp`).
+
+### 3. Modular Avatar System (`AvatarSystemCollection`)
+Beat Saber replaced its hardcoded avatar spawning pipeline with a pluggable avatar architecture:
+- [`AvatarSystemCollection`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-avatarcore-avatarsystemcollection/) enumerates registered avatar systems (such as [`BeatAvatarSystem`](/BeatSaber-Modding-Docs/api/game-multiplayer/beatsaber-beatavataradapter-beatavatarsystem/)).
+- Avatar visuals and pose controllers now live under `BeatSaber.AvatarCore` and `BeatSaber.BeatAvatarSDK`.
+- See [Vanilla Multiplayer Avatars & VR Camera Rigs](/BeatSaber-Modding-Docs/gameplay/avatars-and-vr-rig/).
+
+### 4. Quest Migration to Scotland2, `bs-cordl`, and Paper2
+Older Quest mods targeted **QuestLoader** (`setup` + `load`) with `beatsaber-hook` v3 and `codegen` headers. Modern Beat Saber `1.40.8_7379` uses:
+- **Scotland2** mod loader (`setup(CModInfo*)` + `late_load()`, `lateModFiles` in `mod.template.json`).
+- **`bs-cordl`** (`^4008.0.0`) with `UnityW<T>` wrappers and optional `CORDL_RUNTIME_FIELD_NULL_CHECKS`.
+- **Android NDK 27** targeting **API 29** (`minSdk=29`) with C++20.
+- **Paper2** (`paper2_scotland2`) for structured logging to both `logcat` and on-device log files.
+
+## Decision Guide: Starting a New Mod
+
+Choose your starting architecture based on who you want to support:
+
+### Path A: PC-Only Mod
+Best for desktop-exclusive tooling (streaming overlays, PCVR camera mods, Windows-only peripherals, or rapid prototyping).
+- Start with [PC Mod Setup (BSIPA + SiraUtil)](/BeatSaber-Modding-Docs/getting-started/pc-setup/).
+- Use SiraUtil `Zenjector` + `IAffinity` patches so your mod cleanly loads and unloads with each scene.
+
+### Path B: Quest-Only Mod
+Best for standalone hardware features (Quest-specific audio/AAudio, passthrough/Oculus APIs, or standalone performance tweaks).
+- Start with [Quest Mod Setup (Scotland2 + QPM)](/BeatSaber-Modding-Docs/getting-started/quest-setup/).
+- Read [Quest IL2CPP Stability & Crash Prevention](/BeatSaber-Modding-Docs/core/quest-il2cpp-safety/) **before** writing your first UI or hook.
+
+### Path C: Simultaneous PC + Quest Mod
+Best for multiplayer mods, social/HUD mods, gameplay modifiers, and song utilities where players expect parity across PC and Quest.
+- Keep all business logic, config schemas, and networking protocols in platform-neutral code with thin Beat Saber adapter layers.
+- Follow [Cross-Platform Architecture](/BeatSaber-Modding-Docs/getting-started/cross-platform/) from day one so features never drift between C# and C++.
+
+## Next Steps
+
+<CardGrid>
+  <LinkCard
+    title="PC Mod Setup (BSIPA + SiraUtil)"
+    description="Configure a clean net472 .csproj, manifest.json, IPA config, and automated Plugins/ deployment."
+    href="/BeatSaber-Modding-Docs/getting-started/pc-setup/"
+  />
+  <LinkCard
+    title="Quest Mod Setup (Scotland2 + QPM)"
+    description="Set up QPM, mod.template.json, Android NDK 27 CMakeLists.txt, and Paper2 logging for 1.40.8_7379."
+    href="/BeatSaber-Modding-Docs/getting-started/quest-setup/"
+  />
+  <LinkCard
+    title="Cross-Platform Architecture"
+    description="Design shared state machines, adapter interfaces, unified JSON configs, and parity workflows."
+    href="/BeatSaber-Modding-Docs/getting-started/cross-platform/"
+  />
+  <LinkCard
+    title="Browse 1.40.8 API Reference"
+    description="Inspect verified Beat Saber, BSML, SiraUtil, and SongCore signatures and bs-cordl headers."
+    href="/BeatSaber-Modding-Docs/api/"
+  />
+</CardGrid>

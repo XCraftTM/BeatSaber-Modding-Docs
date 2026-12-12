@@ -1,0 +1,89 @@
+---
+title: "ColorSchemesSettings"
+description: "Verified 1.40.8 API reference for ColorSchemesSettings (DataModels.dll) and Quest bs-cordl (GlobalNamespace/ColorSchemesSettings.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>ColorSchemesSettings</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/ColorSchemesSettings.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::ColorSchemesSettings</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Stores the player's override color schemes (`GetOverrideColorScheme`).
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didChangeOverrideSettingsEvent` | `System.Action` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `colorOverrideType` | `ColorOverrideType` | get / set |  |
+| `overrideDefaultColors` | `bool` | get / set |  |
+| `selectedColorSchemeId` | `string` | get / set |  |
+
+## Constructors
+
+```csharp
+public ColorSchemesSettings(IEnumerable<ColorScheme> colorSchemes);
+public ColorSchemesSettings(IEnumerable<ColorSchemeSO> colorSchemeSOs);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `ColorScheme GetColorSchemeForId(string id)` | `public` |  |
+| `ColorScheme GetColorSchemeForIdx(int idx)` | `public` |  |
+| `int GetNumberOfColorSchemes()` | `public` |  |
+| `ColorScheme GetOverrideColorScheme()` | `public` |  |
+| `ColorScheme GetSelectedColorScheme()` | `public` |  |
+| `int GetSelectedColorSchemeIdx()` | `public` |  |
+| `void SetColorSchemeForId(ColorScheme colorScheme)` | `public` |  |
+| `bool ShouldOverrideLightshowColors()` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_colorSchemesDict` | `Dictionary<string, ColorScheme>` | `private` |
+| `_colorSchemesList` | `List<ColorScheme>` | `private` |
+| `_overrideDefaultColors` | `bool` | `private` |
+| `_selectedColorSchemeId` | `string` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/ColorSchemesSettings.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_ColorSchemesSettings_GetColorSchemeForId, &::GlobalNamespace::ColorSchemesSettings::GetColorSchemeForId, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_colorOverrideType_k__BackingField` | `0x10` |
+| `didChangeOverrideSettingsEvent` | `0x18` |
+| `_colorSchemesList` | `0x20` |
+| `_colorSchemesDict` | `0x28` |
+| `_selectedColorSchemeId` | `0x30` |
+| `_overrideDefaultColors` | `0x38` |
+
+</details>
+

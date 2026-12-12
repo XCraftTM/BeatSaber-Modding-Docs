@@ -1,0 +1,57 @@
+---
+title: "Collections"
+description: "Verified 1.40.8 API reference for SongCore.Collections (SongCore.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SongCore.Collections</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>SongCore.dll</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Static lookup helpers for custom level hashes, extra song data, and capability requirements (`RetrieveExtraSongData`, `GetCustomLevelHash`, `RegisterCapability`).
+</Aside>
+
+<Aside type="tip" title="Quest Equivalent">
+Quest SongCore: `SongCore::API::Capabilities::RegisterCapability(name)`.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `capabilities` | `static` `ReadOnlyCollection<string>` | get |  |
+| `customCharacteristics` | `static` `ReadOnlyCollection<BeatmapCharacteristicSO>` | get |  |
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `SeparateSongFolder AddSeparateSongFolder(string name, string folderPath, FolderLevelPack pack, Sprite image = default, bool wip = default, bool cachezips = default)` | `public static` |  |
+| `void DeregisterCapability(string capability)` | `public static` |  |
+| `string GetCustomLevelHash(string levelID)` | `public static` |  |
+| `SongData GetCustomLevelSongData(string levelID)` | `public static` |  |
+| `DifficultyData GetCustomLevelSongDifficultyData(BeatmapKey beatmapKey)` | `public static` |  |
+| `LoadedSaveData? GetLoadedSaveData(string levelID)` | `public static` |  |
+| `void RegisterCapability(string capability)` | `public static` |  |
+| `BeatmapCharacteristicSO RegisterCustomCharacteristic(Sprite icon, string characteristicName, string hintText, string serializedName, string compoundIdPartName, bool requires360Movement = default, bool containsRotationEvents = default, int sortingOrder = default)` | `public static` |  |
+| `DifficultyData RetrieveDifficultyData(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey)` | `public static` |  |
+| `ExtraSongData RetrieveExtraSongData(string hash)` | `public static` |  |
+| `string hashForLevelID(string levelID)` | `public static` |  |
+| `List<string> levelIDsForHash(string hash)` | `public static` |  |
+| `bool songWithHashPresent(string hash)` | `public static` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_capabilities` | `List<string>` | `private` |
+| `_customCharacteristics` | `List<BeatmapCharacteristicSO>` | `private` |
+

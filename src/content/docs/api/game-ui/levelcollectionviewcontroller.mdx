@@ -1,0 +1,100 @@
+---
+title: "LevelCollectionViewController"
+description: "Verified 1.40.8 API reference for LevelCollectionViewController (Main.dll) and Quest bs-cordl (GlobalNamespace/LevelCollectionViewController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>LevelCollectionViewController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.ViewController</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/LevelCollectionViewController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::LevelCollectionViewController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Scrollable list of songs in a pack (`didSelectLevelEvent`).
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didSelectHeaderEvent` | `Action<LevelCollectionViewController>` |  |
+| `didSelectLevelEvent` | `Action<LevelCollectionViewController, BeatmapLevel>` |  |
+
+## Constructors
+
+```csharp
+public LevelCollectionViewController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void RefreshFavorites()` | `public` |  |
+| `void SelectLevel(BeatmapLevel beatmapLevel)` | `public` |  |
+| `void SetData(BeatmapLevel[] beatmapLevels, string headerText, Sprite headerSprite, bool sortLevels, bool sortBeatmapLevels, GameObject noDataInfoPrefab)` | `public` |  |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+| `void LateUpdate()` | `protected` |  |
+| `void OnDisable()` | `protected` |  |
+| `void OnEnable()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_additionalContentModel` | `IAdditionalContentModel` | `private` |
+| `_audioClipAsyncLoader` | `AudioClipAsyncLoader` | `private` |
+| `_beatmapLevelToBeSelected` | `BeatmapLevel` | `private` |
+| `_container` | `DiContainer` | `private` |
+| `_crossfadeCancellationTokenSource` | `CancellationTokenSource` | `private` |
+| `_levelCollectionTableView` | `LevelCollectionTableView` | `private` |
+| `_noDataInfoContainer` | `RectTransform` | `private` |
+| `_noDataInfoGO` | `GameObject` | `private` |
+| `_perceivedLoudnessPerLevelModel` | `PerceivedLoudnessPerLevelModel` | `private` |
+| `_playerDataModel` | `PlayerDataModel` | `private` |
+| `_showHeader` | `bool` | `private` |
+| `_songPreviewPlayer` | `SongPreviewPlayer` | `private` |
+| `_unloadLevelDebouncer` | `Debouncer<BeatmapLevel>` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/LevelCollectionViewController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_LevelCollectionViewController_DidActivate, &::GlobalNamespace::LevelCollectionViewController::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_levelCollectionTableView` | `0x78` |
+| `_noDataInfoContainer` | `0x80` |
+| `_playerDataModel` | `0x88` |
+| `_container` | `0x90` |
+| `_additionalContentModel` | `0x98` |
+| `_songPreviewPlayer` | `0xa0` |
+| `_perceivedLoudnessPerLevelModel` | `0xa8` |
+| `_audioClipAsyncLoader` | `0xb0` |
+| `didSelectLevelEvent` | `0xb8` |
+| `didSelectHeaderEvent` | `0xc0` |
+| `_showHeader` | `0xc8` |
+| `_noDataInfoGO` | `0xd0` |
+| `_beatmapLevelToBeSelected` | `0xd8` |
+| `_crossfadeCancellationTokenSource` | `0xe0` |
+| `_unloadLevelDebouncer` | `0xe8` |
+
+</details>
+

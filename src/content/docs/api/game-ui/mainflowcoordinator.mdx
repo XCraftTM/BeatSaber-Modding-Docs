@@ -1,0 +1,111 @@
+---
+title: "MainFlowCoordinator"
+description: "Verified 1.40.8 API reference for MainFlowCoordinator (Main.dll) and Quest bs-cordl (GlobalNamespace/MainFlowCoordinator.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>MainFlowCoordinator</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.FlowCoordinator</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/MainFlowCoordinator.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::MainFlowCoordinator</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Root menu FlowCoordinator. Holds `_avatarSystemCollection`, `_playerDataModel`, `_menuTransitionsHelper`, and dispatches Main Menu buttons via `HandleMainMenuViewControllerDidFinish`.
+</Aside>
+
+## Constructors
+
+```csharp
+public MainFlowCoordinator();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ProcessMenuDestinationRequest(MenuDestination destination)` | `public` |  |
+| `void BackButtonWasPressed(ViewController topViewController)` | `protected virtual` |  |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+| `void HandleMainMenuViewControllerDidFinish(MainMenuViewController viewController, MenuButton subMenuType)` | `private` |  |
+| `void InitialViewControllerWasPresented()` | `protected virtual` |  |
+| `void TopViewControllerWillChange(ViewController oldViewController, ViewController newViewController, AnimationType animationType)` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_additionalContentModel` | `IAdditionalContentModel` | `private` |
+| `_afterDialogPromptFlowCoordinator` | `FlowCoordinator` | `private` |
+| `_analyticsModel` | `IAnalyticsModel` | `private` |
+| `_avatarSystemCollection` | `AvatarSystemCollection` | `private` |
+| `_beatmapLevelsModel` | `BeatmapLevelsModel` | `private` |
+| `_campaignFlowCoordinator` | `CampaignFlowCoordinator` | `private` |
+| `_defaultLightsPreset` | `MenuLightsPresetSO` | `private` |
+| `_editAvatarFlowCoordinatorHelper` | `EditAvatarFlowCoordinatorHelper` | `private` |
+| `_fadeInOut` | `FadeInOutController` | `private` |
+| `_goToMultiplayerAfterAvatarCreation` | `bool` | `private` |
+| `_helpFlowCoordinator` | `HelpFlowCoordinator` | `private` |
+| `_mainMenuViewController` | `MainMenuViewController` | `private` |
+| `_menuDestinationRequest` | `MenuDestination` | `private` |
+| `_menuLightsManager` | `MenuLightsManager` | `private` |
+| `_menuTransitionsHelper` | `MenuTransitionsHelper` | `private` |
+| `_multiplayerModeSelectionFlowCoordinator` | `MultiplayerModeSelectionFlowCoordinator` | `private` |
+| `_optionsViewController` | `OptionsViewController` | `private` |
+| `_partyFreePlayFlowCoordinator` | `PartyFreePlayFlowCoordinator` | `private` |
+| `_playerDataModel` | `PlayerDataModel` | `private` |
+| `_playerOptionsViewController` | `PlayerOptionsViewController` | `private` |
+| `_settingsFlowCoordinator` | `SettingsFlowCoordinator` | `private` |
+| `_simpleDialogPromptViewController` | `SimpleDialogPromptViewController` | `private` |
+| `_soloFreePlayFlowCoordinator` | `SoloFreePlayFlowCoordinator` | `private` |
+| `_startWithSettings` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/MainFlowCoordinator.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_MainFlowCoordinator_DidActivate, &::GlobalNamespace::MainFlowCoordinator::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_defaultLightsPreset` | `0xb0` |
+| `_soloFreePlayFlowCoordinator` | `0xb8` |
+| `_partyFreePlayFlowCoordinator` | `0xc0` |
+| `_campaignFlowCoordinator` | `0xc8` |
+| `_settingsFlowCoordinator` | `0xd0` |
+| `_multiplayerModeSelectionFlowCoordinator` | `0xd8` |
+| `_helpFlowCoordinator` | `0xe0` |
+| `_editAvatarFlowCoordinatorHelper` | `0xe8` |
+| `_simpleDialogPromptViewController` | `0xf0` |
+| `_mainMenuViewController` | `0xf8` |
+| `_playerOptionsViewController` | `0x100` |
+| `_optionsViewController` | `0x108` |
+| `_playerDataModel` | `0x110` |
+| `_menuLightsManager` | `0x118` |
+| `_fadeInOut` | `0x120` |
+| `_beatmapLevelsModel` | `0x128` |
+| `_menuTransitionsHelper` | `0x130` |
+| `_analyticsModel` | `0x138` |
+| `_avatarSystemCollection` | `0x140` |
+| `_additionalContentModel` | `0x148` |
+| `_menuDestinationRequest` | `0x150` |
+| `_afterDialogPromptFlowCoordinator` | `0x158` |
+| `_goToMultiplayerAfterAvatarCreation` | `0x160` |
+
+</details>
+

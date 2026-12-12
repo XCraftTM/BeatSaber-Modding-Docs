@@ -1,0 +1,55 @@
+---
+title: "MultiplayerAvatarsData"
+description: "Verified 1.40.8 API reference for MultiplayerAvatarsData (GameplayCore.dll) and Quest bs-cordl (GlobalNamespace/MultiplayerAvatarsData.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>MultiplayerAvatarsData</code></div>
+  <div><strong>Kind</strong><code>struct</code></div>
+  <div><strong>PC Assembly</strong><code>GameplayCore.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/MultiplayerAvatarsData.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::MultiplayerAvatarsData</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Collection of `MultiplayerAvatarData` entries plus supported-type Bloom filter.
+</Aside>
+
+**Implements:** `INetImmutableSerializable<MultiplayerAvatarsData>`, `IEquatable<MultiplayerAvatarsData>`
+
+## Constructors
+
+```csharp
+public MultiplayerAvatarsData(List<MultiplayerAvatarData> multiplayerAvatarsData, IEnumerable<uint> supportedAvatarTypeIdHashes);
+public MultiplayerAvatarsData(List<MultiplayerAvatarData> multiplayerAvatarsData, BitMask128 supportedAvatarTypeIdHashesBloomFilter);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `MultiplayerAvatarsData CreateFromSerializedData(NetDataReader reader)` | `public virtual` |  |
+| `MultiplayerAvatarsData Deserialize(NetDataReader reader)` | `public static` |  |
+| `bool Equals(MultiplayerAvatarsData other)` | `public virtual` |  |
+| `bool Equals(object obj)` | `public virtual` |  |
+| `int GetHashCode()` | `public virtual` |  |
+| `void Serialize(NetDataWriter writer)` | `public virtual` |  |
+| `bool SupportsOptionalAvatarDataType(uint typeHash)` | `public` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `multiplayerAvatarsData` | `List<MultiplayerAvatarData>` | `readonly` |
+| `supportedAvatarTypeIdHashesBloomFilter` | `BitMask128` | `readonly` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/MultiplayerAvatarsData.hpp"
+```
+

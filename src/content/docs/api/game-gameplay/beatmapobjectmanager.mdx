@@ -1,0 +1,126 @@
+---
+title: "BeatmapObjectManager"
+description: "Verified 1.40.8 API reference for BeatmapObjectManager (Main.dll) and Quest bs-cordl (GlobalNamespace/BeatmapObjectManager.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatmapObjectManager</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/BeatmapObjectManager.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::BeatmapObjectManager</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Central manager emitting `noteWasSpawnedEvent`, `noteWasDespawnedEvent`, `noteWasCutEvent`, and `noteWasMissedEvent`. Essential for score/replay/note-event streaming mods.
+</Aside>
+
+**Implements:** `IBeatmapObjectSpawner`, `INoteControllerNoteDidStartJumpEvent`, `INoteControllerNoteDidFinishJumpEvent`, `INoteControllerNoteWasCutEvent`, `INoteControllerNoteWasMissedEvent`, `INoteControllerNoteDidStartDissolvingEvent`, `INoteControllerNoteDidDissolveEvent`, `ISliderDidFinishJumpEvent`, `ISliderDidDissolveEvent`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didHideAllBeatmapObjectsEvent` | `Action<bool>` |  |
+| `noteDidStartDissolvingEvent` | `Action<NoteControllerBase>` |  |
+| `noteDidStartJumpEvent` | `Action<NoteController>` |  |
+| `noteWasAddedEvent` | `Action<NoteData, NoteSpawnData>` |  |
+| `noteWasCutEvent` | `BeatmapObjectManager+NoteWasCutDelegate` |  |
+| `noteWasDespawnedEvent` | `Action<NoteController>` |  |
+| `noteWasMissedEvent` | `Action<NoteController>` |  |
+| `noteWasSpawnedEvent` | `Action<NoteController>` |  |
+| `obstacleDidPassAvoidedMarkEvent` | `Action<ObstacleController>` |  |
+| `obstacleDidPassThreeQuartersOfMove2Event` | `Action<ObstacleController>` |  |
+| `obstacleWasAddedEvent` | `Action<ObstacleData, ObstacleSpawnData, float>` |  |
+| `obstacleWasDespawnedEvent` | `Action<ObstacleController>` |  |
+| `obstacleWasSpawnedEvent` | `Action<ObstacleController>` |  |
+| `sliderWasAddedEvent` | `Action<SliderData, SliderSpawnData>` |  |
+| `sliderWasDespawnedEvent` | `Action<SliderController>` |  |
+| `sliderWasSpawnedEvent` | `Action<SliderController>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `activeObstacleControllers` | `List<ObstacleController>` | get |  |
+| `spawnHidden` | `bool` | get / set |  |
+
+## Constructors
+
+```csharp
+protected BeatmapObjectManager();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void DissolveAllObjects()` | `public` |  |
+| `void HandleNoteControllerNoteDidDissolve(NoteController noteController)` | `public virtual` |  |
+| `void HandleNoteControllerNoteDidFinishJump(NoteController noteController)` | `public virtual` |  |
+| `void HandleNoteControllerNoteDidStartDissolving(NoteControllerBase noteController, float duration)` | `public virtual` |  |
+| `void HandleNoteControllerNoteDidStartJump(NoteController noteController)` | `public virtual` |  |
+| `void HandleNoteControllerNoteWasCut(NoteController noteController, ref NoteCutInfo noteCutInfo)` | `public` |  |
+| `void HandleNoteControllerNoteWasMissed(NoteController noteController)` | `public virtual` |  |
+| `void HandleSliderDidDissolve(SliderController sliderController)` | `public virtual` |  |
+| `void HandleSliderDidFinishJump(SliderController sliderController)` | `public virtual` |  |
+| `void HideAllBeatmapObjects(bool hide)` | `public` |  |
+| `void PauseAllBeatmapObjects(bool pause)` | `public` |  |
+| `void ProcessNoteData(NoteData noteData, ref NoteSpawnData noteSpawnData, bool forceIsFirstNoteBehaviour)` | `public abstract` |  |
+| `void ProcessObstacleData(ObstacleData obstacleData, ref ObstacleSpawnData obstacleSpawnData)` | `public abstract` |  |
+| `void ProcessSliderData(SliderData sliderData, ref SliderSpawnData sliderSpawnData)` | `public abstract` |  |
+| `void AddSpawnedNoteController(NoteController noteController, NoteSpawnData noteSpawnData)` | `protected` |  |
+| `void AddSpawnedObstacleController(ObstacleController obstacleController, ObstacleSpawnData obstacleSpawnData)` | `protected` |  |
+| `void AddSpawnedSliderController(SliderController sliderController, SliderSpawnData sliderSpawnData)` | `protected` |  |
+| `void Despawn(NoteController noteController)` | `protected` |  |
+| `void DespawnInternal(NoteController noteController)` | `protected abstract` |  |
+| `void DespawnInternal(ObstacleController obstacleController)` | `protected abstract` |  |
+| `void DespawnInternal(SliderController sliderNoteController)` | `protected abstract` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_allBeatmapObjects` | `List<IBeatmapObjectController>` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/BeatmapObjectManager.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_BeatmapObjectManager_DissolveAllObjects, &::GlobalNamespace::BeatmapObjectManager::DissolveAllObjects, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `noteWasAddedEvent` | `0x10` |
+| `noteWasSpawnedEvent` | `0x18` |
+| `noteWasDespawnedEvent` | `0x20` |
+| `noteWasMissedEvent` | `0x28` |
+| `noteWasCutEvent` | `0x30` |
+| `noteDidStartJumpEvent` | `0x38` |
+| `noteDidStartDissolvingEvent` | `0x40` |
+| `obstacleWasAddedEvent` | `0x48` |
+| `obstacleWasSpawnedEvent` | `0x50` |
+| `obstacleWasDespawnedEvent` | `0x58` |
+| `obstacleDidPassThreeQuartersOfMove2Event` | `0x60` |
+| `obstacleDidPassAvoidedMarkEvent` | `0x68` |
+| `sliderWasAddedEvent` | `0x70` |
+| `sliderWasSpawnedEvent` | `0x78` |
+| `sliderWasDespawnedEvent` | `0x80` |
+| `didHideAllBeatmapObjectsEvent` | `0x88` |
+| `_allBeatmapObjects` | `0x90` |
+| `_spawnHidden_k__BackingField` | `0x98` |
+
+</details>
+

@@ -1,0 +1,97 @@
+---
+title: "SaberTrail"
+description: "Verified 1.40.8 API reference for SaberTrail (SaberTrail.dll) and Quest bs-cordl (GlobalNamespace/SaberTrail.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SaberTrail</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>SaberTrail.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/SaberTrail.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::SaberTrail</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Ribbon trail renderer behind a saber blade (`Setup(Color, IBladeMovementData)`).
+</Aside>
+
+## Constructors
+
+```csharp
+public SaberTrail();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Setup(Color color, IBladeMovementData movementData)` | `public` |  |
+| `void Awake()` | `private` |  |
+| `void LateUpdate()` | `protected` |  |
+| `void OnDestroy()` | `protected` |  |
+| `void OnDisable()` | `protected` |  |
+| `void OnEnable()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_color` | `Color` | `private` |
+| `_colorOverwrite` | `bool` | `private` |
+| `_forcedColor` | `Color` | `private` |
+| `_framesPassed` | `int` | `private` |
+| `_framesToScaleCheck` | `int` | `private` |
+| `_granularity` | `int` | `private` |
+| `_inited` | `bool` | `private` |
+| `_lastTrailElementTime` | `float` | `private` |
+| `_lastZScale` | `float` | `private` |
+| `_movementData` | `IBladeMovementData` | `private` |
+| `_sampleStep` | `float` | `private` |
+| `_samplingFrequency` | `int` | `private` |
+| `_trailDuration` | `float` | `private` |
+| `_trailElementCollection` | `TrailElementCollection` | `private` |
+| `_trailRenderer` | `SaberTrailRenderer` | `private` |
+| `_trailRendererPrefab` | `SaberTrailRenderer` | `private` |
+| `_whiteSectionMaxDuration` | `float` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/SaberTrail.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_SaberTrail_Awake, &::GlobalNamespace::SaberTrail::Awake, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_trailRendererPrefab` | `0x20` |
+| `_trailDuration` | `0x28` |
+| `_samplingFrequency` | `0x2c` |
+| `_granularity` | `0x30` |
+| `_whiteSectionMaxDuration` | `0x34` |
+| `_colorOverwrite` | `0x38` |
+| `_forcedColor` | `0x3c` |
+| `_color` | `0x4c` |
+| `_movementData` | `0x60` |
+| `_lastTrailElementTime` | `0x68` |
+| `_trailRenderer` | `0x70` |
+| `_trailElementCollection` | `0x78` |
+| `_sampleStep` | `0x80` |
+| `_framesPassed` | `0x84` |
+| `_lastZScale` | `0x88` |
+| `_framesToScaleCheck` | `0x8c` |
+| `_inited` | `0x90` |
+
+</details>
+

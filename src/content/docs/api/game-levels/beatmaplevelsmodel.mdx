@@ -1,0 +1,110 @@
+---
+title: "BeatmapLevelsModel"
+description: "Verified 1.40.8 API reference for BeatmapLevelsModel (DataModels.dll) and Quest bs-cordl (GlobalNamespace/BeatmapLevelsModel.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatmapLevelsModel</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/BeatmapLevelsModel.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::BeatmapLevelsModel</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Central catalog for looking up OST, DLC, and custom `BeatmapLevel` instances by `levelID` (`GetBeatmapLevel`, `GetLevelPack`).
+</Aside>
+
+**Implements:** `System.IDisposable`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `newPackWasCreatedFromDefinitionEvent` | `Action<BeatmapLevelPack>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `entitlements` | `IEntitlementModel` | get |  |
+| `packDefinitions` | `IEnumerable<PackDefinitionSO>` | get |  |
+
+## Constructors
+
+```csharp
+public BeatmapLevelsModel(BeatmapLevelsEntitlementModel entitlementChecker, IBeatmapLevelLoader beatmapLevelLoader, IPlayerDataModel playerDataModel, ICustomLevelLoader customLevelLoader, LocalizationModel localizationModel, IEnumerable<PackDefinitionSO> packDefinitions);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `Task<bool> CheckBeatmapLevelDataExistsAsync(string levelID, BeatmapLevelDataVersion beatmapLevelDataVersion, CancellationToken cancellationToken)` | `public` |  |
+| `void ClearLoadedBeatmapLevelsCaches()` | `public` |  |
+| `void Dispose()` | `public virtual` |  |
+| `IEnumerable<BeatmapLevelPack> GetAllPacks()` | `public` |  |
+| `BeatmapLevel GetBeatmapLevel(string levelId)` | `public` |  |
+| `BeatmapLevelPack GetLevelPack(string levelPackId)` | `public` |  |
+| `BeatmapLevelPack GetLevelPackForLevelId(string levelId)` | `public` |  |
+| `Task<LoadBeatmapLevelDataResult> LoadBeatmapLevelDataAsync(string levelID, BeatmapLevelDataVersion beatmapLevelDataVersion, CancellationToken cancellationToken)` | `public` |  |
+| `void ReloadAllBeatmapLevelPacks()` | `public` |  |
+| `Task<BeatmapLevelsRepository> ReloadCustomLevelPackCollectionAsync(CancellationToken cancellationToken)` | `public` |  |
+| `IEnumerable<PackDefinitionSO> SelectPacks(Tags include, Tags exclude = default)` | `public` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `allPacksCount` | `int` | `readonly` |
+| `dlcBeatmapLevelsRepository` | `BeatmapLevelsRepository` | `field` |
+| `levelLoader` | `IBeatmapLevelLoader` | `readonly` |
+| `ostAndExtrasBeatmapLevelsRepository` | `BeatmapLevelsRepository` | `field` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_allExistingBeatmapLevelsRepository` | `BeatmapLevelsRepository` | `private` |
+| `_allLoadedBeatmapLevelsRepository` | `BeatmapLevelsRepository` | `private` |
+| `_customLevelLoader` | `ICustomLevelLoader` | `private` |
+| `_customLevelsRepository` | `BeatmapLevelsRepository` | `private` |
+| `_entitlements` | `BeatmapLevelsEntitlementModel` | `private` |
+| `_localizationModel` | `LocalizationModel` | `private` |
+| `_packDefinitions` | `PackDefinitionSO[]` | `private` |
+| `_playerDataModel` | `IPlayerDataModel` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/BeatmapLevelsModel.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_BeatmapLevelsModel_CheckBeatmapLevelDataExistsAsync, &::GlobalNamespace::BeatmapLevelsModel::CheckBeatmapLevelDataExistsAsync, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `ostAndExtrasBeatmapLevelsRepository` | `0x10` |
+| `dlcBeatmapLevelsRepository` | `0x18` |
+| `allPacksCount` | `0x20` |
+| `levelLoader` | `0x28` |
+| `_packDefinitions` | `0x30` |
+| `_playerDataModel` | `0x38` |
+| `_localizationModel` | `0x40` |
+| `_entitlements` | `0x48` |
+| `_allLoadedBeatmapLevelsRepository` | `0x50` |
+| `_allExistingBeatmapLevelsRepository` | `0x58` |
+| `newPackWasCreatedFromDefinitionEvent` | `0x60` |
+
+</details>
+

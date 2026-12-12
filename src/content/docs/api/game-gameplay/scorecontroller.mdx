@@ -1,0 +1,129 @@
+---
+title: "ScoreController"
+description: "Verified 1.40.8 API reference for ScoreController (Main.dll) and Quest bs-cordl (GlobalNamespace/ScoreController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>ScoreController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/ScoreController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::ScoreController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Tracks live gameplay score (`multipliedScore`, `modifiedScore`, `immediateMaxPossibleModifiedScore`, `scoreDidChangeEvent`).
+</Aside>
+
+**Implements:** `IScoreController`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `multiplierDidChangeEvent` | `Action<int, float>` |  |
+| `scoreDidChangeEvent` | `Action<int, int>` |  |
+| `scoringForNoteFinishedEvent` | `Action<ScoringElement>` |  |
+| `scoringForNoteStartedEvent` | `Action<ScoringElement>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `immediateMaxPossibleModifiedScore` | `int` | get |  |
+| `immediateMaxPossibleMultipliedScore` | `int` | get |  |
+| `invalidated` | `bool` | get |  |
+| `modifiedScore` | `int` | get |  |
+| `multipliedScore` | `int` | get |  |
+
+## Constructors
+
+```csharp
+public ScoreController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void SetEnabled(bool enabled)` | `public virtual` |  |
+| `void LateUpdate()` | `protected` |  |
+| `void OnDestroy()` | `protected` |  |
+| `void Start()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_audioTimeSyncController` | `AudioTimeSyncController` | `private` |
+| `_badCutScoringElementPool` | `Pool` | `private` |
+| `_beatmapObjectManager` | `BeatmapObjectManager` | `private` |
+| `_gameEnergyCounter` | `IGameEnergyCounter` | `private` |
+| `_gameplayModifierParams` | `List<GameplayModifierParamsSO>` | `private` |
+| `_gameplayModifiers` | `GameplayModifiers` | `private` |
+| `_gameplayModifiersModel` | `GameplayModifiersModelSO` | `private` |
+| `_goodCutScoringElementPool` | `Pool` | `private` |
+| `_immediateMaxPossibleModifiedScore` | `int` | `private` |
+| `_immediateMaxPossibleMultipliedScore` | `int` | `private` |
+| `_invalidated` | `bool` | `private` |
+| `_maxScoreMultiplierCounter` | `ScoreMultiplierCounter` | `private` |
+| `_missScoringElementPool` | `Pool` | `private` |
+| `_modifiedScore` | `int` | `private` |
+| `_multipliedScore` | `int` | `private` |
+| `_playerHeadAndObstacleInteraction` | `PlayerHeadAndObstacleInteraction` | `private` |
+| `_prevMultiplierFromModifiers` | `float` | `private` |
+| `_recPlayState` | `State` | `private` |
+| `_scoreMultiplierCounter` | `ScoreMultiplierCounter` | `private` |
+| `_scoringElementsToRemove` | `List<ScoringElement>` | `private` |
+| `_scoringElementsWithMultiplier` | `List<ScoringElement>` | `private` |
+| `_sortedNoteTimesWithoutScoringElements` | `List<float>` | `private` |
+| `_sortedScoringElementsWithoutMultiplier` | `List<ScoringElement>` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/ScoreController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_ScoreController_Start, &::GlobalNamespace::ScoreController::Start, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_gameplayModifiersModel` | `0x20` |
+| `_gameplayModifiers` | `0x28` |
+| `_gameEnergyCounter` | `0x30` |
+| `_beatmapObjectManager` | `0x38` |
+| `_audioTimeSyncController` | `0x40` |
+| `_recPlayState` | `0x48` |
+| `_goodCutScoringElementPool` | `0x50` |
+| `_badCutScoringElementPool` | `0x58` |
+| `_missScoringElementPool` | `0x60` |
+| `_playerHeadAndObstacleInteraction` | `0x68` |
+| `scoreDidChangeEvent` | `0x70` |
+| `multiplierDidChangeEvent` | `0x78` |
+| `scoringForNoteStartedEvent` | `0x80` |
+| `scoringForNoteFinishedEvent` | `0x88` |
+| `_gameplayModifierParams` | `0x90` |
+| `_modifiedScore` | `0x98` |
+| `_immediateMaxPossibleModifiedScore` | `0x9c` |
+| `_prevMultiplierFromModifiers` | `0xa0` |
+| `_multipliedScore` | `0xa4` |
+| `_immediateMaxPossibleMultipliedScore` | `0xa8` |
+| `_invalidated` | `0xac` |
+| `_maxScoreMultiplierCounter` | `0xb0` |
+| `_scoreMultiplierCounter` | `0xb8` |
+| `_sortedNoteTimesWithoutScoringElements` | `0xc0` |
+
+</details>
+

@@ -1,0 +1,152 @@
+---
+title: "PlayerData"
+description: "Verified 1.40.8 API reference for PlayerData (DataModels.dll) and Quest bs-cordl (GlobalNamespace/PlayerData.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>PlayerData</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/PlayerData.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::PlayerData</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Persisted player profile (`gameplayModifiers`, `playerSpecificSettings`, `colorSchemesSettings`, `overrideEnvironmentSettings`, `selectedAvatarSystemTypeId`, `favoritesLevelIds`).
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didIncreaseNumberOfGameplaysEvent` | `System.Action` |  |
+| `favoriteLevelsSetDidChangeEvent` | `System.Action` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `agreedToEula` | `bool` | get / set |  |
+| `agreedToMultiplayerDisclaimer` | `bool` | get / set |  |
+| `colorSchemesSettings` | `ColorSchemesSettings` | get / set |  |
+| `currentDlcPromoDisplayCount` | `int` | get / set |  |
+| `currentDlcPromoId` | `string` | get / set |  |
+| `desiredSensitivityFlag` | `PlayerSensitivityFlag` | get / set |  |
+| `didSelectLanguage` | `bool` | get / set |  |
+| `didSelectRegionVersion` | `int` | get / set |  |
+| `favoritesLevelIds` | `HashSet<string>` | get / set |  |
+| `gameplayModifiers` | `GameplayModifiers` | get / set |  |
+| `guestPlayerNames` | `List<string>` | get / set |  |
+| `lastSelectedBeatmapCharacteristic` | `BeatmapCharacteristicSO` | get / set |  |
+| `lastSelectedBeatmapDifficulty` | `BeatmapDifficulty` | get / set |  |
+| `levelsStatsData` | `Dictionary<BeatmapKey, PlayerLevelStatsData>` | get / set |  |
+| `missionsStatsData` | `List<PlayerMissionStatsData>` | get / set |  |
+| `multiplayerModeSettings` | `MultiplayerModeSettings` | get / set |  |
+| `overrideEnvironmentSettings` | `OverrideEnvironmentSettings` | get / set |  |
+| `playerAgreements` | `PlayerAgreements` | get / set |  |
+| `playerAllOverallStatsData` | `PlayerAllOverallStatsData` | get / set |  |
+| `playerId` | `string` | get / set |  |
+| `playerName` | `string` | get / set |  |
+| `playerSpecificSettings` | `PlayerSpecificSettings` | get / set |  |
+| `practiceSettings` | `PracticeSettings` | get / set |  |
+| `selectedAvatarSystemTypeId` | `string` | get / set |  |
+| `shouldShow360Warning` | `bool` | get / set |  |
+| `shouldShowTutorialPrompt` | `bool` | get / set |  |
+| `showedMissionHelpIds` | `List<string>` | get / set |  |
+| `userAgeCategory` | `UserAgeCategory` | get / set |  |
+
+## Constructors
+
+```csharp
+public PlayerData(string playerId, string playerName, BeatmapCharacteristicSO lastSelectedBeatmapCharacteristic, ColorSchemesSettings colorSchemesSettings, OverrideEnvironmentSettings overrideEnvironmentSettings);
+public PlayerData(string playerId, string playerName, bool shouldShowTutorialPrompt, bool shouldShow360Warning, bool agreedToEula, bool didSelectLanguage, bool agreedToMultiplayerDisclaimer, int didSelectRegionVersion, string selectedAvatarSystemTypeId, PlayerAgreements playerAgreements, BeatmapDifficulty lastSelectedBeatmapDifficulty, BeatmapCharacteristicSO lastSelectedBeatmapCharacteristic, GameplayModifiers gameplayModifiers, PlayerSpecificSettings playerSpecificSettings, PracticeSettings practiceSettings, PlayerAllOverallStatsData playerAllOverallStatsData, List<PlayerLevelStatsData> levelsStatsData, List<PlayerMissionStatsData> missionsStatsData, List<string> showedMissionHelpIds, List<string> guestPlayerNames, ColorSchemesSettings colorSchemesSettings, OverrideEnvironmentSettings overrideEnvironmentSettings, List<string> favoritesLevelIds, MultiplayerModeSettings multiplayerModeSettings, int currentDlcPromoDisplayCount, string currentDlcPromoId, UserAgeCategory userAgeCategory, PlayerSensitivityFlag desiredSensitivityFlag);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void AddGuestPlayerName(string guestPlayerName)` | `public` |  |
+| `void AddLevelToFavorites(BeatmapLevel level)` | `public` |  |
+| `void DeleteAllGuestPlayers()` | `public` |  |
+| `bool DidSelectRegion()` | `public` |  |
+| `PlayerLevelStatsData GetOrCreatePlayerLevelStatsData(ref BeatmapKey beatmapKey)` | `public` |  |
+| `PlayerLevelStatsData GetOrCreatePlayerLevelStatsData(string levelId, BeatmapDifficulty difficulty, BeatmapCharacteristicSO beatmapCharacteristic)` | `public` |  |
+| `PlayerMissionStatsData GetOrCreatePlayerMissionStatsData(string missionId)` | `public` |  |
+| `void IncreaseCurrentDlcPromoDisplayCount()` | `public` |  |
+| `void IncreaseNumberOfGameplays(PlayerLevelStatsData playerLevelStats)` | `public` |  |
+| `bool IsLevelUserFavorite(BeatmapLevel level)` | `public` |  |
+| `void Mark360WarningAsShown()` | `public` |  |
+| `void MarkEulaAsAgreed()` | `public` |  |
+| `void MarkHealthAndSafetyAsAgreed()` | `public` |  |
+| `void MarkLanguageAsSelected()` | `public` |  |
+| `void MarkMultiplayerDisclaimerAsAgreed()` | `public` |  |
+| `void MarkPrivacyPolicyAsAgreed()` | `public` |  |
+| `void MarkRegionAsSelected(int version = default)` | `public` |  |
+| `void MarkTutorialAsShown()` | `public` |  |
+| `void MissionHelpWasShowed(MissionHelpSO missionHelp)` | `public` |  |
+| `void RemoveLevelFromFavorites(BeatmapLevel level)` | `public` |  |
+| `void ResetDlcPromoDisplayCount()` | `public` |  |
+| `void SelectAvatarSystemTypeId(string selectedAvatarSystemTypeId)` | `public` |  |
+| `void SetGameplayModifiers(GameplayModifiers newGameplayModifiers)` | `public` |  |
+| `void SetLastSelectedBeatmapCharacteristic(BeatmapCharacteristicSO beatmapCharacteristic)` | `public` |  |
+| `void SetLastSelectedBeatmapDifficulty(BeatmapDifficulty beatmapDifficulty)` | `public` |  |
+| `void SetMultiplayerModeSettings(MultiplayerModeSettings multiplayerModeSettings)` | `public` |  |
+| `void SetNewDlcPromo(string dlcPromoId)` | `public` |  |
+| `void SetPlayerSpecificSettings(PlayerSpecificSettings newPlayerSpecificSettings)` | `public` |  |
+| `bool ShouldForceApplySensitivity()` | `public` |  |
+| `PlayerLevelStatsData TryGetPlayerLevelStatsData(ref BeatmapKey beatmapKey)` | `public` |  |
+| `bool WasMissionHelpShowed(MissionHelpSO missionHelp)` | `public` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `kCurrentRegionVersion` | `int` | `static const = 1` |
+| `kMaxGuestPlayers` | `int` | `static const = 10` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/PlayerData.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_PlayerData_AddGuestPlayerName, &::GlobalNamespace::PlayerData::AddGuestPlayerName, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_playerId_k__BackingField` | `0x10` |
+| `_playerName_k__BackingField` | `0x18` |
+| `_shouldShowTutorialPrompt_k__BackingField` | `0x20` |
+| `_shouldShow360Warning_k__BackingField` | `0x21` |
+| `_agreedToEula_k__BackingField` | `0x22` |
+| `_didSelectLanguage_k__BackingField` | `0x23` |
+| `_agreedToMultiplayerDisclaimer_k__BackingField` | `0x24` |
+| `_didSelectRegionVersion_k__BackingField` | `0x28` |
+| `_selectedAvatarSystemTypeId_k__BackingField` | `0x30` |
+| `_playerAgreements_k__BackingField` | `0x38` |
+| `_lastSelectedBeatmapDifficulty_k__BackingField` | `0x40` |
+| `_lastSelectedBeatmapCharacteristic_k__BackingField` | `0x48` |
+| `_gameplayModifiers_k__BackingField` | `0x50` |
+| `_playerSpecificSettings_k__BackingField` | `0x58` |
+| `_practiceSettings_k__BackingField` | `0x60` |
+| `_playerAllOverallStatsData_k__BackingField` | `0x68` |
+| `_levelsStatsData_k__BackingField` | `0x70` |
+| `_missionsStatsData_k__BackingField` | `0x78` |
+| `_showedMissionHelpIds_k__BackingField` | `0x80` |
+| `_guestPlayerNames_k__BackingField` | `0x88` |
+| `_colorSchemesSettings_k__BackingField` | `0x90` |
+| `_overrideEnvironmentSettings_k__BackingField` | `0x98` |
+| `_favoritesLevelIds_k__BackingField` | `0xa0` |
+| `_multiplayerModeSettings_k__BackingField` | `0xa8` |
+
+</details>
+

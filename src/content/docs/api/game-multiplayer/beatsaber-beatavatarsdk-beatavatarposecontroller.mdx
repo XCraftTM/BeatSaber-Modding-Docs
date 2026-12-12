@@ -1,0 +1,74 @@
+---
+title: "BeatAvatarPoseController"
+description: "Verified 1.40.8 API reference for BeatSaber.BeatAvatarSDK.BeatAvatarPoseController (BeatSaber.BeatAvatarSDK.dll) and Quest bs-cordl (BeatSaber/BeatAvatarSDK/BeatAvatarPoseController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaber.BeatAvatarSDK.BeatAvatarPoseController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.BeatAvatarSDK.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "BeatSaber/BeatAvatarSDK/BeatAvatarPoseController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::BeatSaber::BeatAvatarSDK::BeatAvatarPoseController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Drives an instantiated BeatAvatar's head, torso, and hands via `UpdateTransforms(headPos, leftPos, rightPos, headRot, leftRot, rightRot)`.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `bodyWorldPosition` | `Vector3` | get |  |
+
+## Constructors
+
+```csharp
+public BeatAvatarPoseController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void UpdateTransforms(Vector3 headPosition, Vector3 leftHandPosition, Vector3 rightHandPosition, Quaternion headRotation, Quaternion leftHandRotation, Quaternion rightHandRotation)` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_bodyTransform` | `Transform` | `protected` |
+| `_headBodyOffset` | `HeadBodyOffsetSO` | `protected` |
+| `_headTransform` | `Transform` | `protected` |
+| `_leftHandTransform` | `Transform` | `protected` |
+| `_rightHandTransform` | `Transform` | `protected` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "BeatSaber/BeatAvatarSDK/BeatAvatarPoseController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_BeatAvatarPoseController_UpdateTransforms, &::BeatSaber::BeatAvatarSDK::BeatAvatarPoseController::UpdateTransforms, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_headTransform` | `0x20` |
+| `_leftHandTransform` | `0x28` |
+| `_rightHandTransform` | `0x30` |
+| `_bodyTransform` | `0x38` |
+| `_headBodyOffset` | `0x40` |
+
+</details>
+

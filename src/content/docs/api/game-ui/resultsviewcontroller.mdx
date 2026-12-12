@@ -1,0 +1,118 @@
+---
+title: "ResultsViewController"
+description: "Verified 1.40.8 API reference for ResultsViewController (Main.dll) and Quest bs-cordl (GlobalNamespace/ResultsViewController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>ResultsViewController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.ViewController</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/ResultsViewController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::ResultsViewController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Post-song results screen displaying score, rank, combo, and Continue/Restart actions.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `continueButtonPressedEvent` | `Action<ResultsViewController>` |  |
+| `restartButtonPressedEvent` | `Action<ResultsViewController>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `practice` | `bool` | get |  |
+
+## Constructors
+
+```csharp
+public ResultsViewController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Init(LevelCompletionResults levelCompletionResults, IReadonlyBeatmapData transformedBeatmapData, ref BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, bool practice, bool newHighScore)` | `public` |  |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_beatmapKey` | `BeatmapKey` | `private` |
+| `_beatmapLevel` | `BeatmapLevel` | `private` |
+| `_clearedBannerGo` | `GameObject` | `private` |
+| `_clearedPanel` | `GameObject` | `private` |
+| `_comboText` | `TextMeshProUGUI` | `private` |
+| `_continueButton` | `Button` | `private` |
+| `_failedBannerGo` | `GameObject` | `private` |
+| `_fireworksController` | `FireworksController` | `private` |
+| `_goodCutsPercentageText` | `TextMeshProUGUI` | `private` |
+| `_levelBar` | `LevelBar` | `private` |
+| `_levelClearedAudioClip` | `AudioClip` | `private` |
+| `_levelCompletionResults` | `LevelCompletionResults` | `private` |
+| `_menuDestinationRequest` | `MenuDestination` | `private` |
+| `_newHighScore` | `bool` | `private` |
+| `_newHighScoreText` | `GameObject` | `private` |
+| `_practice` | `bool` | `private` |
+| `_rankText` | `TextMeshProUGUI` | `private` |
+| `_restartButton` | `Button` | `private` |
+| `_scoreText` | `TextMeshProUGUI` | `private` |
+| `_songPreviewPlayer` | `SongPreviewPlayer` | `private` |
+| `_startFireworksAfterDelayCoroutine` | `Coroutine` | `private` |
+| `_transformedBeatmapData` | `IReadonlyBeatmapData` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/ResultsViewController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_ResultsViewController_DidActivate, &::GlobalNamespace::ResultsViewController::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_restartButton` | `0x78` |
+| `_continueButton` | `0x80` |
+| `_clearedPanel` | `0x88` |
+| `_scoreText` | `0x90` |
+| `_newHighScoreText` | `0x98` |
+| `_rankText` | `0xa0` |
+| `_goodCutsPercentageText` | `0xa8` |
+| `_comboText` | `0xb0` |
+| `_clearedBannerGo` | `0xb8` |
+| `_failedBannerGo` | `0xc0` |
+| `_levelBar` | `0xc8` |
+| `_levelClearedAudioClip` | `0xd0` |
+| `_fireworksController` | `0xd8` |
+| `_songPreviewPlayer` | `0xe0` |
+| `_menuDestinationRequest` | `0xe8` |
+| `continueButtonPressedEvent` | `0xf0` |
+| `_levelCompletionResults` | `0x100` |
+| `_transformedBeatmapData` | `0x108` |
+| `_beatmapKey` | `0x110` |
+| `_beatmapLevel` | `0x128` |
+| `_startFireworksAfterDelayCoroutine` | `0x130` |
+| `_newHighScore` | `0x138` |
+| `_practice` | `0x139` |
+
+</details>
+

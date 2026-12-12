@@ -1,0 +1,102 @@
+---
+title: "PauseMenuManager"
+description: "Verified 1.40.8 API reference for PauseMenuManager (Main.dll) and Quest bs-cordl (GlobalNamespace/PauseMenuManager.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>PauseMenuManager</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/PauseMenuManager.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::PauseMenuManager</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+In-level pause overlay (`ShowMenu`, `ContinueButtonPressed`, `RestartButtonPressed`, `MenuButtonPressed`, `_restartButton`).
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didFinishResumeAnimationEvent` | `System.Action` |  |
+| `didPressContinueButtonEvent` | `System.Action` |  |
+| `didPressMenuButtonEvent` | `System.Action` |  |
+| `didPressRestartButtonEvent` | `System.Action` |  |
+| `didStartResumeAnimationEvent` | `System.Action` |  |
+
+## Constructors
+
+```csharp
+public PauseMenuManager();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ShowMenu()` | `public` |  |
+| `void StartResumeAnimation()` | `public` |  |
+| `void Awake()` | `protected` |  |
+| `void OnDestroy()` | `protected` |  |
+| `void Start()` | `protected` |  |
+| `void Update()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_backButton` | `Button` | `private` |
+| `_backButtonText` | `TextMeshProUGUI` | `private` |
+| `_buttonBinder` | `ButtonBinder` | `private` |
+| `_continueButton` | `Button` | `private` |
+| `_disabledInteractionRemainingTime` | `float` | `private` |
+| `_environmentSpawnRotation` | `EnvironmentSpawnRotation` | `private` |
+| `_initData` | `InitData` | `private` |
+| `_levelBar` | `LevelBar` | `private` |
+| `_pauseAnimationController` | `PauseAnimationController` | `private` |
+| `_pauseContainerTransform` | `Transform` | `private` |
+| `_restartButton` | `Button` | `private` |
+| `_vrPlatformHelper` | `IVRPlatformHelper` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/PauseMenuManager.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_PauseMenuManager_Awake, &::GlobalNamespace::PauseMenuManager::Awake, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_pauseAnimationController` | `0x20` |
+| `_levelBar` | `0x28` |
+| `_continueButton` | `0x30` |
+| `_restartButton` | `0x38` |
+| `_backButton` | `0x40` |
+| `_backButtonText` | `0x48` |
+| `_pauseContainerTransform` | `0x50` |
+| `_initData` | `0x58` |
+| `_vrPlatformHelper` | `0x60` |
+| `_environmentSpawnRotation` | `0x68` |
+| `didPressContinueButtonEvent` | `0x70` |
+| `didPressMenuButtonEvent` | `0x78` |
+| `didPressRestartButtonEvent` | `0x80` |
+| `didStartResumeAnimationEvent` | `0x88` |
+| `didFinishResumeAnimationEvent` | `0x90` |
+| `_buttonBinder` | `0x98` |
+| `_disabledInteractionRemainingTime` | `0xa0` |
+
+</details>
+

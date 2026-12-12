@@ -1,0 +1,54 @@
+---
+title: "SaberModelManager"
+description: "Verified 1.40.8 API reference for SiraUtil.Sabers.SaberModelManager (SiraUtil.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SiraUtil.Sabers.SaberModelManager</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>SiraUtil.dll</code></div>
+</div>
+
+Manages sabers and their models
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Manages custom saber color overrides and `SaberModelController` instances.
+</Aside>
+
+**Implements:** `Zenject.ILateTickable`, `System.IDisposable`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `ColorUpdated` | `Action<Saber, Color>` | Called when a saber's color has been changed. |
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Dispose()` | `public virtual` | Disposes this object. |
+| `Color GetPhysicalSaberColor(Saber saber)` | `public` | Gets the color of a saber. |
+| `SaberModelController GetSaberModelController(Saber saber)` | `public` | Gets the saber model controller associated with a Saber, or null if it can't be found. |
+| `void LateTick()` | `public virtual` | Object tick loop. |
+| `void SetColor(Saber saber, Color color)` | `public` | Efficiently changes the color of a saber. |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_colorManager` | `ColorManager` | `private` |
+| `_colorUpdateQueue` | `Queue<Action>` | `private` |
+| `_desperationList` | `List<DesperationContract>` | `private` |
+| `_saberModelLink` | `Dictionary<Saber, SaberModelController>` | `private` |
+| `_salvationList` | `List<DesperationContract>` | `private` |
+| `_siraLog` | `SiraLog` | `private` |
+| `_siraSaberFactory` | `SiraSaberFactory` | `private` |
+| `_siraSaberLink` | `Dictionary<Saber, SiraSaber>` | `private` |
+

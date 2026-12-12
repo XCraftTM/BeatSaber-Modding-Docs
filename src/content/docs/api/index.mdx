@@ -1,0 +1,205 @@
+---
+title: API Reference Index (Beat Saber 1.40.8)
+description: Curated, auto-extracted PC C# and Quest C++ (bs-cordl) API documentation for Beat Saber 1.40.8, BSML, SiraUtil, and SongCore.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This reference documents **157 curated, modding-critical classes, interfaces, structs, and enums** extracted directly from **Beat Saber 1.40.8** managed assemblies and cross-referenced with Quest **`bs-cordl`** headers.
+
+<Aside type="note" title="Repeatable Metadata Extraction">
+Every signature, property, event, field name, and IL2CPP offset in this section is generated automatically by `tools/ApiExtractor` using .NET `System.Reflection.Metadata` (zero hand-typed drift, zero decompiled game bodies). Use the search bar (`Ctrl+K`) to jump directly to any class, method, or field name.
+</Aside>
+
+## Beat Saber — Flow & UI (39)
+
+| Type | Assembly | Quest `bs-cordl` | Highlights |
+| --- | --- | --- | --- |
+| [`CurvedCanvasSettings`](./game-ui/hmui-curvedcanvassettings/) | `HMUI` | `HMUI/CurvedCanvasSettings.hpp` | Controls Beat Saber's curved UI canvas radius (`SetRadius`). Set `0` for flat floating panels. |
+| [`CurvedTextMeshPro`](./game-ui/hmui-curvedtextmeshpro/) | `BeatSaber.ViewSystem` | `HMUI/CurvedTextMeshPro.hpp` | Beat Saber's curved TextMeshProUGUI subclass used across all native and BSML UI text. |
+| [`FlowCoordinator`](./game-ui/hmui-flowcoordinator/) | `BeatSaber.ViewSystem` | `HMUI/FlowCoordinator.hpp` | Core navigation container coordinating Left, Center (Main), Right, Top, and Bottom `ViewController` screens... |
+| [`GameServerPlayersTableView`](./game-ui/gameserverplayerstableview/) | `Main` | `GlobalNamespace/GameServerPlayersTableView.hpp` | Table view rendered inside `ServerPlayerListViewController` listing players, suggested songs, and modifiers. |
+| [`GameplayModifierToggle`](./game-ui/gameplaymodifiertoggle/) | `MenuSystem` | `GlobalNamespace/GameplayModifierToggle.hpp` | Individual modifier toggle tile inside `GameplayModifiersPanelController`. |
+| [`GameplayModifiersPanelController`](./game-ui/gameplaymodifierspanelcontroller/) | `Main` | `GlobalNamespace/GameplayModifiersPanelController.hpp` | Controls Beat Saber's modifier toggles (`GameplayModifiers`) and raises `didChangeGameplayModifiersEvent`. |
+| [`GameplaySetupViewController`](./game-ui/gameplaysetupviewcontroller/) | `Main` | `GlobalNamespace/GameplaySetupViewController.hpp` | Left-hand Gameplay Setup tabs (`Player Settings`, `Modifiers`, `Environments`, `Colors`, plus BSML's `Mods`... |
+| [`HierarchyManager`](./game-ui/hmui-hierarchymanager/) | `BeatSaber.ViewSystem` | `HMUI/HierarchyManager.hpp` | Root manager that drives the active `FlowCoordinator` hierarchy. |
+| [`HoverHint`](./game-ui/hmui-hoverhint/) | `HMUI` | `HMUI/HoverHint.hpp` | Tooltip component shown when pointing a VR controller laser at a UI element. |
+| [`IconSegmentedControl`](./game-ui/hmui-iconsegmentedcontrol/) | `SegmentedControl` | `HMUI/IconSegmentedControl.hpp` | Native icon-only segmented tab control (e.g. characteristic selector). |
+| [`ImageView`](./game-ui/hmui-imageview/) | `BeatSaber.ViewSystem` | `HMUI/ImageView.hpp` | Curved UI Image component with skew (`_skew`) and gradient support (`_gradient`, `_color0`, `_color1`). |
+| [`InputFieldView`](./game-ui/hmui-inputfieldview/) | `HMUI` | `HMUI/InputFieldView.hpp` | Text input field paired with Beat Saber's in-VR keyboard. |
+| [`LevelBar`](./game-ui/levelbar/) | `Main` | `GlobalNamespace/LevelBar.hpp` | Compact Beat Saber song header bar (cover image, title, author, difficulty/characteristic badge). |
+| [`LevelCollectionNavigationController`](./game-ui/levelcollectionnavigationcontroller/) | `Main` | `GlobalNamespace/LevelCollectionNavigationController.hpp` | Manages `LevelCollectionViewController` and `StandardLevelDetailViewController`. |
+| [`LevelCollectionViewController`](./game-ui/levelcollectionviewcontroller/) | `Main` | `GlobalNamespace/LevelCollectionViewController.hpp` | Scrollable list of songs in a pack (`didSelectLevelEvent`). |
+| [`LevelSelectionFlowCoordinator`](./game-ui/levelselectionflowcoordinator/) | `Main` | `GlobalNamespace/LevelSelectionFlowCoordinator.hpp` | Base FlowCoordinator for Beat Saber's native song browser (`LevelSelectionNavigationController`). Use `Setu... |
+| [`LevelSelectionNavigationController`](./game-ui/levelselectionnavigationcontroller/) | `Main` | `GlobalNamespace/LevelSelectionNavigationController.hpp` | Hosts the level pack bar, level collection list, and level detail view inside `LevelSelectionFlowCoordinator`. |
+| [`LobbySetupViewController`](./game-ui/lobbysetupviewcontroller/) | `Main` | `GlobalNamespace/LobbySetupViewController.hpp` | Vanilla multiplayer center lobby view (`_beatmapSelectionView`, `_modifiersSelectionView`, `_startGameReady... |
+| [`MainFlowCoordinator`](./game-ui/mainflowcoordinator/) | `Main` | `GlobalNamespace/MainFlowCoordinator.hpp` | Root menu FlowCoordinator. Holds `_avatarSystemCollection`, `_playerDataModel`, `_menuTransitionsHelper`, a... |
+| [`MainMenuViewController`](./game-ui/mainmenuviewcontroller/) | `Main` | `GlobalNamespace/MainMenuViewController.hpp` | Main menu buttons (`Solo`, `Online`, `Party`, `Campaign`, `Options`, `Quit`). Hook `MainFlowCoordinator.Han... |
+| [`ModalView`](./game-ui/hmui-modalview/) | `BeatSaber.ViewSystem` | `HMUI/ModalView.hpp` | Overlay modal dialog anchored to a `ViewController` (`Show` / `Hide`). |
+| [`MultiplayerModeSelectionFlowCoordinator`](./game-ui/multiplayermodeselectionflowcoordinator/) | `Main` | `GlobalNamespace/MultiplayerModeSelectionFlowCoordinator.hpp` | Vanilla Multiplayer entry screen (Online mode picker). Great reference when building custom multiplayer hub... |
+| [`NavigationController`](./game-ui/hmui-navigationcontroller/) | `BeatSaber.ViewSystem` | `HMUI/NavigationController.hpp` | Stacks multiple `ViewController`s horizontally or vertically inside one `HMUI.Screen`. |
+| [`NoTransitionsButton`](./game-ui/hmui-notransitionsbutton/) | `HMUI` | `HMUI/NoTransitionsButton.hpp` | Lightweight UI button without transition animations; often used for custom hoverable buttons. |
+| [`RangeValuesTextSlider`](./game-ui/hmui-rangevaluestextslider/) | `HMUI` | `HMUI/RangeValuesTextSlider.hpp` | Continuous/stepped VR slider backing BSML's `<slider-setting>`. |
+| [`ResultsViewController`](./game-ui/resultsviewcontroller/) | `Main` | `GlobalNamespace/ResultsViewController.hpp` | Post-song results screen displaying score, rank, combo, and Continue/Restart actions. |
+| [`Screen`](./game-ui/hmui-screen/) | `BeatSaber.ViewSystem` | `HMUI/Screen.hpp` | Curved world-space canvas host (`LeftScreen`, `MainScreen`, `RightScreen`) that presents one root `ViewCont... |
+| [`ScreenSystem`](./game-ui/hmui-screensystem/) | `BeatSaber.ViewSystem` | `HMUI/ScreenSystem.hpp` | Holds references to all 5 menu screens (`mainScreen`, `leftScreen`, `rightScreen`, `bottomScreen`, `topScre... |
+| [`ScrollView`](./game-ui/hmui-scrollview/) | `HMUI` | `HMUI/ScrollView.hpp` | Beat Saber's VR pointer + joystick scroll container with Up/Down page buttons. |
+| [`ServerPlayerListViewController`](./game-ui/serverplayerlistviewcontroller/) | `Main` | `GlobalNamespace/ServerPlayerListViewController.hpp` | Vanilla multiplayer right-hand player roster panel. Reusing it requires guarding `DidActivate`/`DidDeactiva... |
+| [`SimpleTextDropdown`](./game-ui/hmui-simpletextdropdown/) | `HMUI` | `HMUI/SimpleTextDropdown.hpp` | Dropdown list selector used by BSML's `<dropdown-list-setting>`. |
+| [`SoloFreePlayFlowCoordinator`](./game-ui/solofreeplayflowcoordinator/) | `Main` | `GlobalNamespace/SoloFreePlayFlowCoordinator.hpp` | Solo song selection FlowCoordinator (inherits `SinglePlayerLevelSelectionFlowCoordinator`). |
+| [`StandardLevelDetailView`](./game-ui/standardleveldetailview/) | `Main` | `GlobalNamespace/StandardLevelDetailView.hpp` | Inner MonoBehaviour of `StandardLevelDetailViewController` exposing `_beatmapDifficultySegmentedControlCont... |
+| [`StandardLevelDetailViewController`](./game-ui/standardleveldetailviewcontroller/) | `Main` | `GlobalNamespace/StandardLevelDetailViewController.hpp` | Right-hand song detail panel showing cover art, difficulty picker, Play/Practice buttons, and stats. |
+| [`TableCell`](./game-ui/hmui-tablecell/) | `HMUI` | `HMUI/TableCell.hpp` | Base class for reusable cells inside `HMUI.TableView`. |
+| [`TableView`](./game-ui/hmui-tableview/) | `HMUI` | `HMUI/TableView.hpp` | Virtualized scrollable list widget requiring an `IDataSource` (`CellSize`, `NumberOfCells`, `CellForIdx`). |
+| [`TextSegmentedControl`](./game-ui/hmui-textsegmentedcontrol/) | `SegmentedControl` | `HMUI/TextSegmentedControl.hpp` | Native horizontal pill tab bar (e.g. Easy / Normal / Hard / Expert / Expert+ or Lobby / Global tabs). |
+| [`Touchable`](./game-ui/hmui-touchable/) | `HMUI` | `HMUI/Touchable.hpp` | Minimal raycast target component (needed so VR laser pointers hit a canvas/background). |
+| [`ViewController`](./game-ui/hmui-viewcontroller/) | `BeatSaber.ViewSystem` | `HMUI/ViewController.hpp` | Base class for all Beat Saber UI screens. Override `DidActivate(firstActivation, addedToHierarchy, screenSy... |
+
+## Beat Saber — Levels & Audio (26)
+
+| Type | Assembly | Quest `bs-cordl` | Highlights |
+| --- | --- | --- | --- |
+| [`BeatmapBasicData`](./game-levels/beatmapbasicdata/) | `DataModels` | `GlobalNamespace/BeatmapBasicData.hpp` | Per-difficulty chart metadata (NJS, offset, note count, bomb count, obstacle count, color scheme). |
+| [`BeatmapCharacteristicCollection`](./game-levels/beatmapcharacteristiccollection/) | `DataModels` | `GlobalNamespace/BeatmapCharacteristicCollection.hpp` | Registry of all loaded `BeatmapCharacteristicSO` assets (`GetBeatmapCharacteristicBySerializedName`). |
+| [`BeatmapCharacteristicSO`](./game-levels/beatmapcharacteristicso/) | `DataModels` | `GlobalNamespace/BeatmapCharacteristicSO.hpp` | ScriptableObject representing a game mode characteristic (`Standard`, `OneSaber`, `NoArrows`, `90Degree`, `... |
+| [`BeatmapDifficulty`](./game-levels/beatmapdifficulty/) | `BeatmapCore` | `GlobalNamespace/BeatmapDifficulty.hpp` | Enum: `Easy = 0`, `Normal = 1`, `Hard = 2`, `Expert = 3`, `ExpertPlus = 4`. |
+| [`BeatmapKey`](./game-levels/beatmapkey/) | `DataModels` | `GlobalNamespace/BeatmapKey.hpp` | Value-type key uniquely identifying a playable chart: `(BeatmapCharacteristicSO beatmapCharacteristic, Beat... |
+| [`BeatmapLevel`](./game-levels/beatmaplevel/) | `DataModels` | `GlobalNamespace/BeatmapLevel.hpp` | 1.35+ unified level model replacing `IPreviewBeatmapLevel`/`IBeatmapLevel`. Holds `levelID`, `songName`, `s... |
+| [`BeatmapLevelPack`](./game-levels/beatmaplevelpack/) | `DataModels` | `GlobalNamespace/BeatmapLevelPack.hpp` | Collection of `BeatmapLevel` entries (OST pack, DLC pack, or SongCore custom level pack). |
+| [`BeatmapLevelsModel`](./game-levels/beatmaplevelsmodel/) | `DataModels` | `GlobalNamespace/BeatmapLevelsModel.hpp` | Central catalog for looking up OST, DLC, and custom `BeatmapLevel` instances by `levelID` (`GetBeatmapLevel... |
+| [`ColorScheme`](./game-levels/colorscheme/) | `Colors` | `GlobalNamespace/ColorScheme.hpp` | Saber, environment, boost, and obstacle color palette (`saberAColor`, `saberBColor`, `obstaclesColor`). |
+| [`ColorSchemesSettings`](./game-levels/colorschemessettings/) | `DataModels` | `GlobalNamespace/ColorSchemesSettings.hpp` | Stores the player's override color schemes (`GetOverrideColorScheme`). |
+| [`EnvironmentInfoSO`](./game-levels/environmentinfoso/) | `DataModels` | `GlobalNamespace/EnvironmentInfoSO.hpp` | Descriptor for a Beat Saber lighting environment. |
+| [`EnvironmentsListModel`](./game-levels/environmentslistmodel/) | `DataModels` | `GlobalNamespace/EnvironmentsListModel.hpp` | Lookup table of installed Beat Saber environments (`GetEnvironmentInfoBySerializedName`). |
+| [`GameplayCoreSceneSetupData`](./game-levels/gameplaycorescenesetupdata/) | `Main` | `GlobalNamespace/GameplayCoreSceneSetupData.hpp` | Zenject scene setup data carrying `beatmapKey`, `beatmapLevel`, `gameplayModifiers`, `playerSpecificSetting... |
+| [`GameplayModifiers`](./game-levels/gameplaymodifiers/) | `GameplayCore` | `GlobalNamespace/GameplayModifiers.hpp` | Immutable modifier set (`noFailOn0Energy`, `instaFail`, `batteryEnergy`, `disappearingArrows`, `ghostNotes`... |
+| [`IPreviewMediaData`](./game-levels/ipreviewmediadata/) | `DataModels` | `GlobalNamespace/IPreviewMediaData.hpp` | Async loader for a level's cover sprite (`GetCoverSpriteAsync`) and audio clip (`GetPreviewAudioClip`). Not... |
+| [`LevelCompletionResults`](./game-levels/levelcompletionresults/) | `GameplayCore` | `GlobalNamespace/LevelCompletionResults.hpp` | End-of-level result summary (`modifiedScore`, `multipliedScore`, `maxCombo`, `goodCutsCount`, `badCutsCount... |
+| [`MenuTransitionsHelper`](./game-levels/menutransitionshelper/) | `Main` | `GlobalNamespace/MenuTransitionsHelper.hpp` | Primary entry point for launching solo (`StartStandardLevel`), multiplayer, tutorial, or campaign levels fr... |
+| [`MultiplayerLevelScenesTransitionSetupDataSO`](./game-levels/multiplayerlevelscenestransitionsetupdataso/) | `Main` | `GlobalNamespace/MultiplayerLevelScenesTransitionSetupDataSO.hpp` | Scene transition asset used by vanilla multiplayer gameplay. |
+| [`OverrideEnvironmentSettings`](./game-levels/overrideenvironmentsettings/) | `DataModels` | `GlobalNamespace/OverrideEnvironmentSettings.hpp` | Stores the player's environment override preference. |
+| [`PlayerData`](./game-levels/playerdata/) | `DataModels` | `GlobalNamespace/PlayerData.hpp` | Persisted player profile (`gameplayModifiers`, `playerSpecificSettings`, `colorSchemesSettings`, `overrideE... |
+| [`PlayerDataFileModel`](./game-levels/playerdatafilemodel/) | `DataModels` | `GlobalNamespace/PlayerDataFileModel.hpp` | Handles saving/loading `PlayerData.dat` and holds `_environmentsListModel`. |
+| [`PlayerDataModel`](./game-levels/playerdatamodel/) | `DataModels` | `GlobalNamespace/PlayerDataModel.hpp` | MonoBehaviour wrapper around `PlayerData` and `PlayerDataFileModel`. |
+| [`PlayerSpecificSettings`](./game-levels/playerspecificsettings/) | `DataModels` | `GlobalNamespace/PlayerSpecificSettings.hpp` | Per-player preferences (`leftHanded`, `playerHeight`, `automaticPlayerHeight`, `sfxVolume`, `reduceDebris`,... |
+| [`PracticeSettings`](./game-levels/practicesettings/) | `DataModels` | `GlobalNamespace/PracticeSettings.hpp` | Enables starting a level mid-song (`startSongTime`, `songSpeedMul`). Remember Beat Saber begins `kDelayBefo... |
+| [`SongPreviewPlayer`](./game-levels/songpreviewplayer/) | `Main` | `GlobalNamespace/SongPreviewPlayer.hpp` | Menu background audio crossfader (`CrossfadeTo`, `CrossfadeToDefault`). Used for song previews and synchron... |
+| [`StandardLevelScenesTransitionSetupDataSO`](./game-levels/standardlevelscenestransitionsetupdataso/) | `Main` | `GlobalNamespace/StandardLevelScenesTransitionSetupDataSO.hpp` | Scene transition asset populated by `MenuTransitionsHelper.StartStandardLevel`. Exposes `didFinishEvent` wi... |
+
+## Beat Saber — Gameplay & VR (34)
+
+| Type | Assembly | Quest `bs-cordl` | Highlights |
+| --- | --- | --- | --- |
+| [`AudioTimeSyncController`](./game-gameplay/audiotimesynccontroller/) | `Main` | `GlobalNamespace/AudioTimeSyncController.hpp` | Master gameplay clock. **Key invariant (verified in 1.40.8 IL):** `SeekTo(offset)` sets `_songTime = _start... |
+| [`BasicBeatmapObjectManager`](./game-gameplay/basicbeatmapobjectmanager/) | `Main` | `GlobalNamespace/BasicBeatmapObjectManager.hpp` | Default concrete implementation of `BeatmapObjectManager` in standard gameplay. |
+| [`BeatmapCallbacksController`](./game-gameplay/beatmapcallbackscontroller/) | `Main` | `GlobalNamespace/BeatmapCallbacksController.hpp` | Beatmap event/note callback scheduler synchronized to `IAudioTimeSource`. |
+| [`BeatmapObjectManager`](./game-gameplay/beatmapobjectmanager/) | `Main` | `GlobalNamespace/BeatmapObjectManager.hpp` | Central manager emitting `noteWasSpawnedEvent`, `noteWasDespawnedEvent`, `noteWasCutEvent`, and `noteWasMis... |
+| [`BeatmapObjectSpawnController`](./game-gameplay/beatmapobjectspawncontroller/) | `Main` | `GlobalNamespace/BeatmapObjectSpawnController.hpp` | Computes note jump speed, half jump duration, and spawns notes/obstacles. |
+| [`BombNoteController`](./game-gameplay/bombnotecontroller/) | `Main` | `GlobalNamespace/BombNoteController.hpp` | Bomb note controller. |
+| [`ColorManager`](./game-gameplay/colormanager/) | `Main` | `GlobalNamespace/ColorManager.hpp` | Resolves active note, saber, and obstacle colors for the current level (`ColorForSaberType`, `ColorForType`). |
+| [`ComboController`](./game-gameplay/combocontroller/) | `Main` | `GlobalNamespace/ComboController.hpp` | Tracks current combo and max combo (`comboDidChangeEvent`, `comboBreakingEventHappenedEvent`, `_combo`). |
+| [`CoreGameHUDController`](./game-gameplay/coregamehudcontroller/) | `Main` | `GlobalNamespace/CoreGameHUDController.hpp` | Controls gameplay HUD panels (combo, multiplier, energy bar, song progress). |
+| [`GameEnergyCounter`](./game-gameplay/gameenergycounter/) | `Main` | `GlobalNamespace/GameEnergyCounter.hpp` | Tracks health bar energy `0..1` (`energy`, `gameEnergyDidReach0Event`, `gameEnergyDidChangeEvent`). |
+| [`GameNoteController`](./game-gameplay/gamenotecontroller/) | `Main` | `GlobalNamespace/GameNoteController.hpp` | Standard sliceable note controller (`noteData`, `cuttableBySaber`). |
+| [`GamePause`](./game-gameplay/gamepause/) | `Main` | `GlobalNamespace/GamePause.hpp` | Low-level pause coordinator (`Pause`, `WillResume`, `Resume`). |
+| [`GameSongController`](./game-gameplay/gamesongcontroller/) | `Main` | `GlobalNamespace/GameSongController.hpp` | Controls gameplay audio playback (`StartSong`, `SeekTo`, `PauseSong`, `ResumeSong`, `StopSong`). Hook `Star... |
+| [`IAudioTimeSource`](./game-gameplay/iaudiotimesource/) | `Main` | `GlobalNamespace/IAudioTimeSource.hpp` | Read-only gameplay clock interface (`songTime`, `songEndTime`, `songLength`, `isReady`). |
+| [`IScoreController`](./game-gameplay/iscorecontroller/) | `Main` | `GlobalNamespace/IScoreController.hpp` | Interface for live score queries and `scoringForNoteFinishedEvent`. |
+| [`NoteController`](./game-gameplay/notecontroller/) | `Main` | `GlobalNamespace/NoteController.hpp` | Base controller for spawned notes (`noteData`, `Dissolve(float duration)`, `Hide(bool)`). |
+| [`NoteCutInfo`](./game-gameplay/notecutinfo/) | `GameplayCore` | `GlobalNamespace/NoteCutInfo.hpp` | Detailed cut physics struct passed to `noteWasCutEvent` (`allIsOK`, `speedOK`, `directionOK`, `saberTypeOK`... |
+| [`NoteData`](./game-gameplay/notedata/) | `BeatmapCore` | `GlobalNamespace/NoteData.hpp` | Immutable beatmap note record (`time`, `lineIndex`, `noteLineLayer`, `colorType`, `cutDirection`, `gameplay... |
+| [`ObstacleController`](./game-gameplay/obstaclecontroller/) | `Main` | `GlobalNamespace/ObstacleController.hpp` | Wall obstacle controller during gameplay. |
+| [`PauseController`](./game-gameplay/pausecontroller/) | `Main` | `GlobalNamespace/PauseController.hpp` | Handles opening/closing the pause menu (`Pause`, `HandlePauseMenuManagerDidPressContinueButton`, `didPauseE... |
+| [`PauseMenuManager`](./game-gameplay/pausemenumanager/) | `Main` | `GlobalNamespace/PauseMenuManager.hpp` | In-level pause overlay (`ShowMenu`, `ContinueButtonPressed`, `RestartButtonPressed`, `MenuButtonPressed`, `... |
+| [`PlayerTransforms`](./game-gameplay/playertransforms/) | `Main` | `GlobalNamespace/PlayerTransforms.hpp` | Tracks head and left/right hand transforms in both world and pseudo-local room space (`headPseudoLocalPos`,... |
+| [`Saber`](./game-gameplay/saber/) | `Main` | `GlobalNamespace/Saber.hpp` | Individual saber component (`saberType`, `saberBladeTopPos`, `saberBladeBottomPos`, `movementData`). |
+| [`SaberManager`](./game-gameplay/sabermanager/) | `Main` | `GlobalNamespace/SaberManager.hpp` | Owns `leftSaber` / `rightSaber` and exposes `disableSabers` (cleanly disables cutting & hides local sabers ... |
+| [`SaberModelContainer`](./game-gameplay/sabermodelcontainer/) | `Main` | `GlobalNamespace/SaberModelContainer.hpp` | Instantiates the local saber's `SaberModelController` prefab (`_saberModelControllerPrefab`, `_saber`). |
+| [`SaberModelController`](./game-gameplay/sabermodelcontroller/) | `Main` | `GlobalNamespace/SaberModelController.hpp` | Visual saber mesh + trail controller (`Init`, `InitColor`, `_saberTrail`). |
+| [`SaberMovementData`](./game-gameplay/sabermovementdata/) | `DataModels` | `GlobalNamespace/SaberMovementData.hpp` | Ring buffer of recent blade top/bottom positions (`AddNewData`). |
+| [`SaberTrail`](./game-gameplay/sabertrail/) | `SaberTrail` | `GlobalNamespace/SaberTrail.hpp` | Ribbon trail renderer behind a saber blade (`Setup(Color, IBladeMovementData)`). |
+| [`ScoreController`](./game-gameplay/scorecontroller/) | `Main` | `GlobalNamespace/ScoreController.hpp` | Tracks live gameplay score (`multipliedScore`, `modifiedScore`, `immediateMaxPossibleModifiedScore`, `score... |
+| [`SliderController`](./game-gameplay/slidercontroller/) | `Main` | `GlobalNamespace/SliderController.hpp` | Arc/Chain slider controller during gameplay. |
+| [`StandardLevelGameplayManager`](./game-gameplay/standardlevelgameplaymanager/) | `Main` | `GlobalNamespace/StandardLevelGameplayManager.hpp` | Orchestrates solo/standard level start, pause, fail, and finish transitions. |
+| [`StandardLevelReturnToMenuController`](./game-gameplay/standardlevelreturntomenucontroller/) | `Main` | `GlobalNamespace/StandardLevelReturnToMenuController.hpp` | Cleanly exits an active standard level back to the menu (`ReturnToMenu()`). |
+| [`VRCenterAdjust`](./game-gameplay/vrcenteradjust/) | `Main` | `GlobalNamespace/VRCenterAdjust.hpp` | Applies Beat Saber's Room Adjust (`center` + `rotation`) as a local offset on `Origin`. Wrapping `Origin` i... |
+| [`VRController`](./game-gameplay/vrcontroller/) | `HMLib` | `GlobalNamespace/VRController.hpp` | Tracked VR controller input (`node`, `triggerValue`, `verticalAxisValue`, `position`, `rotation`). |
+
+## Beat Saber — Avatars & Multiplayer (18)
+
+| Type | Assembly | Quest `bs-cordl` | Highlights |
+| --- | --- | --- | --- |
+| [`Avatar`](./game-multiplayer/beatsaber-avatarcore-avatar/) | `BeatSaber.AvatarCore` | `BeatSaber/AvatarCore/Avatar.hpp` | Instantiated multiplayer avatar MonoBehaviour (`SetVisualDataProvider`, `UpdateAvatarFromPose`, `SetLightCo... |
+| [`AvatarData`](./game-multiplayer/beatsaber-beatavatarsdk-avatardata/) | `BeatSaber.BeatAvatarSDK` | `BeatSaber/BeatAvatarSDK/AvatarData.hpp` | Full BeatAvatar customization record (head/hair/hands/clothes IDs & colors). |
+| [`AvatarDataModel`](./game-multiplayer/beatsaber-beatavatarsdk-avatardatamodel/) | `BeatSaber.BeatAvatarSDK` | `BeatSaber/BeatAvatarSDK/AvatarDataModel.hpp` | Holds the local player's `AvatarData` and raises `didChangeAvatarDataEvent` when edited. |
+| [`AvatarDisplayContext`](./game-multiplayer/beatsaber-avatarcore-avatardisplaycontext/) | `BeatSaber.AvatarCore` | `BeatSaber/AvatarCore/AvatarDisplayContext.hpp` | Enum selecting avatar prefab variant (`UI`, `MultiplayerLobby`, `MultiplayerGameplay`, `MultiplayerResults`... |
+| [`AvatarPoseData`](./game-multiplayer/beatsaber-avatarcore-avatarposedata/) | `BeatSaber.AvatarCore` | `BeatSaber/AvatarCore/AvatarPoseData.hpp` | Struct bundling `headPose`, `leftHandPose`, and `rightHandPose` (`UnityEngine.Pose`). |
+| [`AvatarSystemCollection`](./game-multiplayer/beatsaber-avatarcore-avatarsystemcollection/) | `BeatSaber.AvatarCore` | `BeatSaber/AvatarCore/AvatarSystemCollection.hpp` | Registry of installed avatar systems (`BeatAvatarSystem`, etc.). Captured via Zenject on PC or `MainFlowCoo... |
+| [`AvatarSystemIdentifier`](./game-multiplayer/beatsaber-avatarcore-avatarsystemidentifier/) | `BeatSaber.AvatarCore` | `BeatSaber/AvatarCore/AvatarSystemIdentifier.hpp` | String identifier + deterministic uint32 hash identifying an avatar system. |
+| [`BeatAvatarPoseController`](./game-multiplayer/beatsaber-beatavatarsdk-beatavatarposecontroller/) | `BeatSaber.BeatAvatarSDK` | `BeatSaber/BeatAvatarSDK/BeatAvatarPoseController.hpp` | Drives an instantiated BeatAvatar's head, torso, and hands via `UpdateTransforms(headPos, leftPos, rightPos... |
+| [`BeatAvatarSystem`](./game-multiplayer/beatsaber-beatavataradapter-beatavatarsystem/) | `BeatSaber.BeatAvatarAdapter` | `BeatSaber/BeatAvatarAdapter/BeatAvatarSystem.hpp` | Concrete `IAvatarSystem` for classic Beat Saber robot avatars. Works 100% offline on both PC and modded Quest. |
+| [`BeatAvatarVisualController`](./game-multiplayer/beatsaber-beatavatarsdk-beatavatarvisualcontroller/) | `BeatSaber.BeatAvatarSDK` | `BeatSaber/BeatAvatarSDK/BeatAvatarVisualController.hpp` | Applies `AvatarData` meshes, colors, glasses, facial hair, and clothing to a BeatAvatar. |
+| [`IAvatarSystem`](./game-multiplayer/beatsaber-avatarcore-iavatarsystem/) | `BeatSaber.AvatarCore` | `BeatSaber/AvatarCore/IAvatarSystem.hpp` | Avatar system factory (`InstantiateAvatar`, `GetMultiplayerAvatarsData`, `__GetRandomizedMultiplayerAvatars... |
+| [`IAvatarSystemMetadata`](./game-multiplayer/beatsaber-avatarcore-iavatarsystemmetadata/) | `BeatSaber.AvatarCore` | `BeatSaber/AvatarCore/IAvatarSystemMetadata.hpp` | Exposes `typeIdentifier` (`AvatarSystemIdentifier`) and `avatarCreated` task. |
+| [`MultiplayerAvatarData`](./game-multiplayer/multiplayeravatardata/) | `GameplayCore` | `GlobalNamespace/MultiplayerAvatarData.hpp` | Single avatar system entry `(uint avatarTypeIdentifierHash, byte[] data)` serialized across the network. |
+| [`MultiplayerAvatarsData`](./game-multiplayer/multiplayeravatarsdata/) | `GameplayCore` | `GlobalNamespace/MultiplayerAvatarsData.hpp` | Collection of `MultiplayerAvatarData` entries plus supported-type Bloom filter. |
+| [`MultiplayerIntroCountdown`](./game-multiplayer/multiplayerintrocountdown/) | `Main` | `GlobalNamespace/MultiplayerIntroCountdown.hpp` | Vanilla 3D multiplayer `READY / SET / GO` countdown prefab (`Addressables` key `Assets/Prefabs/Multiplayer/... |
+| [`MultiplayerLobbyController`](./game-multiplayer/multiplayerlobbycontroller/) | `Main` | `GlobalNamespace/MultiplayerLobbyController.hpp` | Controls vanilla multiplayer lobby avatar placement and lighting. |
+| [`MultiplayerSpectatorController`](./game-multiplayer/multiplayerspectatorcontroller/) | `Main` | `GlobalNamespace/MultiplayerSpectatorController.hpp` | Beat Saber's native spectator controller — moves the spectator rig by reparenting `_transform` onto each sp... |
+| [`StaticAvatarVisualDataProvider`](./game-multiplayer/beatsaber-avatarcore-staticavatarvisualdataprovider/) | `BeatSaber.AvatarCore` | `BeatSaber/AvatarCore/StaticAvatarVisualDataProvider.hpp` | Wraps a `MultiplayerAvatarsData` struct as an `IAvatarVisualDataProvider` to apply a remote player's look t... |
+
+## BSML API (PC & Quest) (22)
+
+| Type | Assembly | Quest `bs-cordl` | Highlights |
+| --- | --- | --- | --- |
+| [`BSMLAutomaticViewController`](./bsml/beatsabermarkuplanguage-viewcontrollers-bsmlautomaticviewcontroller/) | `BSML` | Quest equivalent | Base ViewController that automatically parses the `[ViewDefinition(...)]` BSML resource on `DidActivate`. |
+| [`BSMLParser`](./bsml/beatsabermarkuplanguage-bsmlparser/) | `BSML` | Quest equivalent | Core BSML XML parser (`Parse(string content, GameObject parent, object host)`). |
+| [`BSMLSettings`](./bsml/beatsabermarkuplanguage-settings-bsmlsettings/) | `BSML` | Quest equivalent | Registers a mod settings tab inside Beat Saber's `Mod Settings` menu (`AddSettingsMenu`). |
+| [`BSMLTag`](./bsml/beatsabermarkuplanguage-tags-bsmltag/) | `BSML` | PC only | Abstract base class for custom BSML XML tags (`Aliases`, `CreateObject(Transform)`). |
+| [`BSMLViewController`](./bsml/beatsabermarkuplanguage-viewcontrollers-bsmlviewcontroller/) | `BSML` | PC only | Base ViewController with `Content` property and `INotifyPropertyChanged` support (`NotifyPropertyChanged`). |
+| [`BeatSaberUI`](./bsml/beatsabermarkuplanguage-beatsaberui/) | `BSML` | Quest equivalent | Helper methods for creating ViewControllers, FlowCoordinators, and TextMeshProUGUI components. |
+| [`ColorSetting`](./bsml/beatsabermarkuplanguage-components-settings-colorsetting/) | `BSML` | PC only | Backing component for `<color-setting>` (RGB color picker modal). |
+| [`CustomCellListTableData`](./bsml/beatsabermarkuplanguage-components-customcelllisttabledata/) | `BSML` | PC only | Custom BSML `<custom-list>` where each row is rendered from its own nested BSML template. |
+| [`CustomListTableData`](./bsml/beatsabermarkuplanguage-components-customlisttabledata/) | `BSML` | PC only | Standard BSML `<list>` data source backing icon + title + subtext rows (`Data`, `TableView.ReloadData()`). |
+| [`DropDownListSetting`](./bsml/beatsabermarkuplanguage-components-settings-dropdownlistsetting/) | `BSML` | Quest equivalent | Backing component for `<dropdown-list-setting>`. |
+| [`FloatingScreen`](./bsml/beatsabermarkuplanguage-floatingscreen-floatingscreen/) | `BSML` | Quest equivalent | World-space curved/flat floating UI screen (`CreateFloatingScreen`, `SetRootViewController`, `ShowHandle`). |
+| [`GameplaySetup`](./bsml/beatsabermarkuplanguage-gameplaysetup-gameplaysetup/) | `BSML` | Quest equivalent | Registers custom tabs inside the left-hand Gameplay Setup screen (`AddTab`). |
+| [`IncrementSetting`](./bsml/beatsabermarkuplanguage-components-settings-incrementsetting/) | `BSML` | PC only | Backing component for `<increment-setting>` (`<` / `>` stepper control). |
+| [`ListSetting`](./bsml/beatsabermarkuplanguage-components-settings-listsetting/) | `BSML` | PC only | Backing component for `<list-setting>` (`<` / `>` selector over `List<object>`). |
+| [`MenuButton`](./bsml/beatsabermarkuplanguage-menubuttons-menubutton/) | `BSML` | PC only | Descriptor for one entry registered with `MenuButtons`. |
+| [`MenuButtons`](./bsml/beatsabermarkuplanguage-menubuttons-menubuttons/) | `BSML` | Quest equivalent | Registers buttons in Beat Saber's left-hand `Mods` main menu panel (`RegisterButton`). |
+| [`ModalKeyboard`](./bsml/beatsabermarkuplanguage-components-modalkeyboard/) | `BSML` | PC only | Programmatic in-VR keyboard modal (`<modal-keyboard>`). |
+| [`SliderSetting`](./bsml/beatsabermarkuplanguage-components-settings-slidersetting/) | `BSML` | Quest equivalent | Backing component for `<slider-setting>` (supports `integer-only`, `min`, `max`, `increment`, `formatter`). |
+| [`StringSetting`](./bsml/beatsabermarkuplanguage-components-settings-stringsetting/) | `BSML` | Quest equivalent | Backing component for `<string-setting>` (opens Beat Saber's VR keyboard). |
+| [`ToggleSetting`](./bsml/beatsabermarkuplanguage-components-settings-togglesetting/) | `BSML` | Quest equivalent | Backing component for `<toggle-setting>` / `<checkbox-setting>`. |
+| [`TypeHandler`](./bsml/beatsabermarkuplanguage-typehandlers-typehandler/) | `BSML` | PC only | Base attribute handler mapping BSML XML attributes onto Unity component properties. |
+| [`Utilities`](./bsml/beatsabermarkuplanguage-utilities/) | `BSML` | PC only | Sprite/texture loading helpers (`LoadSpriteRaw`, `FindSpriteCached`, `GetResource`). |
+
+## SiraUtil API (PC) (13)
+
+| Type | Assembly | Quest `bs-cordl` | Highlights |
+| --- | --- | --- | --- |
+| [`AffinityPatchAttribute`](./sirautil/sirautil-affinity-affinitypatchattribute/) | `SiraUtil` | PC only | Declares the target type and method for an `IAffinity` patch. |
+| [`AffinityPostfixAttribute`](./sirautil/sirautil-affinity-affinitypostfixattribute/) | `SiraUtil` | PC only | Marks a method as a Harmony postfix inside an `IAffinity` class. |
+| [`AffinityPrefixAttribute`](./sirautil/sirautil-affinity-affinityprefixattribute/) | `SiraUtil` | PC only | Marks a method as a Harmony prefix inside an `IAffinity` class (return `false` to skip original). |
+| [`IAffinity`](./sirautil/sirautil-affinity-iaffinity/) | `SiraUtil` | PC only | Marker interface for DI-managed Harmony patches that automatically patch/unpatch with the Zenject container... |
+| [`IHttpResponse`](./sirautil/sirautil-web-ihttpresponse/) | `SiraUtil` | PC only | HTTP response abstraction returned by `IHttpService`. |
+| [`IHttpService`](./sirautil/sirautil-web-ihttpservice/) | `SiraUtil` | PC only | Injectable async HTTP client (`GetAsync`, `PostAsync`, `SendAsync`) with automatic User-Agent and cancellat... |
+| [`Location`](./sirautil/sirautil-zenject-location/) | `SiraUtil` | PC only | Flags enum targeting Beat Saber's Zenject containers (`App`, `Menu`, `StandardPlayer`, `CampaignPlayer`, `M... |
+| [`SaberModelManager`](./sirautil/sirautil-sabers-sabermodelmanager/) | `SiraUtil` | PC only | Manages custom saber color overrides and `SaberModelController` instances. |
+| [`SiraLog`](./sirautil/sirautil-logging-siralog/) | `SiraUtil` | PC only | Injectable structured logger backed by IPA.Logging (`Info`, `Debug`, `Warn`, `Error`, `Critical`). |
+| [`SiraSaber`](./sirautil/sirautil-sabers-sirasaber/) | `SiraUtil` | PC only | Wrapper around a dynamically spawned saber. |
+| [`SiraSaberFactory`](./sirautil/sirautil-sabers-sirasaberfactory/) | `SiraUtil` | PC only | Factory for spawning extra `SiraSaber` instances with custom saber models. |
+| [`Submission`](./sirautil/sirautil-submissions-submission/) | `SiraUtil` | PC only | Disables leaderboard score submission (`DisableScoreSubmission(string source, params string[] reasons)`) fo... |
+| [`Zenjector`](./sirautil/sirautil-zenject-zenjector/) | `SiraUtil` | PC only | Entry point injected into `[Init]` of a BSIPA plugin to register Zenject installers (`Install(Location, ...... |
+
+## SongCore API (PC & Quest) (5)
+
+| Type | Assembly | Quest `bs-cordl` | Highlights |
+| --- | --- | --- | --- |
+| [`Collections`](./songcore/songcore-collections/) | `SongCore` | Quest equivalent | Static lookup helpers for custom level hashes, extra song data, and capability requirements (`RetrieveExtra... |
+| [`ExtraSongData`](./songcore/songcore-data-extrasongdata/) | `SongCore` | PC only | Parsed custom `Info.dat` `_customData` (requirements, suggestions, contributor list, custom colors, warnings). |
+| [`Hashing`](./songcore/songcore-utilities-hashing/) | `SongCore` | PC only | Computes Beat Saber custom level SHA-1 hashes (`GetCustomLevelHash`). |
+| [`Loader`](./songcore/songcore-loader/) | `SongCore` | Quest equivalent | Manages custom beatmap loading, caching, and refreshing (`Instance.RefreshSongs`, `GetLevelById`, `GetLevel... |
+| [`Plugin`](./songcore/songcore-plugin/) | `SongCore` | PC only | SongCore BSIPA plugin entry point. |
+

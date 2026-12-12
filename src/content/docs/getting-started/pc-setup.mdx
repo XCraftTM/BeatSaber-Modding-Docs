@@ -1,0 +1,289 @@
+---
+title: PC Mod Setup (BSIPA + SiraUtil)
+description: Set up a clean Beat Saber 1.40.8+ PC mod using .NET Framework 4.7.2, BSIPA 4, SiraUtil 3, IPA.Config.Generated, and automatic deployment to Plugins/.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Modern Beat Saber PC mods target **`.NET Framework 4.7.2` (`net472`)**, load through **BSIPA 4**, and register services and patches through **SiraUtil 3**. This guide builds a clean, reproducible project layout without committing copyrighted game DLLs to your repository.
+
+## Prerequisites
+
+- **Beat Saber 1.40.8+** installed with **BSIPA 4**, **SiraUtil**, **BeatSaberMarkupLanguage (BSML)**, and **SongCore** (installed via BSManager or ModAssistant).
+- **.NET 8 SDK** (or newer) — even though the mod targets `net472`, modern .NET SDK builds `net472` cleanly on Windows, Linux, and macOS (on Linux/macOS, add the `Microsoft.NETFramework.ReferenceAssemblies` NuGet package).
+- An IDE such as Visual Studio, JetBrains Rider, or VS Code with C# Dev Kit.
+
+<Aside type="tip" title="Run Beat Saber Once After Installing BSIPA">
+BSIPA moves its assemblies (`IPA.Loader.dll`, `Hive.Versioning.dll`) into `Beat Saber_Data/Managed` and `Libs/` after `IPA.exe` patches the game. If you reference a fresh install before launching once, point your fallback paths to `IPA/Data/Managed` and `IPA/Libs`, as shown in the MSBuild setup below.
+</Aside>
+
+## 1. Project File (`.csproj`) & `BeatSaberDir`
+
+Never commit your local Beat Saber install path into `.csproj`. Instead, store `<BeatSaberDir>` in a git-ignored `MyMod.csproj.user` file (or a `BEATSABER_DIR` environment variable for CI).
+
+<Tabs>
+  <TabItem label="MyMod.csproj">
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>portable</DebugType>
+    <AssemblyName>MyMod</AssemblyName>
+    <RootNamespace>MyMod</RootNamespace>
+    <Version>1.0.0</Version>
+    <CopyToPlugins Condition="'$(CopyToPlugins)' == ''">true</CopyToPlugins>
+    <!-- Game assemblies are not strong-name consistent with reference assemblies. -->
+    <NoWarn>$(NoWarn);MSB3277;MSB3243</NoWarn>
+  </PropertyGroup>
+
+  <!-- Resolve BeatSaberDir from .csproj.user or environment variable -->
+  <PropertyGroup>
+    <BeatSaberDir Condition="'$(BeatSaberDir)' == ''">$(BEATSABER_DIR)</BeatSaberDir>
+    <BeatSaberManaged>$(BeatSaberDir)/Beat Saber_Data/Managed</BeatSaberManaged>
+    <IpaManagedDir Condition="Exists('$(BeatSaberManaged)/IPA.Loader.dll')">$(BeatSaberManaged)</IpaManagedDir>
+    <IpaManagedDir Condition="'$(IpaManagedDir)' == ''">$(BeatSaberDir)/IPA/Data/Managed</IpaManagedDir>
+    <IpaLibsDir Condition="Exists('$(BeatSaberDir)/Libs/Hive.Versioning.dll')">$(BeatSaberDir)/Libs</IpaLibsDir>
+    <IpaLibsDir Condition="'$(IpaLibsDir)' == ''">$(BeatSaberDir)/IPA/Libs</IpaLibsDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Required: embed manifest.json and any BSML templates -->
+    <EmbeddedResource Include="manifest.json" />
+    <EmbeddedResource Include="UI/**/*.bsml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Beat Saber 1.40.8 core assemblies (Private=false prevents copying game DLLs to output) -->
+    <Reference Include="Main" HintPath="$(BeatSaberManaged)/Main.dll" Private="false" />
+    <Reference Include="HMUI" HintPath="$(BeatSaberManaged)/HMUI.dll" Private="false" />
+    <Reference Include="HMLib" HintPath="$(BeatSaberManaged)/HMLib.dll" Private="false" />
+    <Reference Include="BeatSaber.ViewSystem" HintPath="$(BeatSaberManaged)/BeatSaber.ViewSystem.dll" Private="false" />
+    <Reference Include="Zenject" HintPath="$(BeatSaberManaged)/Zenject.dll" Private="false" />
+    <Reference Include="Zenject-usage" HintPath="$(BeatSaberManaged)/Zenject-usage.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(BeatSaberManaged)/UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(BeatSaberManaged)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(BeatSaberManaged)/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(BeatSaberManaged)/Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(BeatSaberManaged)/Newtonsoft.Json.dll" Private="false" />
+
+    <!-- BSIPA & Ecosystem Mods -->
+    <Reference Include="IPA.Loader" HintPath="$(IpaManagedDir)/IPA.Loader.dll" Private="false" />
+    <Reference Include="Hive.Versioning" HintPath="$(IpaLibsDir)/Hive.Versioning.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(IpaLibsDir)/0Harmony.dll" Private="false" />
+    <Reference Include="SiraUtil" HintPath="$(BeatSaberDir)/Plugins/SiraUtil.dll" Private="false" />
+    <Reference Include="BSML" HintPath="$(BeatSaberDir)/Plugins/BSML.dll" Private="false" />
+    <Reference Include="SongCore" HintPath="$(BeatSaberDir)/Plugins/SongCore.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- Fail early with a helpful message if BeatSaberDir is missing -->
+  <Target Name="CheckBeatSaberDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(BeatSaberDir)' == '' Or !Exists('$(BeatSaberManaged)')"
+           Text="BeatSaberDir is missing or invalid ('$(BeatSaberDir)'). Create MyMod.csproj.user or set BEATSABER_DIR." />
+  </Target>
+
+  <!-- Automatically deploy plugin + PDB to Beat Saber's Plugins/ folder on build -->
+  <Target Name="DeployToPlugins" AfterTargets="Build"
+          Condition="'$(CopyToPlugins)' == 'true' And Exists('$(BeatSaberDir)/Plugins')">
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb"
+          DestinationFolder="$(BeatSaberDir)/Plugins" />
+    <Message Importance="high" Text="Deployed $(TargetFileName) to $(BeatSaberDir)/Plugins" />
+  </Target>
+</Project>
+```
+  </TabItem>
+  <TabItem label="MyMod.csproj.user (git-ignored)">
+```xml
+<Project>
+  <PropertyGroup>
+    <BeatSaberDir>C:\Program Files (x86)\Steam\steamapps\common\Beat Saber</BeatSaberDir>
+  </PropertyGroup>
+</Project>
+```
+  </TabItem>
+  <TabItem label="Optional: BeatSaberModdingTools.Tasks">
+If you prefer automatic manifest version syncing and `.zip` release packaging out of the box, add the community MSBuild tasks package:
+
+```xml
+<ItemGroup>
+  <PackageReference Include="BeatSaberModdingTools.Tasks" Version="2.0.0-beta7" PrivateAssets="all" />
+</ItemGroup>
+```
+
+Keep `<Private>false</Private>` on every Beat Saber and mod `<Reference>` regardless of whether you use `BeatSaberModdingTools.Tasks` or custom MSBuild targets.
+  </TabItem>
+</Tabs>
+
+<Aside type="note" title="Shipping Extra Managed or Native Dependencies">
+If your mod depends on a third-party NuGet DLL (e.g., an audio codec or protocol library), copy that managed DLL into `$(BeatSaberDir)/Libs/`, **not** `Plugins/`. BSIPA only scans `Plugins/` for mod entry points and resolves helper libraries from `Libs/`. Native Windows DLLs (P/Invoke) go into `$(BeatSaberDir)/Libs/Native/` — and give them a unique filename if Beat Saber already ships a different version under `Beat Saber_Data/Plugins/x86_64/` (for instance, `enet.dll`).
+</Aside>
+
+## 2. `manifest.json`
+
+BSIPA reads metadata from an **embedded** `manifest.json` resource inside your compiled DLL. Make sure `<EmbeddedResource Include="manifest.json" />` is present in your `.csproj`.
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/bsmg/BSIPA-MetadataFileSchema/master/Schema.json",
+  "id": "MyMod",
+  "name": "My Mod",
+  "author": "YourName",
+  "version": "1.0.0",
+  "gameVersion": "1.40.8",
+  "description": "A clean Beat Saber 1.40.8+ PC mod.",
+  "dependsOn": {
+    "BSIPA": "^4.3.6",
+    "SiraUtil": "^3.2.1",
+    "BeatSaberMarkupLanguage": "^1.12.5",
+    "SongCore": "^3.15.3"
+  },
+  "loadAfter": [],
+  "features": {}
+}
+```
+
+Key rules for `manifest.json`:
+- **`id`**: Unique identifier used by other mods in `dependsOn` and by BSIPA for load ordering.
+- **`dependsOn`**: Uses SemVer ranges (`^major.minor.patch`). Remove `SongCore` or `BeatSaberMarkupLanguage` if your mod does not use them so users need fewer prerequisites.
+- **`loadAfter`**: Optional array of mod IDs for soft dependencies (for example, `"Counters+"`) that should initialize before your mod if installed.
+
+## 3. Plugin Entry Point (`Plugin.cs`)
+
+BSIPA instantiates the class marked with `[Plugin(...)]` and injects core services into the constructor marked with `[Init]`.
+
+### `RuntimeOptions.DynamicInit` vs `RuntimeOptions.SingleStartInit`
+
+- **`RuntimeOptions.DynamicInit`**: Recommended when your mod can be enabled or disabled at runtime (via BSIPA's mod manager) using `[OnEnable]` and `[OnDisable]` callbacks.
+- **`RuntimeOptions.SingleStartInit`**: Appropriate when your mod registers process-lifetime hooks or app-level services that stay active for the entire session (`[OnStart]` / `[OnExit]`).
+
+```csharp
+#nullable enable
+using IPA;
+using IPA.Config;
+using IPA.Config.Stores;
+using IPA.Loader;
+using SiraUtil.Zenject;
+using IPALogger = IPA.Logging.Logger;
+
+namespace MyMod
+{
+    [Plugin(RuntimeOptions.DynamicInit)]
+    public sealed class Plugin
+    {
+        internal static IPALogger Log { get; private set; } = null!;
+        internal static PluginConfig Config { get; private set; } = null!;
+
+        [Init]
+        public Plugin(IPALogger logger, Config conf, Zenjector zenjector, PluginMetadata metadata)
+        {
+            Log = logger;
+            Config = conf.Generated<PluginConfig>();
+
+            // Wire your IPA logger into SiraUtil so Zenject classes can inject SiraLog
+            zenjector.UseLogger(logger);
+
+            // Register Zenject installers for App, Menu, and Gameplay scopes
+            zenjector.Install(Location.App, container =>
+            {
+                container.BindInstance(Config).AsSingle();
+            });
+            zenjector.Install<Installers.MenuInstaller>(Location.Menu);
+            zenjector.Install<Installers.GameInstaller>(Location.StandardPlayer);
+
+            Log.Info($"{metadata.Name} v{metadata.HVersion} initialized.");
+        }
+
+        [OnEnable]
+        public void OnEnable()
+        {
+            Log.Debug("MyMod enabled.");
+        }
+
+        [OnDisable]
+        public void OnDisable()
+        {
+            Log.Debug("MyMod disabled.");
+        }
+    }
+}
+```
+
+<Aside type="tip" title="Prefer Constructor DI Over Static Singletons">
+Even though `[Init]` receives `IPALogger` and `Config`, bind them into `Location.App` via `Zenjector` so the rest of your codebase receives `SiraLog` and `PluginConfig` via constructor injection instead of static globals. See [Dependency Injection (Zenject & SiraUtil)](/BeatSaber-Modding-Docs/core/zenject-sirautil/) and [`Zenjector` API](/BeatSaber-Modding-Docs/api/sirautil/sirautil-zenject-zenjector/).
+</Aside>
+
+## 4. Config Persistence (`IPA.Config.Generated`)
+
+BSIPA includes a runtime proxy generator (`IPA.Config.Stores.GeneratedStore`) that automatically serializes your settings class to `UserData/<ModName>.json` whenever any `virtual` property changes, and hot-reloads edits made to the file on disk.
+
+```csharp
+#nullable enable
+using System.Runtime.CompilerServices;
+using IPA.Config.Stores;
+using IPA.Config.Stores.Attributes;
+using IPA.Config.Stores.Converters;
+
+[assembly: InternalsVisibleTo(GeneratedStore.AssemblyVisibilityTarget)]
+
+namespace MyMod
+{
+    internal class PluginConfig
+    {
+        public virtual bool Enabled { get; set; } = true;
+        public virtual float HudScale { get; set; } = 1.0f;
+        public virtual string ServerUrl { get; set; } = "https://example.com";
+
+        /// <summary>
+        /// Called by BSIPA whenever the config file is reloaded from disk.
+        /// </summary>
+        public virtual void OnReload()
+        {
+            if (HudScale < 0.25f) HudScale = 0.25f;
+            if (HudScale > 3.0f) HudScale = 3.0f;
+        }
+
+        /// <summary>
+        /// Call this to force BSIPA to flush changes immediately (useful after mutating collections).
+        /// </summary>
+        public virtual void Changed() { }
+
+        /// <summary>
+        /// Copies values from another instance when BSIPA merges reloads.
+        /// </summary>
+        public virtual void CopyFrom(PluginConfig other)
+        {
+            Enabled = other.Enabled;
+            HudScale = other.HudScale;
+            ServerUrl = other.ServerUrl;
+        }
+    }
+}
+```
+
+Common pitfalls with `IPA.Config.Generated`:
+1. **Missing `virtual`**: Non-virtual properties are **not** intercepted by BSIPA's proxy, so modifying them will not trigger auto-save.
+2. **Missing `InternalsVisibleTo`**: If `PluginConfig` is `internal` instead of `public`, you **must** add `[assembly: InternalsVisibleTo(GeneratedStore.AssemblyVisibilityTarget)]` or `conf.Generated<PluginConfig>()` will throw at boot.
+3. **Collections**: For `List<T>` or `Dictionary<string, T>`, apply `[UseConverter(typeof(ListConverter<string>))]` and call `Config.Changed()` after adding/removing elements.
+
+## 5. Build, Deploy & Verify
+
+<Steps>
+1. **Create `MyMod.csproj.user`** next to `MyMod.csproj` pointing `<BeatSaberDir>` at your Beat Saber 1.40.8 folder.
+2. **Build the plugin**:
+   ```bash
+   dotnet build -c Release
+   ```
+   The `DeployToPlugins` target copies `MyMod.dll` and `MyMod.pdb` straight into `<BeatSaberDir>/Plugins/`.
+3. **Launch Beat Saber** (optionally with `fpfc` — First Person Flying Controller — for desktop testing without a headset: `"Beat Saber.exe" fpfc`).
+4. **Check BSIPA logs** in `<BeatSaberDir>/Logs/_latest.log` for `[INFO @ MyMod] My Mod v1.0.0 initialized.`
+</Steps>
+
+## Next Steps
+
+- Learn how Beat Saber's Zenject containers work in [Dependency Injection (Zenject & SiraUtil)](/BeatSaber-Modding-Docs/core/zenject-sirautil/).
+- Write DI-managed patches in [Hooking & Patching (Harmony vs Scotland2)](/BeatSaber-Modding-Docs/core/hooking-patching/).
+- Build in-game menus in [BSML Fundamentals (PC & Quest)](/BeatSaber-Modding-Docs/bsml/fundamentals/).

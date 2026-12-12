@@ -1,0 +1,68 @@
+---
+title: "BeatmapCharacteristicCollection"
+description: "Verified 1.40.8 API reference for BeatmapCharacteristicCollection (DataModels.dll) and Quest bs-cordl (GlobalNamespace/BeatmapCharacteristicCollection.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatmapCharacteristicCollection</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/BeatmapCharacteristicCollection.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::BeatmapCharacteristicCollection</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Registry of all loaded `BeatmapCharacteristicSO` assets (`GetBeatmapCharacteristicBySerializedName`).
+</Aside>
+
+## Constructors
+
+```csharp
+public BeatmapCharacteristicCollection(BeatmapCharacteristicCollectionSO collection, AppStaticSettingsSO appStaticSettings);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `BeatmapCharacteristicSO GetBeatmapCharacteristicBySerializedName(string serializedName)` | `public` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `beatmapCharacteristics` | `IReadOnlyList<BeatmapCharacteristicSO>` | `readonly` |
+| `disabledBeatmapCharacteristics` | `IReadOnlyList<BeatmapCharacteristicSO>` | `readonly` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_beatmapCharacteristicsBySerializedName` | `Dictionary<string, BeatmapCharacteristicSO>` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/BeatmapCharacteristicCollection.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_BeatmapCharacteristicCollection_GetBeatmapCharacteristicBySerializedName, &::GlobalNamespace::BeatmapCharacteristicCollection::GetBeatmapCharacteristicBySerializedName, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_beatmapCharacteristicsBySerializedName` | `0x10` |
+| `beatmapCharacteristics` | `0x18` |
+| `disabledBeatmapCharacteristics` | `0x20` |
+
+</details>
+

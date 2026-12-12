@@ -1,0 +1,83 @@
+---
+title: "SaberMovementData"
+description: "Verified 1.40.8 API reference for SaberMovementData (DataModels.dll) and Quest bs-cordl (GlobalNamespace/SaberMovementData.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SaberMovementData</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/SaberMovementData.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::SaberMovementData</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Ring buffer of recent blade top/bottom positions (`AddNewData`).
+</Aside>
+
+**Implements:** `IBladeMovementData`, `ISaberMovementData`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `bladeSpeed` | `float` | get |  |
+| `lastAddedData` | `BladeMovementDataElement` | get |  |
+| `prevAddedData` | `BladeMovementDataElement` | get |  |
+
+## Constructors
+
+```csharp
+public SaberMovementData();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void AddDataProcessor(ISaberMovementDataProcessor dataProcessor)` | `public virtual` |  |
+| `void AddNewData(Vector3 topPos, Vector3 bottomPos, float time)` | `public` |  |
+| `Vector3 ComputeCutPlaneNormal()` | `public` |  |
+| `float ComputeSwingRating(float overrideSegmentAngle)` | `public virtual` |  |
+| `float ComputeSwingRating()` | `public virtual` |  |
+| `void RemoveDataProcessor(ISaberMovementDataProcessor dataProcessor)` | `public virtual` |  |
+| `void RequestLastDataProcessing(ISaberMovementDataProcessor dataProcessor)` | `public virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_bladeSpeed` | `float` | `private` |
+| `_data` | `BladeMovementDataElement[]` | `private` |
+| `_dataProcessors` | `LazyCopyHashSet<ISaberMovementDataProcessor>` | `private` |
+| `_nextAddIndex` | `int` | `private` |
+| `_validCount` | `int` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/SaberMovementData.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_SaberMovementData_AddDataProcessor, &::GlobalNamespace::SaberMovementData::AddDataProcessor, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_data` | `0x10` |
+| `_dataProcessors` | `0x18` |
+| `_nextAddIndex` | `0x20` |
+| `_validCount` | `0x24` |
+| `_bladeSpeed` | `0x28` |
+
+</details>
+

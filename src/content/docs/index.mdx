@@ -1,0 +1,78 @@
+---
+title: Beat Saber Modding Docs
+description: Comprehensive Beat Saber 1.40.8+ PC & Quest modding guides, BSML UI & layout reference, mod integrations, and verified dual-platform C# & C++ API documentation.
+template: splash
+hero:
+  title: Beat Saber Modding Docs
+  tagline: Battle-tested PC (BSIPA / SiraUtil / BSML) & Quest (Scotland2 / bs-cordl / Quest-BSML) engineering guides paired with auto-extracted 1.40.8 API documentation.
+  actions:
+    - text: Get Started
+      link: /BeatSaber-Modding-Docs/getting-started/overview/
+      icon: right-arrow
+      variant: primary
+    - text: Browse 1.40.8 API Reference
+      link: /BeatSaber-Modding-Docs/api/
+      icon: open-book
+      variant: secondary
+    - text: BSML Tags Reference
+      link: /BeatSaber-Modding-Docs/bsml/tags-reference/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## Why This Documentation Exists
+
+Beat Saber modding knowledge is notoriously scattered across Discord threads, outdated 1.29/1.34 wikis, and source-code archaeology. Meanwhile, Beat Saber **1.35–1.40.8+** overhauled level data models (`BeatmapLevel` + `BeatmapKey`), avatar systems (`AvatarSystemCollection` + `BeatAvatarSystem`), UI assemblies (`BeatSaber.ViewSystem`), and Quest modding moved to **Scotland2** + **`bs-cordl`**.
+
+Every guide and code snippet here is verified against **Beat Saber 1.40.8** on **both PC (C# / .NET / BSIPA)** and **Meta Quest (C++20 / NDK 27 / Scotland2)**, backed by an automated metadata extractor that inspects the real game and mod assemblies without shipping any proprietary game code.
+
+<CardGrid stagger>
+  <Card title="Dual-Platform Side-by-Side" icon="laptop">
+    Every major guide shows **PC (C#)** and **Quest (C++)** patterns side-by-side in tabbed code blocks, highlighting exact API differences, threading rules, and cross-platform architecture.
+  </Card>
+  <Card title="Quest IL2CPP Stability First" icon="warning">
+    Dedicated deep-dives into the real crashes that plague Quest mods: `UnityW<T>` vs `SafePtrUnity<T>`, `CORDL_RUNTIME_FIELD_NULL_CHECKS`, Scotland2 early-vs-late loading, LTO pitfalls, and main-menu initialization timing.
+  </Card>
+  <Card title="BSML & Native UI Mastery" icon="puzzle">
+    Full auto-extracted reference of all **40 BSML XML tags** and **172 TypeHandlers**, layout sizing/clipping fixes, floating VR HUDs, and safely reusing native screens like `LevelSelectionFlowCoordinator`, `LobbySetupViewController`, and `ServerPlayerListViewController`.
+  </Card>
+  <Card title="157 Verified 1.40.8 API Pages" icon="document">
+    Auto-extracted public APIs, serialized hook/FieldAccessor fields, XML doc summaries, Quest `bs-cordl` `#include` paths, and Quest ARM64 IL2CPP field offsets — all full-text searchable via `Ctrl+K`.
+  </Card>
+</CardGrid>
+
+## Jump Right In
+
+<CardGrid>
+  <LinkCard
+    title="Overview & Platform Matrix"
+    description="Understand PC (BSIPA + SiraUtil) vs Quest (Scotland2 + bs-cordl) toolchains, assemblies, and mod lifecycle."
+    href="/BeatSaber-Modding-Docs/getting-started/overview/"
+  />
+  <LinkCard
+    title="Quest IL2CPP Stability & Crash Prevention"
+    description="Avoid the infamous Quest crashes: dangling Unity pointers, null-check macros, early-boot FlowCoordinator lookups, and scene deactivation."
+    href="/BeatSaber-Modding-Docs/core/quest-il2cpp-safety/"
+  />
+  <LinkCard
+    title="BSML Layouts & Sizing Pitfalls"
+    description="Fix clipped panels, broken scroll views, invisible backgrounds, and PC vs Quest-BSML attribute differences."
+    href="/BeatSaber-Modding-Docs/bsml/layouts-and-pitfalls/"
+  />
+  <LinkCard
+    title="AudioTimeSyncController & Sync Invariants"
+    description="How Beat Saber's master clock actually works with _songTimeOffset and _audioLatency — verified against 1.40.8."
+    href="/BeatSaber-Modding-Docs/gameplay/audio-and-sync/"
+  />
+  <LinkCard
+    title="Vanilla Multiplayer Avatars & VR Rigs"
+    description="Instantiate Beat Saber's real BeatAvatar models on PC & Quest and build multi-angle VR camera rigs safely."
+    href="/BeatSaber-Modding-Docs/gameplay/avatars-and-vr-rig/"
+  />
+  <LinkCard
+    title="Complete API Reference (1.40.8)"
+    description="Browse 157 curated Game, BSML, SiraUtil, and SongCore types with PC signatures and Quest bs-cordl headers."
+    href="/BeatSaber-Modding-Docs/api/"
+  />
+</CardGrid>

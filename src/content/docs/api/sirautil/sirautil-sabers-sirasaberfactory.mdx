@@ -1,0 +1,43 @@
+---
+title: "SiraSaberFactory"
+description: "Verified 1.40.8 API reference for SiraUtil.Sabers.SiraSaberFactory (SiraUtil.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SiraUtil.Sabers.SiraSaberFactory</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>SiraUtil.dll</code></div>
+</div>
+
+A service responsible for creating new `SiraSaber`s.
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Factory for spawning extra `SiraSaber` instances with custom saber models.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `SaberCreated` | `Action<SiraSaber>` | Called when a new saber is created. |
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `SiraSaber Spawn(SaberType saberType)` | `public` | Spawns in a new `SiraSaber` |
+| `SiraSaber Spawn(SaberType saberType)` | `public` | Spawns in a new `SiraSaber` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_container` | `DiContainer` | `private` |
+| `_siraLog` | `SiraLog` | `private` |
+

@@ -1,0 +1,361 @@
+---
+title: Async, Tasks & Main-Thread Scheduling
+description: Safely combine async I/O, worker threads, IL2CPP Tasks, JNI calls, and Unity main-thread marshaling on Beat Saber 1.40.8 PC and Meta Quest without deadlocks.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC async/await</span> <span class="badge-quest">Quest Scheduler & Threads</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Unity's engine API is **strictly single-threaded**: touching `GameObject`, `Transform`, `SceneManager`, `HMUI`, `BSML`, `TextMeshProUGUI`, `AudioSource`, or `Texture2D` from any background thread throws a Unity exception on PC and causes immediate undefined behavior or `SIGSEGV` on Meta Quest.
+
+At the same time, blocking the Unity main thread for even 15 ms drops VR frames (90–120 Hz) and causes severe motion discomfort — and blocking it while waiting on a Unity-backed `Task` causes a **permanent deadlock**.
+
+## Golden Rule: Offload Work, Marshal Results Back
+
+```text
+Background Thread (HTTP, JSON, ZIP, Sockets, Audio DSP)
+   │
+   ▼  Produce plain C# / C++ value structs (NO Unity objects!)
+Thread-Safe Handoff (Main-Thread Scheduler / Bounded Mutex Queue)
+   │
+   ▼  Drained on Unity Update()
+Unity Main Thread (Update TMPro text, spawn prefabs, trigger scene switches)
+```
+
+---
+
+## PC (C#): `async`/`await`, Schedulers & Cancellation
+
+On PC, BSIPA and Beat Saber provide two clean ways to marshal back onto the Unity main thread:
+1. **`IPA.Utilities.Async.UnityMainThreadTaskScheduler.Factory`**: A `TaskScheduler` that schedules `Task` continuations onto Unity's `Update()` loop.
+2. **`HMMainThreadDispatcher.instance.Enqueue(Action)`**: Lightweight fire-and-forget queue for callbacks arriving from non-Unity threads (e.g., socket receive threads or `FileSystemWatcher`).
+
+### Cancellation on Scene Exit (Required!)
+Always tie a `CancellationTokenSource` to your Zenject service's `IDisposable.Dispose()` so an HTTP request or BeatSaver download that finishes **after** the user leaves the menu never touches a destroyed `ViewController`:
+
+```csharp
+#nullable enable
+using System;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using IPA.Utilities.Async;
+using SiraUtil.Logging;
+using TMPro;
+using Zenject;
+
+namespace MyMod.UI
+{
+    internal sealed class StatusLoader : IInitializable, IDisposable
+    {
+        private readonly HttpClient _http;
+        private readonly SiraLog _log;
+        private readonly CancellationTokenSource _cts = new();
+        private TextMeshProUGUI? _label;
+
+        public StatusLoader(HttpClient http, SiraLog log)
+        {
+            _http = http;
+            _log = log;
+        }
+
+        public void Initialize()
+        {
+            _ = RefreshStatusAsync(_cts.Token);
+        }
+
+        public async Task RefreshStatusAsync(CancellationToken ct)
+        {
+            try
+            {
+                // 1. Run network I/O and heavy parsing off the main thread
+                string body = await Task.Run(async () =>
+                {
+                    using HttpResponseMessage resp = await _http.GetAsync("https://api.example.com/status", ct)
+                        .ConfigureAwait(false);
+                    resp.EnsureSuccessStatusCode();
+                    return await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                }, ct).ConfigureAwait(false);
+
+                // 2. Explicitly hop back to the Unity main thread before touching UI
+                await UnityMainThreadTaskScheduler.Factory.StartNew(() =>
+                {
+                    if (ct.IsCancellationRequested || _label == null) return;
+                    _label.text = $"Online: {body}";
+                }, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // Normal when leaving the scene or shutting down
+            }
+            catch (Exception ex)
+            {
+                _log.Warn($"Status refresh failed: {ex.Message}");
+            }
+        }
+
+        public void Dispose()
+        {
+            _cts.Cancel();
+            _cts.Dispose();
+        }
+    }
+}
+```
+
+<Aside type="caution" title="The ConfigureAwait(false) Footgun">
+Never access Unity components after `await something.ConfigureAwait(false)`! `ConfigureAwait(false)` resumes on a .NET thread-pool worker thread. Either omit `ConfigureAwait(false)` when starting from the Unity main thread (so Unity's `UnitySynchronizationContext` automatically restores the main thread), **or** explicitly hop back via `UnityMainThreadTaskScheduler.Factory.StartNew(...)` as shown above.
+</Aside>
+
+---
+
+## Quest (C++): Never `.Wait()` on IL2CPP `Task_1<T>`!
+
+Many Beat Saber 1.40.8 APIs return an IL2CPP `System::Threading::Tasks::Task_1<T>*`, including:
+- `IPlatformUserModel::GetUserInfo(CancellationToken)`
+- `BeatmapLevelsModel::LoadBeatmapLevelDataAsync(...)`
+- `IPreviewMediaData::GetCoverSpriteAsync()` / `GetPreviewAudioClipAsync()`
+
+<Aside type="danger" title="Instant Deadlock Warning">
+**NEVER** call `task->Wait()`, `task->get_Result()` before completion, or spin in a `while (!task->get_IsCompleted())` loop on the Unity main thread! Many Beat Saber async methods internally schedule continuations back onto Unity's main thread. Blocking the main thread prevents the task from ever completing, freezing Beat Saber permanently.
+</Aside>
+
+### The Safe Pattern: Root with `SafePtr` + Poll via `BSML::MainThreadScheduler::ScheduleUntil`
+
+Instead of blocking, root the `Task_1<T>*` inside a `std::shared_ptr<SafePtr<...>>` and poll `get_IsCompleted()` once per frame via `BSML::MainThreadScheduler::ScheduleUntil`:
+
+```cpp
+#include <functional>
+#include <memory>
+#include <string>
+
+#include "GlobalNamespace/IPlatformUserModel.hpp"
+#include "GlobalNamespace/UserInfo.hpp"
+#include "System/Threading/CancellationToken.hpp"
+#include "System/Threading/Tasks/Task_1.hpp"
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+#include "bsml/shared/BSML/MainThreadScheduler.hpp"
+#include "paper2_scotland2/shared/logger.hpp"
+
+namespace {
+constexpr auto Logger = Paper::ConstLoggerContext("MyMod.Async");
+}
+
+void fetchUserNameAsync(
+    GlobalNamespace::IPlatformUserModel* userModel,
+    std::function<void(std::string userId, std::string userName)> onResolved) noexcept {
+    try {
+        if (!userModel) return;
+
+        auto* task = userModel->GetUserInfo(System::Threading::CancellationToken::get_None());
+        if (!task) return;
+
+        // Root the Task_1* so Boehm GC cannot collect it while pending!
+        auto safeTask = std::make_shared<SafePtr<System::Threading::Tasks::Task_1<GlobalNamespace::UserInfo*>>>(task);
+
+        BSML::MainThreadScheduler::ScheduleUntil(
+            // Predicate checked once per frame on Unity's main thread
+            [safeTask]() -> bool {
+                try {
+                    if (!safeTask || !safeTask->isHandleValid() || !safeTask->ptr()) return true;
+                    return safeTask->ptr()->get_IsCompleted();
+                } catch (...) {
+                    return true;
+                }
+            },
+            // Completion callback invoked on Unity's main thread once predicate returns true
+            [safeTask, cb = std::move(onResolved)]() mutable {
+                try {
+                    if (!safeTask || !safeTask->isHandleValid() || !safeTask->ptr()) return;
+                    auto* t = safeTask->ptr();
+                    if (!t->get_IsCompletedSuccessfully()) {
+                        Logger.warn("GetUserInfo task did not complete successfully");
+                        return;
+                    }
+                    auto* info = t->get_Result();
+                    if (info && cb) {
+                        std::string uid = info->platformUserId ? static_cast<std::string>(info->platformUserId) : "";
+                        std::string name = info->userName ? static_cast<std::string>(info->userName) : "";
+                        cb(std::move(uid), std::move(name));
+                    }
+                } catch (const std::exception& e) {
+                    Logger.error("GetUserInfo completion exception: {}", e.what());
+                } catch (...) {
+                }
+            });
+    } catch (const std::exception& e) {
+        Logger.error("fetchUserNameAsync exception: {}", e.what());
+    } catch (...) {
+    }
+}
+```
+
+### `BSML::MainThreadScheduler` Quick Reference
+
+Header: `#include "bsml/shared/BSML/MainThreadScheduler.hpp"`
+
+| Method | Behavior |
+| --- | --- |
+| `Schedule(fn)` | Runs `fn` on the Unity main thread (or immediately if already on the main thread). |
+| `ScheduleNextFrame(fn)` | Always defers `fn` until the next Unity `Update()` frame (great for layout rebuilds!). |
+| `ScheduleAfterTime(seconds, fn)` | Runs `fn` on the main thread after `seconds` of Unity time elapses. |
+| `ScheduleUntil(predicate, fn)` | Evaluates `predicate()` every frame on the main thread; runs `fn()` once `predicate()` returns `true`. |
+| `AwaitFuture(sharedFuture, fn)` | Polls a `std::shared_future<T>` without blocking and runs `fn(value)` on the main thread when ready. |
+
+---
+
+## Background `std::thread` Networking -> Main-Thread Queue
+
+For high-frequency networking (UDP/ENet packets, WebSockets, or voice frames), avoid calling `BSML::MainThreadScheduler::Schedule` thousands of times per second. Instead, push decoded plain-C++ events into a mutex-protected queue and drain a bounded number per Unity frame:
+
+<Tabs syncKey="platform">
+  <TabItem label="PC (C# — ConcurrentQueue)">
+```csharp
+using System;
+using System.Collections.Concurrent;
+using Zenject;
+
+internal sealed class MainThreadEventPump : ITickable
+{
+    private readonly ConcurrentQueue<Action> _queue = new();
+
+    public void Post(Action work) => _queue.Enqueue(work);
+
+    // Drains up to 32 events per frame so bursts never tank VR framerate
+    public void Tick()
+    {
+        int budget = 32;
+        while (budget-- > 0 && _queue.TryDequeue(out Action? work))
+        {
+            work();
+        }
+    }
+}
+```
+  </TabItem>
+  <TabItem label="Quest (C++ — Bounded Mutex Queue)">
+```cpp
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <vector>
+
+class MainThreadQueue {
+public:
+    void post(std::function<void()> fn) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        queue_.push_back(std::move(fn));
+    }
+
+    // Call from a single persistent ScheduleUntil tick or MonoBehaviour::Update()
+    void drain(size_t maxPerFrame = 32) noexcept {
+        std::vector<std::function<void()>> batch;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            size_t count = std::min(maxPerFrame, queue_.size());
+            batch.reserve(count);
+            for (size_t i = 0; i < count; ++i) {
+                batch.push_back(std::move(queue_.front()));
+                queue_.pop_front();
+            }
+        }
+        for (auto& fn : batch) {
+            try {
+                if (fn) fn();
+            } catch (...) {
+            }
+        }
+    }
+
+private:
+    std::mutex mutex_;
+    std::deque<std::function<void()>> queue_;
+};
+```
+  </TabItem>
+</Tabs>
+
+<Aside type="tip" title="Always Copy Out Before Executing">
+Notice how `drain()` moves the batch out of `queue_` and **releases `mutex_`** before invoking any callback. Holding the queue mutex while running callbacks causes instant deadlocks if a callback calls `post()` re-entrantly or waits on the worker thread.
+</Aside>
+
+---
+
+## Attaching Worker Threads to IL2CPP & Android JNI (Quest)
+
+By default, a `std::thread` you spawn on Quest is a plain POSIX `pthread` unknown to both the IL2CPP GC and the Android Dalvik/ART JVM.
+
+### 1. Calling Any IL2CPP Function From a `std::thread`
+Even non-Unity IL2CPP calls (such as allocating an IL2CPP `StringW` or reading managed structs) crash unless the thread is attached to the IL2CPP domain first. Use an RAII scope guard:
+
+```cpp
+#include "beatsaber-hook/shared/utils/il2cpp-functions.hpp"
+
+struct ScopedIl2CppThreadAttach {
+    Il2CppThread* thread = nullptr;
+
+    ScopedIl2CppThreadAttach() noexcept {
+        auto* domain = il2cpp_functions::domain_get();
+        if (domain) {
+            thread = il2cpp_functions::thread_attach(domain);
+        }
+    }
+
+    ~ScopedIl2CppThreadAttach() noexcept {
+        if (thread) {
+            il2cpp_functions::thread_detach(thread);
+        }
+    }
+
+    ScopedIl2CppThreadAttach(const ScopedIl2CppThreadAttach&) = delete;
+    ScopedIl2CppThreadAttach& operator=(const ScopedIl2CppThreadAttach&) = delete;
+};
+```
+
+<Aside type="caution" title="Still Never Call Unity Engine APIs From Attached Threads!">
+`il2cpp_functions::thread_attach` only makes Boehm GC and IL2CPP metadata calls safe on that worker thread — Unity's `Transform`, `GameObject`, and `HMUI` APIs **still** require the Unity main thread. And always detach before the `std::thread` exits, or Boehm GC will stall waiting for a dead thread during stop-the-world collections!
+</Aside>
+
+### 2. Calling Android Java / JNI APIs From a `std::thread`
+If a background thread needs Android JNI (for example, checking `RECORD_AUDIO` permission, querying Android system services, or using `HttpURLConnection` / `WifiManager`), attach to `modloader_jvm` with `GetEnv` first and **only** call `DetachCurrentThread()` if **you** were the one who attached it:
+
+```cpp
+#include <jni.h>
+#include "scotland2/shared/modloader.h"
+
+struct ScopedJniEnv {
+    JNIEnv* env = nullptr;
+    bool didAttach = false;
+
+    ScopedJniEnv() noexcept {
+        if (!modloader_jvm) return;
+        jint status = modloader_jvm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
+        if (status == JNI_EDETACHED) {
+            if (modloader_jvm->AttachCurrentThread(&env, nullptr) == JNI_OK && env) {
+                didAttach = true;
+            } else {
+                env = nullptr;
+            }
+        } else if (status != JNI_OK) {
+            env = nullptr;
+        }
+    }
+
+    ~ScopedJniEnv() noexcept {
+        if (didAttach && modloader_jvm) {
+            modloader_jvm->DetachCurrentThread();
+        }
+    }
+
+    explicit operator bool() const noexcept { return env != nullptr; }
+};
+```
+
+Never detach a thread where `GetEnv` already returned `JNI_OK` (such as Unity's main thread) — detaching Unity's own thread from the JVM crashes Android immediately on the next Java call.
+
+## Next Steps
+
+- Review all seven IL2CPP memory/lifetime rules in [Quest IL2CPP Stability & Crash Prevention](/BeatSaber-Modding-Docs/core/quest-il2cpp-safety/).
+- See how async HTTP + safe ZIP extraction work together in [BeatSaver API, Covers & Safe ZIP Extraction](/BeatSaber-Modding-Docs/integrations/beatsaver/).
+- Learn how to build responsive UIs on the main thread in [BSML Fundamentals (PC & Quest)](/BeatSaber-Modding-Docs/bsml/fundamentals/).

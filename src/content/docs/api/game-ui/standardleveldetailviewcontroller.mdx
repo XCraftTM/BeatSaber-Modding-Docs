@@ -1,0 +1,126 @@
+---
+title: "StandardLevelDetailViewController"
+description: "Verified 1.40.8 API reference for StandardLevelDetailViewController (Main.dll) and Quest bs-cordl (GlobalNamespace/StandardLevelDetailViewController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>StandardLevelDetailViewController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.ViewController</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/StandardLevelDetailViewController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::StandardLevelDetailViewController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Right-hand song detail panel showing cover art, difficulty picker, Play/Practice buttons, and stats.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didChangeContentEvent` | `Action<StandardLevelDetailViewController, ContentType>` |  |
+| `didChangeDifficultyBeatmapEvent` | `Action<StandardLevelDetailViewController>` |  |
+| `didPressActionButtonEvent` | `Action<StandardLevelDetailViewController>` |  |
+| `didPressOpenLevelPackButtonEvent` | `Action<StandardLevelDetailViewController, BeatmapLevelPack>` |  |
+| `didPressPracticeButtonEvent` | `Action<StandardLevelDetailViewController, BeatmapLevel>` |  |
+| `levelFavoriteStatusDidChangeEvent` | `Action<StandardLevelDetailViewController, bool>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `beatmapKey` | `BeatmapKey` | get |  |
+| `beatmapLevel` | `BeatmapLevel` | get |  |
+
+## Constructors
+
+```csharp
+public StandardLevelDetailViewController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ClearSelected()` | `public` |  |
+| `void RefreshContentLevelDetailView()` | `public` |  |
+| `void SetData(BeatmapLevel beatmapLevel, bool hidePracticeButton, string playButtonText, BeatmapDifficultyMask allowedBeatmapDifficultyMask, BeatmapCharacteristicSO[] notAllowedCharacteristics)` | `public` |  |
+| `void SetData(BeatmapLevelPack pack, BeatmapLevel beatmapLevel, bool hidePracticeButton, bool canBuyPack, string playButtonText, BeatmapDifficultyMask allowedBeatmapDifficultyMask, BeatmapCharacteristicSO[] notAllowedCharacteristics)` | `public` |  |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+| `void OnDestroy()` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_additionalContentModel` | `IAdditionalContentModel` | `private` |
+| `_allowedBeatmapDifficultyMask` | `BeatmapDifficultyMask` | `private` |
+| `_analyticsModel` | `IAnalyticsModel` | `private` |
+| `_beatmapCharacteristicCollection` | `BeatmapCharacteristicCollection` | `private` |
+| `_beatmapLevel` | `BeatmapLevel` | `private` |
+| `_beatmapLevelsModel` | `BeatmapLevelsModel` | `private` |
+| `_canBuyPack` | `bool` | `private` |
+| `_cancellationTokenSource` | `CancellationTokenSource` | `private` |
+| `_contentIsOwnedAndReady` | `bool` | `private` |
+| `_dlcPromoPanelModel` | `DlcPromoPanelModel` | `private` |
+| `_eventBinder` | `EventBinder` | `private` |
+| `_loadingControl` | `LoadingControl` | `private` |
+| `_noAllowedBeatmapInfoContainer` | `GameObject` | `private` |
+| `_notAllowedCharacteristics` | `HashSet<BeatmapCharacteristicSO>` | `private` |
+| `_ownedObjectsEventBinder` | `EventBinder` | `private` |
+| `_pack` | `BeatmapLevelPack` | `private` |
+| `_playerDataModel` | `PlayerDataModel` | `private` |
+| `_standardLevelBuyInfoView` | `StandardLevelBuyInfoView` | `private` |
+| `_standardLevelBuyView` | `StandardLevelBuyView` | `private` |
+| `_standardLevelDetailView` | `StandardLevelDetailView` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/StandardLevelDetailViewController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_StandardLevelDetailViewController_DidActivate, &::GlobalNamespace::StandardLevelDetailViewController::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_standardLevelDetailView` | `0x78` |
+| `_standardLevelBuyView` | `0x80` |
+| `_standardLevelBuyInfoView` | `0x88` |
+| `_loadingControl` | `0x90` |
+| `_noAllowedBeatmapInfoContainer` | `0x98` |
+| `_playerDataModel` | `0xa0` |
+| `_additionalContentModel` | `0xa8` |
+| `_beatmapLevelsModel` | `0xb0` |
+| `_dlcPromoPanelModel` | `0xb8` |
+| `_analyticsModel` | `0xc0` |
+| `_beatmapCharacteristicCollection` | `0xc8` |
+| `didPressActionButtonEvent` | `0xd0` |
+| `didPressOpenLevelPackButtonEvent` | `0xd8` |
+| `levelFavoriteStatusDidChangeEvent` | `0xe0` |
+| `didPressPracticeButtonEvent` | `0xe8` |
+| `didChangeDifficultyBeatmapEvent` | `0xf0` |
+| `_ownedObjectsEventBinder` | `0x100` |
+| `_eventBinder` | `0x108` |
+| `_cancellationTokenSource` | `0x110` |
+| `_beatmapLevel` | `0x118` |
+| `_pack` | `0x120` |
+| `_canBuyPack` | `0x128` |
+| `_allowedBeatmapDifficultyMask` | `0x129` |
+| `_notAllowedCharacteristics` | `0x130` |
+
+</details>
+

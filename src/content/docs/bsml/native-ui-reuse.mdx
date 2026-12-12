@@ -1,0 +1,438 @@
+---
+title: Reusing Native Beat Saber UI & FlowCoordinators
+description: Build native-feeling Beat Saber 1.40.8 UIs by subclassing HMUI.FlowCoordinator and LevelSelectionFlowCoordinator, and safely reusing LobbySetupViewController, ServerPlayerListViewController, GameplayModifiersPanelController, TextSegmentedControl, LevelBar, and ScreenSystem.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+The fastest way to make a Beat Saber mod look and feel like an official first-party feature—with native animations, curved glass shaders, VR haptics, SongCore packs, BetterSongSearch, BeatLeader/ScoreSaber leaderboards, and localization—is to **reuse Beat Saber's own `HMUI.FlowCoordinator` and `ViewController` screens** instead of rebuilding them from scratch in XML.
+
+This guide walks through the exact 1.40.8 patterns and guardrails needed to host native screens safely on both PC and Quest.
+
+---
+
+## Beat Saber's 5-Screen Architecture (`HMUI.ScreenSystem`)
+
+Every menu view in Beat Saber lives inside [`HMUI.ScreenSystem`](/BeatSaber-Modding-Docs/api/game-ui/hmui-screensystem/), which arranges five curved canvases in an arc ~`5.0 m` in front of the player:
+
+```mermaid
+flowchart LR
+    Top["TopScreen (TitleViewController + Back Button)"]
+    Left["LeftScreen (GameplaySetup / Settings)"]
+    Main["MainScreen (Primary ViewController / NavigationController)"]
+    Right["RightScreen (Leaderboard / Player List)"]
+    Bottom["BottomScreen (Optional Footer)"]
+    Left --- Main --- Right
+    Top --- Main
+    Main --- Bottom
+```
+
+- **`MainScreen` / `LeftScreen` / `RightScreen`** sit on a shared curved cylinder (`radius ~ 140` UI units, ~`5 m` from the playspace center).
+- **`TopScreen`** hosts `TitleViewController` (page title + back arrow). Any custom header buttons you want in the title bar must be parented directly to `screenSystem.titleViewController.rectTransform` so `TopScreen`'s `VRGraphicRaycaster` receives their laser hits.
+- **3D Lobby Avatars & World Objects:** Because the curved side screens wrap inward around the player at ~`5 m`, any 3D lobby avatars or models you spawn in the menu scene should sit on an arc **behind** the UI at **`>= 6.5 m` radius** (within `±52°` forward) so they never clip through or block `LeftScreen` or `RightScreen`.
+
+---
+
+## Building a Custom `HMUI.FlowCoordinator`
+
+[`HMUI.FlowCoordinator`](/BeatSaber-Modding-Docs/api/game-ui/hmui-flowcoordinator/) orchestrates which `ViewController` is shown on each of the five screens, manages the Back button stack, and handles transitions cleanly.
+
+Key rules for every custom `FlowCoordinator`:
+1. Call `ProvideInitialViewControllers(main, left, right, bottom, top)` **only on `firstActivation`** inside `DidActivate`.
+2. Override `TopViewControllerWillChange(oldVc, newVc, animationType)` to swap left/right/bottom side panels and update `SetTitle(...)` cleanly whenever you push or dismiss center screens.
+3. Override `TransitionDidFinish()` if external async events (like network state changes) can arrive during an animation—`HMUI.FlowCoordinator` silently rejects screen swaps while `isInTransition` is `true`, so re-syncing in `TransitionDidFinish` prevents stuck screens!
+4. Present from [`MainFlowCoordinator`](/BeatSaber-Modding-Docs/api/game-ui/mainflowcoordinator/) with `mainFlow.PresentFlowCoordinator(myFlow)` and dismiss via `mainFlow.DismissFlowCoordinator(myFlow)` (or `parentFlow.DismissFlowCoordinator(this)`).
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+#nullable enable
+using System;
+using HMUI;
+using Zenject;
+
+internal sealed class MyHubFlowCoordinator : FlowCoordinator
+{
+    private MainFlowCoordinator _mainFlow = null!;
+    private MyMainViewController _mainView = null!;
+    private MySettingsViewController _leftView = null!;
+    private MyStatusViewController _rightView = null!;
+
+    [Inject]
+    public void Construct(
+        MainFlowCoordinator mainFlow,
+        MyMainViewController mainView,
+        MySettingsViewController leftView,
+        MyStatusViewController rightView)
+    {
+        _mainFlow = mainFlow;
+        _mainView = mainView;
+        _leftView = leftView;
+        _rightView = rightView;
+    }
+
+    protected override void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)
+    {
+        if (firstActivation)
+        {
+            SetTitle("My Mod Hub");
+            showBackButton = true;
+            ProvideInitialViewControllers(_mainView, _leftView, _rightView);
+        }
+    }
+
+    protected override void TopViewControllerWillChange(
+        ViewController oldViewController,
+        ViewController newViewController,
+        ViewController.AnimationType animationType)
+    {
+        if (newViewController == _mainView)
+        {
+            SetLeftScreenViewController(_leftView, animationType);
+            SetRightScreenViewController(_rightView, animationType);
+            SetTitle("My Mod Hub", animationType);
+        }
+        else
+        {
+            SetLeftScreenViewController(null, animationType);
+            SetRightScreenViewController(null, animationType);
+        }
+    }
+
+    protected override void BackButtonWasPressed(ViewController topViewController)
+    {
+        if (topViewController != _mainView)
+        {
+            DismissViewController(topViewController);
+            return;
+        }
+
+        _mainFlow.DismissFlowCoordinator(this);
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+// MyHubFlowCoordinator.hpp
+#pragma once
+#include "HMUI/FlowCoordinator.hpp"
+#include "HMUI/ViewController.hpp"
+#include "custom-types/shared/macros.hpp"
+
+DECLARE_CLASS_CODEGEN(MyMod, MyHubFlowCoordinator, HMUI::FlowCoordinator) {
+    DECLARE_OVERRIDE_METHOD_MATCH(void, DidActivate, &HMUI::FlowCoordinator::DidActivate,
+                                  bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling);
+    DECLARE_OVERRIDE_METHOD_MATCH(void, BackButtonWasPressed, &HMUI::FlowCoordinator::BackButtonWasPressed,
+                                  HMUI::ViewController* topViewController);
+};
+
+// MyHubFlowCoordinator.cpp
+#include "MyHubFlowCoordinator.hpp"
+#include "GlobalNamespace/MainFlowCoordinator.hpp"
+#include "bsml/shared/Helpers/creation.hpp"
+#include "bsml/shared/Helpers/getters.hpp"
+
+DEFINE_TYPE(MyMod, MyHubFlowCoordinator);
+
+void MyMod::MyHubFlowCoordinator::DidActivate(
+    bool firstActivation, bool /*addedToHierarchy*/, bool /*screenSystemEnabling*/) {
+    if (firstActivation) {
+        SetTitle("My Mod Hub", HMUI::ViewController_AnimationType::In);
+        set_showBackButton(true);
+        ProvideInitialViewControllers(gMainVc.ptr(), gLeftVc.ptr(), gRightVc.ptr(), nullptr, nullptr);
+    }
+}
+
+void MyMod::MyHubFlowCoordinator::BackButtonWasPressed(HMUI::ViewController* topViewController) {
+    if (topViewController != gMainVc.ptr()) {
+        DismissViewController(topViewController, HMUI::ViewController_AnimationDirection::Horizontal, nullptr, false);
+        return;
+    }
+    if (auto* mainFlow = BSML::Helpers::GetMainFlowCoordinator()) {
+        mainFlow->DismissFlowCoordinator(this, HMUI::ViewController_AnimationDirection::Horizontal, nullptr, false);
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Reusing `LevelSelectionFlowCoordinator` as a Native Song Picker
+
+Need a full song browser with OST/DLC/Custom packs, SongCore playlists, audio previews, difficulty badges, and BeatLeader/ScoreSaber leaderboards? **Subclass [`LevelSelectionFlowCoordinator`](/BeatSaber-Modding-Docs/api/game-ui/levelselectionflowcoordinator/)** instead of `MultiplayerLevelSelectionFlowCoordinator` (which requires a vanilla multiplayer session and hides custom songs!).
+
+Override just five properties and `ActionButtonWasPressed` to turn the entire game's song browser into a clean "Select Song" picker:
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+#nullable enable
+using System;
+using System.Linq;
+using HMUI;
+using Zenject;
+
+internal sealed class CustomSongPickerFlowCoordinator : LevelSelectionFlowCoordinator
+{
+    [Inject]
+    private PlatformLeaderboardViewController _leaderboard = null!;
+
+    public event Action<BeatmapKey, BeatmapLevel>? LevelChosen;
+    public event Action? Cancelled;
+
+    protected override bool showBackButtonForMainViewController => true;
+    protected override bool hidePracticeButton => true;
+    protected override bool enableCustomLevels => true;
+    protected override string actionButtonText => "Select";
+    protected override string mainTitle => "Select Song";
+
+    public void Open(BeatmapLevel? preselected)
+    {
+        // Custom levels only preselect cleanly when paired with SongCore's CustomLevelsPack
+        // AND a concrete BeatmapKey!
+        BeatmapLevelPack? pack = preselected != null && preselected.levelID.StartsWith("custom_level_", StringComparison.Ordinal)
+            ? SongCore.Loader.CustomLevelsPack
+            : null;
+        BeatmapKey key = preselected?.GetBeatmapKeys().FirstOrDefault() ?? default;
+
+        Setup(new State(
+            SelectLevelCategoryViewController.LevelCategory.All,
+            pack!,
+            in key,
+            preselected!));
+    }
+
+    protected override void SelectionDidChange(BeatmapLevelPack pack, in BeatmapKey beatmapKey)
+    {
+        if (beatmapKey == default)
+        {
+            SetRightScreenViewController(null, ViewController.AnimationType.Out);
+            return;
+        }
+
+        _leaderboard.SetData(in beatmapKey);
+        SetRightScreenViewController(_leaderboard, ViewController.AnimationType.In);
+    }
+
+    protected override void ActionButtonWasPressed()
+        => LevelChosen?.Invoke(selectedBeatmapKey, selectedBeatmapLevel);
+
+    protected override void BackButtonWasPressed(ViewController topViewController)
+    {
+        if (isInRootViewController)
+        {
+            Cancelled?.Invoke();
+            return;
+        }
+        base.BackButtonWasPressed(topViewController);
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+// Subclass GlobalNamespace::LevelSelectionFlowCoordinator via DECLARE_CLASS_CODEGEN
+DECLARE_CLASS_CODEGEN(MyMod, CustomSongPickerFlowCoordinator, GlobalNamespace::LevelSelectionFlowCoordinator) {
+    DECLARE_OVERRIDE_METHOD_MATCH(bool, get_showBackButtonForMainViewController,
+                                  &GlobalNamespace::LevelSelectionFlowCoordinator::get_showBackButtonForMainViewController);
+    DECLARE_OVERRIDE_METHOD_MATCH(bool, get_hidePracticeButton,
+                                  &GlobalNamespace::LevelSelectionFlowCoordinator::get_hidePracticeButton);
+    DECLARE_OVERRIDE_METHOD_MATCH(bool, get_enableCustomLevels,
+                                  &GlobalNamespace::LevelSelectionFlowCoordinator::get_enableCustomLevels);
+    DECLARE_OVERRIDE_METHOD_MATCH(StringW, get_actionButtonText,
+                                  &GlobalNamespace::LevelSelectionFlowCoordinator::get_actionButtonText);
+    DECLARE_OVERRIDE_METHOD_MATCH(StringW, get_mainTitle,
+                                  &GlobalNamespace::LevelSelectionFlowCoordinator::get_mainTitle);
+    DECLARE_OVERRIDE_METHOD_MATCH(void, SelectionDidChange,
+                                  &GlobalNamespace::LevelSelectionFlowCoordinator::SelectionDidChange,
+                                  GlobalNamespace::BeatmapLevelPack* pack,
+                                  ByRef<GlobalNamespace::BeatmapKey> beatmapKey);
+    DECLARE_OVERRIDE_METHOD_MATCH(void, ActionButtonWasPressed,
+                                  &GlobalNamespace::LevelSelectionFlowCoordinator::ActionButtonWasPressed);
+    DECLARE_OVERRIDE_METHOD_MATCH(void, BackButtonWasPressed,
+                                  &GlobalNamespace::LevelSelectionFlowCoordinator::BackButtonWasPressed,
+                                  HMUI::ViewController* topViewController);
+};
+
+// Note: When creating a LevelSelectionFlowCoordinator subclass on Quest, copy its serialized
+// LevelSelectionNavigationController & SearchFilterParams references from the scene's
+// SoloFreePlayFlowCoordinator (via Resources::FindObjectsOfTypeAll<SoloFreePlayFlowCoordinator*>()),
+// then present it with parentFlow->PresentFlowCoordinator(pickerFlow, ...)!
+```
+
+</TabItem>
+</Tabs>
+
+<Aside type="note" title="Customizing LevelSelectionNavigationController Directly">
+If you want to hide the Play button completely (for example, read-only preview mode), call `levelSelectionNavigationController.Setup(...)` with `hidePracticeButton: true` and subscribe to `StandardLevelDetailViewController`'s `didPressActionButtonEvent`, or inspect [`LevelSelectionNavigationController`](/BeatSaber-Modding-Docs/api/game-ui/levelselectionnavigationcontroller/) and [`StandardLevelDetailViewController`](/BeatSaber-Modding-Docs/api/game-ui/standardleveldetailviewcontroller/) for fine-grained control.
+</Aside>
+
+---
+
+## Reusing `LobbySetupViewController` & `ServerPlayerListViewController`
+
+Custom multiplayer and tournament mods often reuse Beat Saber's native lobby panels:
+
+- **[`LobbySetupViewController`](/BeatSaber-Modding-Docs/api/game-ui/lobbysetupviewcontroller/) (Center):** Provides the native Beatmap card (`_beatmapSelectionView`), Modifiers card (`_modifiersSelectionView`), Ready/Start button (`_startGameReadyButton`), and Cancel/Unready button (`_cancelGameUnreadyButton`), plus clean events (`selectBeatmapEvent`, `selectModifiersEvent`, `startGameOrReadyEvent`, `cancelGameOrUnreadyEvent`).
+  - Call `Setup(selectionMask, isPartyOwner, allowSongSelection, allowModifierSelection, isManaged, isQuickStart)`, `SetLobbyState(...)`, and `SetStartGameEnabled(CannotStartGameReason.None)`.
+- **[`ServerPlayerListViewController`](/BeatSaber-Modding-Docs/api/game-ui/serverplayerlistviewcontroller/) (Right):** Hosts [`GameServerPlayersTableView`](/BeatSaber-Modding-Docs/api/game-ui/gameserverplayerstableview/) showing player rows, readiness icons, suggested maps, and modifiers.
+
+### CRITICAL Guard: Preventing `NullReferenceException` in `ServerPlayerListViewController`
+
+`ServerPlayerListViewController.DidActivate` and `DidDeactivate` unconditionally dereference Beat Saber's vanilla `ILobbyPlayersDataModel` and `ILobbyStateDataModel`. When you present `ServerPlayerListViewController` inside your own custom `FlowCoordinator` **without** an active vanilla multiplayer session, those models have no connected players and `DidActivate` will throw a `NullReferenceException` (crashing or leaving the right screen broken)!
+
+**The fix:** Install a lightweight guard prefix on `DidActivate` and `DidDeactivate` that skips the vanilla body whenever *your* custom lobby owns the view, then feed `GameServerPlayersTableView` directly with your own data model!
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+using SiraUtil.Affinity;
+
+internal sealed class ServerPlayerListGuardPatch : IAffinity
+{
+    private readonly MyLobbyUiGuard _guard;
+
+    public ServerPlayerListGuardPatch(MyLobbyUiGuard guard) => _guard = guard;
+
+    [AffinityPrefix]
+    [AffinityPatch(typeof(ServerPlayerListViewController), "DidActivate")]
+    private bool BeforeDidActivate() => !_guard.CustomLobbyActive;
+
+    [AffinityPrefix]
+    [AffinityPatch(typeof(ServerPlayerListViewController), "DidDeactivate")]
+    private bool BeforeDidDeactivate() => !_guard.CustomLobbyActive;
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "GlobalNamespace/ServerPlayerListViewController.hpp"
+#include "GlobalNamespace/ILobbyStateDataModel.hpp"
+#include "beatsaber-hook/shared/utils/hooking.hpp"
+
+extern bool gCustomLobbyOwnsPlayerList;
+
+MAKE_HOOK_MATCH(ServerPlayerListViewController_DidActivate,
+                &GlobalNamespace::ServerPlayerListViewController::DidActivate,
+                void,
+                GlobalNamespace::ServerPlayerListViewController* self,
+                bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {
+    if (gCustomLobbyOwnsPlayerList) {
+        if (self && self->_invitePlayerButton) {
+            self->_invitePlayerButton->get_gameObject()->SetActive(false);
+        }
+        return;  // Skip vanilla subscription; mod populates _gameServerPlayersTableView directly
+    }
+
+    // Extra defensive check: avoid NRE if activated outside a live vanilla MP session
+    if (!self || !self->_lobbyStateDataModel || !self->_lobbyPlayersDataModel ||
+        !self->_lobbyStateDataModel->get_connectedPlayers()) {
+        return;
+    }
+    ServerPlayerListViewController_DidActivate(self, firstActivation, addedToHierarchy, screenSystemEnabling);
+}
+
+MAKE_HOOK_MATCH(ServerPlayerListViewController_DidDeactivate,
+                &GlobalNamespace::ServerPlayerListViewController::DidDeactivate,
+                void,
+                GlobalNamespace::ServerPlayerListViewController* self,
+                bool removedFromHierarchy, bool screenSystemDisabling) {
+    if (gCustomLobbyOwnsPlayerList || !self || !self->_lobbyPlayersDataModel || !self->_lobbyStateDataModel) {
+        return;
+    }
+    ServerPlayerListViewController_DidDeactivate(self, removedFromHierarchy, screenSystemDisabling);
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Reusing `GameplayModifiersPanelController`
+
+[`GameplayModifiersPanelController`](/BeatSaber-Modding-Docs/api/game-ui/gameplaymodifierspanelcontroller/) (embedded inside `GameplaySetupViewController` and `SelectModifiersViewController`) drives Beat Saber's entire modifier grid (`No Fail`, `Faster Song`, `Ghost Notes`, `Strict Angles`, etc.):
+
+- **Initialize & sync:** Call `panel.SetData(currentModifiers)` followed by `panel.Refresh()` (via `IRefreshable`) whenever opening the view or restoring saved modifiers across levels.
+- **Listen to user edits:** Subscribe to `panel.didChangeGameplayModifiersEvent` and read `panel.gameplayModifiers` to persist the immutable [`GameplayModifiers`](/BeatSaber-Modding-Docs/api/game-levels/gameplaymodifiers/) snapshot in your own config or room model.
+- **Disable during launch countdowns:** While a level launch countdown is active, lock both the modifier picker and song selection buttons so a player cannot mutate the chart or modifiers 0.2 seconds before `StartStandardLevel` fires:
+  - On `LobbySetupViewController`, call `SetLobbyState(MultiplayerLobbyState.GameStarting)` and disable `_beatmapSelectionView` / `_modifiersSelectionView` interactability (or guard `BackButtonWasPressed` and `selectModifiersEvent` / `selectBeatmapEvent` while `isCountingDown` is true).
+  - On a standalone `GameplayModifiersPanelController`, toggle `CanvasGroup.interactable = false` (or disable each `GameplayModifierToggle`'s `Toggle.interactable`) during the countdown window.
+
+---
+
+## Cloning Native `TextSegmentedControl` & Using `LevelBar`
+
+### 1. Native Pill-Style `TextSegmentedControl` Tab Bars
+
+BSML's `<text-segments>` tag defaults to Beat Saber's flat difficulty-selector cells (`_hideCellBackground = true`). If you want the **dark rounded pill tab bar** seen at the top of `GameplaySetupViewController` (`PLAYER OPTIONS | COLORS | MODS`), copy the five cell/separator prefabs from `GameplaySetupViewController._selectionSegmentedControl` and clear the internal cell pools before calling `SetTexts(...)`:
+
+```csharp
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using HMUI;
+using IPA.Utilities;
+using UnityEngine;
+
+void ApplyNativePillTabStyle(TextSegmentedControl target, TextSegmentedControl template)
+{
+    FieldAccessor<TextSegmentedControl, bool>.Set(target, "_hideCellBackground", false);
+    FieldAccessor<TextSegmentedControl, TextSegmentedControlCell>.Set(target, "_firstCellPrefab",
+        FieldAccessor<TextSegmentedControl, TextSegmentedControlCell>.Get(template, "_firstCellPrefab"));
+    FieldAccessor<TextSegmentedControl, TextSegmentedControlCell>.Set(target, "_middleCellPrefab",
+        FieldAccessor<TextSegmentedControl, TextSegmentedControlCell>.Get(template, "_middleCellPrefab"));
+    FieldAccessor<TextSegmentedControl, TextSegmentedControlCell>.Set(target, "_lastCellPrefab",
+        FieldAccessor<TextSegmentedControl, TextSegmentedControlCell>.Get(template, "_lastCellPrefab"));
+    FieldAccessor<TextSegmentedControl, TextSegmentedControlCell>.Set(target, "_singleCellPrefab",
+        FieldAccessor<TextSegmentedControl, TextSegmentedControlCell>.Get(template, "_singleCellPrefab"));
+    FieldAccessor<SegmentedControl, Transform>.Set(target, "_separatorPrefab",
+        FieldAccessor<SegmentedControl, Transform>.Get(template, "_separatorPrefab"));
+    FieldAccessor<TextSegmentedControl, float>.Set(target, "_fontSize",
+        FieldAccessor<TextSegmentedControl, float>.Get(template, "_fontSize"));
+    FieldAccessor<TextSegmentedControl, float>.Set(target, "_padding",
+        FieldAccessor<TextSegmentedControl, float>.Get(template, "_padding"));
+
+    // Destroy cells instantiated with the old flat prefab & flush reusable pools
+    var cells = FieldAccessor<SegmentedControl, List<SegmentedControlCell>>.Get(target, "_cells");
+    if (cells != null)
+    {
+        foreach (var c in cells) if (c != null) Object.DestroyImmediate(c.gameObject);
+        cells.Clear();
+    }
+
+    var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+    (typeof(SegmentedControl).GetField("_reusableCellPools", flags)?.GetValue(target) as IDictionary)?.Clear();
+    (typeof(SegmentedControl).GetField("_cellToPrefabMap", flags)?.GetValue(target) as IDictionary)?.Clear();
+
+    target.SetTexts(new[] { "Lobby", "Global" });
+}
+```
+
+### 2. Reusing `LevelBar` for Song Cards
+
+[`LevelBar`](/BeatSaber-Modding-Docs/api/game-ui/levelbar/) renders Beat Saber's compact song header—square cover art (`_songArtworkImageView`), blurred background (`_artworkBackgroundImage`), song title, mapper/author, characteristic icon, and difficulty pill—and handles async cover art loading automatically!
+
+- Populate it with `levelBar.Setup(beatmapKey)` (resolves via its injected `BeatmapLevelsModel`) or `levelBar.Setup(beatmapLevel, difficulty, characteristic)`.
+- You can clone an existing `LevelBar` template from `ResultsViewController` or `LobbySetupViewController._beatmapSelectionView` (note that `EditableBeatmapSelectionView` already contains a configured `LevelBar` child!), parent the clone into your view, and call `Setup(...)` whenever the selected song changes.
+
+## Related Reference Pages
+
+- [BSML Fundamentals (PC & Quest)](/BeatSaber-Modding-Docs/bsml/fundamentals/)
+- [Layout System & Sizing Pitfalls](/BeatSaber-Modding-Docs/bsml/layouts-and-pitfalls/)
+- [Song Catalog, BeatmapKey & Level Launching](/BeatSaber-Modding-Docs/gameplay/levels-and-launching/)
+- [API: `FlowCoordinator`](/BeatSaber-Modding-Docs/api/game-ui/hmui-flowcoordinator/) · [`LevelSelectionFlowCoordinator`](/BeatSaber-Modding-Docs/api/game-ui/levelselectionflowcoordinator/) · [`LobbySetupViewController`](/BeatSaber-Modding-Docs/api/game-ui/lobbysetupviewcontroller/) · [`ServerPlayerListViewController`](/BeatSaber-Modding-Docs/api/game-ui/serverplayerlistviewcontroller/) · [`GameplayModifiersPanelController`](/BeatSaber-Modding-Docs/api/game-ui/gameplaymodifierspanelcontroller/) · [`TextSegmentedControl`](/BeatSaber-Modding-Docs/api/game-ui/hmui-textsegmentedcontrol/) · [`LevelBar`](/BeatSaber-Modding-Docs/api/game-ui/levelbar/)

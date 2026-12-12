@@ -1,0 +1,123 @@
+---
+title: "MultiplayerModeSelectionFlowCoordinator"
+description: "Verified 1.40.8 API reference for MultiplayerModeSelectionFlowCoordinator (Main.dll) and Quest bs-cordl (GlobalNamespace/MultiplayerModeSelectionFlowCoordinator.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>MultiplayerModeSelectionFlowCoordinator</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.FlowCoordinator</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/MultiplayerModeSelectionFlowCoordinator.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::MultiplayerModeSelectionFlowCoordinator</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Vanilla Multiplayer entry screen (Online mode picker). Great reference when building custom multiplayer hubs or reusing native mode selection.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didFinishEvent` | `Action<MultiplayerModeSelectionFlowCoordinator>` |  |
+
+## Constructors
+
+```csharp
+public MultiplayerModeSelectionFlowCoordinator();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Setup(SelectMultiplayerLobbyDestination lobbyDestination)` | `public` |  |
+| `void BackButtonWasPressed(ViewController topViewController)` | `protected virtual` |  |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+| `void TopViewControllerWillChange(ViewController oldViewController, ViewController newViewController, AnimationType animationType)` | `protected virtual` |  |
+| `void TransitionDidFinish()` | `protected virtual` |  |
+| `void TransitionDidStart()` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_ambienceAudioClip` | `AudioClip` | `private` |
+| `_analyticsModel` | `IAnalyticsModel` | `private` |
+| `_avatarSystemCollection` | `AvatarSystemCollection` | `private` |
+| `_checkingAvailabilityTaskSource` | `TaskCompletionSource<bool>` | `private` |
+| `_createServerViewController` | `CreateServerViewController` | `private` |
+| `_fadeInOutController` | `FadeInOutController` | `private` |
+| `_gameServerBrowserFlowCoordinator` | `GameServerBrowserFlowCoordinator` | `private` |
+| `_gameServerLobbyFlowCoordinator` | `GameServerLobbyFlowCoordinator` | `private` |
+| `_joinQuickPlayViewController` | `JoinQuickPlayViewController` | `private` |
+| `_joiningLobbyCancellationTokenSource` | `CancellationTokenSource` | `private` |
+| `_joiningLobbyViewController` | `JoiningLobbyViewController` | `private` |
+| `_lobbyDataModelsManager` | `LobbyDataModelsManager` | `private` |
+| `_lobbyDestination` | `SelectMultiplayerLobbyDestination` | `private` |
+| `_lobbyGameStateController` | `ILobbyGameStateController` | `private` |
+| `_modeSelectionCancellationTokenSource` | `CancellationTokenSource` | `private` |
+| `_multiplayerLobbyConnectionController` | `MultiplayerLobbyConnectionController` | `private` |
+| `_multiplayerModeSelectionViewController` | `MultiplayerModeSelectionViewController` | `private` |
+| `_multiplayerSessionManager` | `IMultiplayerSessionManager` | `private` |
+| `_multiplayerStatusModel` | `IMultiplayerStatusModel` | `private` |
+| `_playerDataModel` | `PlayerDataModel` | `private` |
+| `_quickPlaySetupData` | `QuickPlaySetupData` | `private` |
+| `_quickPlaySetupModel` | `IQuickPlaySetupModel` | `private` |
+| `_serverCodeEntryViewController` | `ServerCodeEntryViewController` | `private` |
+| `_simpleDialogPromptViewController` | `SimpleDialogPromptViewController` | `private` |
+| `_songPackMasksModel` | `SongPackMasksModel` | `private` |
+| `_songPreviewPlayer` | `SongPreviewPlayer` | `private` |
+| `_transitionFinishedTaskSource` | `TaskCompletionSource<bool>` | `private` |
+| `_unifiedNetworkPlayerModel` | `IUnifiedNetworkPlayerModel` | `private` |
+| `_xPlatformAuthFeatureFlag` | `XPlatformAuthFeatureFlag` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/MultiplayerModeSelectionFlowCoordinator.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_MultiplayerModeSelectionFlowCoordinator_DidActivate, &::GlobalNamespace::MultiplayerModeSelectionFlowCoordinator::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_ambienceAudioClip` | `0xb0` |
+| `_songPackMasksModel` | `0xb8` |
+| `_gameServerBrowserFlowCoordinator` | `0xc0` |
+| `_gameServerLobbyFlowCoordinator` | `0xc8` |
+| `_multiplayerModeSelectionViewController` | `0xd0` |
+| `_createServerViewController` | `0xd8` |
+| `_joinQuickPlayViewController` | `0xe0` |
+| `_serverCodeEntryViewController` | `0xe8` |
+| `_simpleDialogPromptViewController` | `0xf0` |
+| `_joiningLobbyViewController` | `0xf8` |
+| `_unifiedNetworkPlayerModel` | `0x100` |
+| `_avatarSystemCollection` | `0x108` |
+| `_multiplayerSessionManager` | `0x110` |
+| `_fadeInOutController` | `0x118` |
+| `_lobbyDataModelsManager` | `0x120` |
+| `_multiplayerLobbyConnectionController` | `0x128` |
+| `_multiplayerStatusModel` | `0x130` |
+| `_quickPlaySetupModel` | `0x138` |
+| `_playerDataModel` | `0x140` |
+| `_songPreviewPlayer` | `0x148` |
+| `_analyticsModel` | `0x150` |
+| `_lobbyGameStateController` | `0x158` |
+| `_xPlatformAuthFeatureFlag` | `0x160` |
+| `_joiningLobbyCancellationTokenSource` | `0x170` |
+
+</details>
+

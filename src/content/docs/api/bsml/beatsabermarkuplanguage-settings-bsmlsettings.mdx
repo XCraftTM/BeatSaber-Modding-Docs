@@ -1,0 +1,34 @@
+---
+title: "BSMLSettings"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.Settings.BSMLSettings (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.Settings.BSMLSettings</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+  <div><strong>Inherits</strong><code>ZenjectSingleton&lt;BSMLSettings&gt;</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Registers a mod settings tab inside Beat Saber's `Mod Settings` menu (`AddSettingsMenu`).
+</Aside>
+
+<Aside type="tip" title="Quest Equivalent">
+Quest-BSML: `BSML::Register::RegisterSettingsMenu<T>(name)`.
+</Aside>
+
+**Implements:** `Zenject.IInitializable`
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void AddSettingsMenu(string name, string resource, object host)` | `public` |  |
+| `void Initialize()` | `public virtual` |  |
+| `void RemoveSettingsMenu(object host)` | `public` |  |
+

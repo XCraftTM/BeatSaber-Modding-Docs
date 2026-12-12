@@ -1,0 +1,144 @@
+---
+title: "ObstacleController"
+description: "Verified 1.40.8 API reference for ObstacleController (Main.dll) and Quest bs-cordl (GlobalNamespace/ObstacleController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>ObstacleController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>ObstacleControllerBase</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/ObstacleController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::ObstacleController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Wall obstacle controller during gameplay.
+</Aside>
+
+**Implements:** `IBeatmapObjectController`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didDissolveEvent` | `Action<ObstacleController>` |  |
+| `didUpdateProgress` | `Action<ObstacleController, float>` |  |
+| `finishedMovementEvent` | `Action<ObstacleController>` |  |
+| `passedAvoidedMarkEvent` | `Action<ObstacleController>` |  |
+| `passedThreeQuartersOfJumpDurationEvent` | `Action<ObstacleController>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `bounds` | `Bounds` | get |  |
+| `color` | `Color` | get |  |
+| `hasPassedAvoidedMark` | `bool` | get |  |
+| `height` | `float` | get |  |
+| `length` | `float` | get |  |
+| `manualUvOffset` | `float` | get |  |
+| `obstacleData` | `ObstacleData` | get |  |
+| `width` | `float` | get |  |
+
+## Constructors
+
+```csharp
+public ObstacleController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Dissolve(float duration)` | `public virtual` |  |
+| `void Hide(bool hide)` | `public virtual` |  |
+| `void Init(ObstacleData obstacleData, ref ObstacleSpawnData obstacleSpawnData)` | `public virtual` |  |
+| `void ManualUpdate()` | `public` |  |
+| `void Pause(bool pause)` | `public virtual` |  |
+| `void InitGraphics(Settings settings)` | `protected` |  |
+| `void Update()` | `protected` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `kAvoidMarkTimeOffset` | `float` | `static const = 0.15` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_audioTimeSyncController` | `IAudioTimeSource` | `private` |
+| `_bounds` | `Bounds` | `private` |
+| `_color` | `Color` | `private` |
+| `_colorManager` | `ColorManager` | `private` |
+| `_dissolving` | `bool` | `private` |
+| `_endDistanceOffset` | `float` | `private` |
+| `_endPos` | `Vector3` | `private` |
+| `_finishMovementTime` | `float` | `private` |
+| `_height` | `float` | `private` |
+| `_length` | `float` | `private` |
+| `_midPos` | `Vector3` | `private` |
+| `_obstacleData` | `ObstacleData` | `private` |
+| `_obstacleDuration` | `float` | `private` |
+| `_obstacleMaterialSetter` | `ObstacleMaterialSetter` | `private` |
+| `_obstacleSpawnData` | `ObstacleSpawnData` | `private` |
+| `_passedAvoidedMarkReported` | `bool` | `private` |
+| `_passedAvoidedMarkTime` | `float` | `private` |
+| `_passedThreeQuartersOfJumpDurationReported` | `bool` | `private` |
+| `_passedThreeQuartersOfJumpDurationTime` | `float` | `private` |
+| `_startPos` | `Vector3` | `private` |
+| `_startTimeOffset` | `float` | `private` |
+| `_stretchableObstacle` | `StretchableObstacle` | `private` |
+| `_visualWrappers` | `GameObject[]` | `private` |
+| `_width` | `float` | `private` |
+| `_worldRotation` | `Quaternion` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/ObstacleController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_ObstacleController_Update, &::GlobalNamespace::ObstacleController::Update, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_stretchableObstacle` | `0x38` |
+| `_endDistanceOffset` | `0x40` |
+| `_visualWrappers` | `0x48` |
+| `_obstacleMaterialSetter` | `0x50` |
+| `_audioTimeSyncController` | `0x58` |
+| `_colorManager` | `0x60` |
+| `finishedMovementEvent` | `0x68` |
+| `passedThreeQuartersOfJumpDurationEvent` | `0x70` |
+| `passedAvoidedMarkEvent` | `0x78` |
+| `didDissolveEvent` | `0x80` |
+| `didUpdateProgress` | `0x88` |
+| `_width` | `0x90` |
+| `_height` | `0x94` |
+| `_length` | `0x98` |
+| `_obstacleDuration` | `0x9c` |
+| `_passedThreeQuartersOfJumpDurationReported` | `0xa0` |
+| `_passedAvoidedMarkReported` | `0xa1` |
+| `_bounds` | `0xa4` |
+| `_dissolving` | `0xbc` |
+| `_obstacleData` | `0xc0` |
+| `_obstacleSpawnData` | `0xc8` |
+| `_color` | `0xdc` |
+| `_startPos` | `0xec` |
+| `_midPos` | `0xf8` |
+
+</details>
+

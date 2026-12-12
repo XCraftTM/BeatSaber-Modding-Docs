@@ -1,0 +1,53 @@
+---
+title: "AvatarSystemIdentifier"
+description: "Verified 1.40.8 API reference for BeatSaber.AvatarCore.AvatarSystemIdentifier (BeatSaber.AvatarCore.dll) and Quest bs-cordl (BeatSaber/AvatarCore/AvatarSystemIdentifier.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaber.AvatarCore.AvatarSystemIdentifier</code></div>
+  <div><strong>Kind</strong><code>struct</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.AvatarCore.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "BeatSaber/AvatarCore/AvatarSystemIdentifier.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::BeatSaber::AvatarCore::AvatarSystemIdentifier</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+String identifier + deterministic uint32 hash identifying an avatar system.
+</Aside>
+
+**Implements:** `IEquatable<AvatarSystemIdentifier>`
+
+## Constructors
+
+```csharp
+public AvatarSystemIdentifier(string avatarSystemTypeIdentifier);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `bool Equals(AvatarSystemIdentifier other)` | `public virtual` |  |
+| `bool Equals(object obj)` | `public virtual` |  |
+| `int GetHashCode()` | `public virtual` |  |
+| `uint HashAvatarSystemTypeMultiplier(string avatarSystemTypeIdentifier)` | `public static` |  |
+| `bool op_Equality(AvatarSystemIdentifier obj1, AvatarSystemIdentifier obj2)` | `public static` |  |
+| `bool op_Inequality(AvatarSystemIdentifier obj1, AvatarSystemIdentifier obj2)` | `public static` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `hash` | `uint` | `readonly` |
+| `value` | `string` | `readonly` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "BeatSaber/AvatarCore/AvatarSystemIdentifier.hpp"
+```
+

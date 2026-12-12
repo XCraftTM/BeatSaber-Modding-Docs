@@ -1,0 +1,82 @@
+---
+title: "MultiplayerLobbyController"
+description: "Verified 1.40.8 API reference for MultiplayerLobbyController (Main.dll) and Quest bs-cordl (GlobalNamespace/MultiplayerLobbyController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>MultiplayerLobbyController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/MultiplayerLobbyController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::MultiplayerLobbyController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Controls vanilla multiplayer lobby avatar placement and lighting.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `lobbyActivated` | `bool` | get / set |  |
+
+## Constructors
+
+```csharp
+public MultiplayerLobbyController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ActivateMultiplayerLobby()` | `public` |  |
+| `void DeactivateMultiplayerLobby()` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_innerCircleRadius` | `float` | `private` |
+| `_menuEnvironmentManager` | `MenuEnvironmentManager` | `private` |
+| `_minOuterCircleRadius` | `float` | `private` |
+| `_multiplayerLobbyAvatarManager` | `MultiplayerLobbyAvatarManager` | `private` |
+| `_multiplayerLobbyAvatarPlaceManager` | `MultiplayerLobbyAvatarPlaceManager` | `private` |
+| `_multiplayerLobbyCenterStageManager` | `MultiplayerLobbyCenterStageManager` | `private` |
+| `_optionalAvatarDataSender` | `OptionalAvatarDataSender` | `private` |
+| `_playerDataModel` | `PlayerDataModel` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/MultiplayerLobbyController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_MultiplayerLobbyController_ActivateMultiplayerLobby, &::GlobalNamespace::MultiplayerLobbyController::ActivateMultiplayerLobby, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_innerCircleRadius` | `0x20` |
+| `_minOuterCircleRadius` | `0x24` |
+| `_multiplayerLobbyAvatarManager` | `0x28` |
+| `_multiplayerLobbyCenterStageManager` | `0x30` |
+| `_multiplayerLobbyAvatarPlaceManager` | `0x38` |
+| `_menuEnvironmentManager` | `0x40` |
+| `_playerDataModel` | `0x48` |
+| `_optionalAvatarDataSender` | `0x50` |
+| `_lobbyActivated_k__BackingField` | `0x58` |
+
+</details>
+

@@ -1,0 +1,267 @@
+---
+title: Dependency Injection (Zenject & SiraUtil)
+description: Master Beat Saber 1.40.8's Zenject scene containers, SiraUtil Location flags, IInitializable/ITickable/IDisposable lifecycles, and Quest alternatives (Lapiz vs safe runtime lookups).
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC SiraUtil</span> <span class="badge-quest">Quest Lapiz / Manual</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Beat Saber is built end-to-end on **Extenject (Zenject)** dependency injection. Nearly every core service — [`BeatmapLevelsModel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevelsmodel/), [`MainFlowCoordinator`](/BeatSaber-Modding-Docs/api/game-ui/mainflowcoordinator/), [`MenuTransitionsHelper`](/BeatSaber-Modding-Docs/api/game-levels/menutransitionshelper/), [`AudioTimeSyncController`](/BeatSaber-Modding-Docs/api/game-gameplay/audiotimesynccontroller/), [`ScoreController`](/BeatSaber-Modding-Docs/api/game-gameplay/scorecontroller/), and [`SaberManager`](/BeatSaber-Modding-Docs/api/game-gameplay/sabermanager/) — is created and wired through hierarchical **Zenject scene containers**.
+
+Using Zenject properly eliminates brittle `GameObject.Find(...)` calls, gives you automatic cleanup when scenes unload, and avoids static mutable state leaks across soft restarts.
+
+## Beat Saber's Zenject Container Hierarchy
+
+When Beat Saber boots and transitions between scenes, Zenject builds a **parent-child container tree**. Child containers can resolve anything bound in their ancestors, while bindings inside a child container are automatically disposed when that scene unloads:
+
+```text
+AppInit (PCAppInit / QuestAppInit)        ← Lives for entire game session (until soft restart)
+├── Menu (MainSettingsMenuViewControllers) ← Lives while in Main Menu / Song Select / Lobby
+└── GameCore (GameCoreSceneSetup)          ← Lives for a single level run (beatmap data, environment)
+    ├── StandardPlayer (StandardGameplayInstaller)       ← Solo / Party gameplay
+    ├── CampaignPlayer (MissionGameplayInstaller)        ← Campaign missions
+    ├── Tutorial (TutorialInstaller)                     ← Tutorial level
+    └── MultiplayerCore (MultiplayerCoreInstaller)       ← Vanilla multiplayer match
+        ├── MultiPlayer / Active (MultiplayerLocalActivePlayerInstaller)
+        ├── InactiveMultiPlayer (MultiplayerLocalInactivePlayerInstaller)
+        └── ConnectedPlayer (MultiplayerConnectedPlayerInstaller)  ← One per remote player
+```
+
+<Aside type="note" title="Why Location Matters">
+If you try to inject `ScoreController` or `AudioTimeSyncController` inside `Location.Menu`, Zenject throws an unresolved dependency exception because gameplay controllers only exist inside gameplay containers (`Location.StandardPlayer`, `Location.Player`, etc.). Conversely, `BeatmapLevelsModel` and `PlayerDataModel` live in `AppInit`, so they can be injected **anywhere**.
+</Aside>
+
+## SiraUtil & Lapiz `Location` Flags Table
+
+Both PC **SiraUtil** ([`SiraUtil.Zenject.Location`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-zenject-location/)) and Quest **Lapiz** (`Lapiz::Zenject::Location`) expose a bitmask enum targeting Beat Saber's backing installers. You can combine flags with bitwise OR (`Location.StandardPlayer | Location.CampaignPlayer`):
+
+| Bit | PC (`SiraUtil.Zenject.Location`) | Quest (`Lapiz::Zenject::Location`) | Backing Game Installer | Typical Use Case |
+| --- | --- | --- | --- | --- |
+| `1` | `Location.App` | `Location::App` | `PCAppInit` / `QuestAppInit` | Global services, config, networking, HTTP clients |
+| `2` | `Location.Menu` | `Location::Menu` | `MainSettingsMenuViewControllersInstaller` | Menu buttons, BSML ViewControllers, FlowCoordinators, lobby UI |
+| `4` | `Location.StandardPlayer` | `Location::StandardPlayer` | `StandardGameplayInstaller` | Solo & Party gameplay controllers, HUDs, sabers, scoring |
+| `8` | `Location.CampaignPlayer` | `Location::CampaignPlayer` | `MissionGameplayInstaller` | Campaign level gameplay |
+| `16` | `Location.MultiPlayer` | `Location::Multi` | `MultiplayerLocalActivePlayerInstaller` | Active local player in vanilla multiplayer |
+| `28` | `Location.Player` | `Location::Player` | `Standard \| Campaign \| Multi` | Any active local gameplay mode (most common gameplay target!) |
+| `32` | `Location.Tutorial` | `Location::Tutorial` | `TutorialInstaller` | Tutorial gameplay |
+| `44` | `Location.Singleplayer` | `Location::SinglePlayer` | `Standard \| Campaign \| Tutorial` | All offline singleplayer modes |
+| `64` | `Location.GameCore` | `Location::GameCore` | `GameCoreSceneSetup` | Level data (`GameplayCoreSceneSetupData`), environment tweaks |
+| `128` | `Location.MultiplayerCore` | `Location::MultiplayerCore` | `MultiplayerCoreInstaller` | Shared multiplayer session systems |
+| `256` | `Location.ConnectedPlayer` | `Location::ConnectedPlayer` | `MultiplayerConnectedPlayerInstaller` | Per-remote-player components in vanilla MP |
+| `512` | `Location.AlwaysMultiPlayer` | `Location::AlwaysMultiPlayer` | `MultiplayerLocalPlayerInstaller` | Local MP player whether playing or spectating |
+| `1024` | `Location.InactiveMultiPlayer` | `Location::InactiveMultiPlayer` | `MultiplayerLocalInactivePlayerInstaller` | Local MP spectator only |
+
+<Aside type="caution" title="Mind the Casing Differences Between SiraUtil and Lapiz">
+Watch closely if porting installers between PC and Quest: SiraUtil names the flags `MultiPlayer` and `Singleplayer`, whereas Lapiz names them `Multi` and `SinglePlayer`.
+</Aside>
+
+## Installing Bindings & Lifecycle Interfaces (PC)
+
+Register installers inside your BSIPA `[Init]` constructor using [`Zenjector`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-zenject-zenjector/):
+
+```csharp
+using SiraUtil.Zenject;
+
+[Init]
+public Plugin(IPA.Logging.Logger logger, Zenjector zenjector)
+{
+    zenjector.UseLogger(logger);
+
+    // Inline lambda installer (great for 1-3 simple bindings)
+    zenjector.Install(Location.App, container =>
+    {
+        container.BindInterfacesAndSelfTo<MyGlobalService>().AsSingle();
+    });
+
+    // Dedicated Installer subclass (cleaner for Menu & Gameplay)
+    zenjector.Install<MyMenuInstaller>(Location.Menu);
+    zenjector.Install<MyGameplayInstaller>(Location.Player);
+}
+```
+
+### Standard `Installer` & `DiContainer` Binding Recipes
+
+```csharp
+using Zenject;
+
+namespace MyMod.Installers
+{
+    internal sealed class MyGameplayInstaller : Installer
+    {
+        public override void InstallBindings()
+        {
+            // 1. Plain C# class implementing IInitializable / ITickable / IDisposable / IAffinity
+            Container.BindInterfacesAndSelfTo<GameplayTracker>().AsSingle();
+
+            // 2. Interface-only binding (hides concrete type from consumers)
+            Container.BindInterfacesTo<PauseOverridePatch>().AsSingle();
+
+            // 3. New MonoBehaviour created on its own GameObject (destroyed with container)
+            Container.Bind<HudAnchorBehaviour>()
+                .FromNewComponentOnNewGameObject()
+                .AsSingle()
+                .NonLazy();
+
+            // 4. Bind a custom BSML ViewController (SiraUtil / BSML helper)
+            // Container.Bind<MySettingsViewController>().FromNewComponentAsViewController().AsSingle();
+        }
+    }
+}
+```
+
+### `IInitializable`, `ITickable`, and `IDisposable`
+
+Prefer plain C# classes implementing Zenject's lifecycle interfaces over `MonoBehaviour`s whenever you do not need Unity's transform hierarchy:
+
+```csharp
+using System;
+using SiraUtil.Logging;
+using Zenject;
+
+namespace MyMod.Gameplay
+{
+    internal sealed class GameplayTracker : IInitializable, ITickable, IDisposable
+    {
+        private readonly AudioTimeSyncController _audio;
+        private readonly ScoreController _score;
+        private readonly SiraLog _log;
+        private int _lastScore;
+
+        // Constructor injection: Zenject resolves every dependency automatically!
+        public GameplayTracker(
+            AudioTimeSyncController audio,
+            ScoreController score,
+            SiraLog log)
+        {
+            _audio = audio;
+            _score = score;
+            _log = log;
+        }
+
+        // Runs once after all scene bindings are constructed (similar to MonoBehaviour.Start)
+        public void Initialize()
+        {
+            _score.scoreDidChangeEvent += OnScoreChanged;
+            _log.Info("GameplayTracker initialized.");
+        }
+
+        // Runs every Unity Update() frame while the gameplay container is alive
+        public void Tick()
+        {
+            if (_audio.state == AudioTimeSyncController.State.Playing)
+            {
+                // Poll lightweight state here
+            }
+        }
+
+        // Runs automatically when leaving the level or restarting Beat Saber
+        public void Dispose()
+        {
+            _score.scoreDidChangeEvent -= OnScoreChanged;
+            _log.Info($"GameplayTracker disposed (final score={_lastScore}).");
+        }
+
+        private void OnScoreChanged(int multipliedScore, int modifiedScore)
+        {
+            _lastScore = modifiedScore;
+        }
+    }
+}
+```
+
+<Aside type="tip" title="Always Use BindInterfacesTo or BindInterfacesAndSelfTo for Lifecycle Classes">
+Calling `Container.Bind<GameplayTracker>().AsSingle()` **alone** will **not** invoke `Initialize()`, `Tick()`, or `Dispose()`, nor will it activate `IAffinity` patches! Zenject only discovers those interfaces when they are explicitly bound via `BindInterfacesTo<T>()` or `BindInterfacesAndSelfTo<T>()`.
+</Aside>
+
+### Resolving Existing Scene Components (`Expose` & `Mutate`)
+
+Sometimes a component exists in Beat Saber's Unity scene hierarchy (for example, inside `Environment` or a `SceneDecoratorContext`), but Beat Saber did not bind it into Zenject. SiraUtil provides two clean tools on `Zenjector`:
+
+- **`zenjector.Expose<TargetType>("ContractName")`**: Finds an existing component on the named `SceneDecoratorContext` and binds it into the container so your services can inject it normally.
+- **`zenjector.Mutate<TargetType>("ContractName", (ctx, instance) => { ... })`**: Runs a mutation callback against an existing scene component during scene setup without needing a custom patch.
+
+## Quest Side: Lapiz Zenject vs Safe Runtime Lookups
+
+On Meta Quest, you have **two valid patterns** for obtaining Beat Saber services:
+
+<Tabs syncKey="platform">
+  <TabItem label="Quest — Option A: Lapiz Zenject">
+**Lapiz** is the Quest port of SiraUtil's Zenject system (`lapiz ^0.2.23`). It mirrors `Zenjector::Install`, `Location`, `Expose`, and `Mutate`, and injects into `custom-types` classes annotated with Lapiz injection macros.
+
+```cpp
+#include "lapiz/shared/zenject/Zenjector.hpp"
+#include "lapiz/shared/zenject/Location.hpp"
+#include "Zenject/DiContainer.hpp"
+
+void registerZenjectInstallers(const modloader::ModInfo& modInfo) {
+    auto* zenjector = Lapiz::Zenject::Zenjector::Get(modInfo);
+
+    zenjector->Install(Lapiz::Zenject::Location::Menu, [](Zenject::DiContainer* container) {
+        // Bind custom-types classes into Beat Saber's Menu DiContainer
+        // container->BindInterfacesAndSelfTo<MyMenuService*>()->AsSingle();
+    });
+
+    zenjector->Install(Lapiz::Zenject::Location::Player, [](Zenject::DiContainer* container) {
+        // Runs on every Solo, Campaign, or Multiplayer level start
+    });
+}
+```
+
+**Pros:** Clean scene-scoped lifecycles, automatic resolution of Zenject-only services (such as `GameplayCoreSceneSetupData` or `IPlatformUserModel`), and close structural parity with PC SiraUtil.
+
+**Trade-off:** Requires declaring `custom-types` IL2CPP classes for every injected service and adds another dependency (`lapiz.qmod`) for end users.
+  </TabItem>
+  <TabItem label="Quest — Option B: Safe Runtime Lookups & Hook Capture">
+Many Quest C++ mods keep their core logic in pure native C++ singletons/controllers (no IL2CPP boilerplate required!) and fetch Beat Saber objects using three safe techniques:
+
+1. **BSML's cached `DiContainer`** (`BSML::Helpers::GetDiContainer()->TryResolve<T*>()`), available once MainMenu is active.
+2. **Scoped `UnityEngine::Resources::FindObjectsOfTypeAll<T*>()`** (checking `isAlive` / null before use).
+3. **Capturing `self` inside a lifecycle hook** (e.g., `GameSongController::StartSong` or `MainFlowCoordinator::DidActivate`) and storing it in a `SafePtrUnity<T>`.
+
+```cpp
+#include "GlobalNamespace/IPlatformUserModel.hpp"
+#include "GlobalNamespace/PlatformLeaderboardsModel.hpp"
+#include "UnityEngine/Resources.hpp"
+#include "bsml/shared/Helpers/getters.hpp"
+
+GlobalNamespace::IPlatformUserModel* findPlatformUserModel() noexcept {
+    try {
+        // 1. Fast path: ask Beat Saber's active Zenject container
+        if (auto* container = BSML::Helpers::GetDiContainer()) {
+            if (auto* model = container->TryResolve<GlobalNamespace::IPlatformUserModel*>()) {
+                return model;
+            }
+        }
+
+        // 2. Fallback: locate a known MonoBehaviour holding a reference
+        auto models = UnityEngine::Resources::FindObjectsOfTypeAll<GlobalNamespace::PlatformLeaderboardsModel*>();
+        if (models) {
+            for (int i = 0; i < models.size(); ++i) {
+                auto* lm = models[i];
+                if (lm && lm->_platformUserModel) {
+                    return lm->_platformUserModel;
+                }
+            }
+        }
+    } catch (...) {
+    }
+    return nullptr;
+}
+```
+
+**Pros:** Zero extra mod dependencies beyond `bsml`, full C++20 ergonomics (RAII, `std::unique_ptr`, templates), and total control over when lookups execute.
+
+**Trade-off:** You must manually reset all cached `SafePtrUnity<T>` handles on level exit and inside `BSML::Events::onGameDidRestart`.
+  </TabItem>
+</Tabs>
+
+<Aside type="caution" title="Never Call FindObjectsOfTypeAll Every Frame">
+`UnityEngine::Resources::FindObjectsOfTypeAll<T>()` scans every loaded Unity object in memory. Only call it on scene transitions or lazy one-time resolution, cache the result in a `SafePtrUnity<T>`, and clear that handle when the scene unloads or `BSML::Events::onGameDidRestart` fires.
+</Aside>
+
+## Next Steps
+
+- Learn how `IAffinity` pairs Zenject with Harmony patching on PC — and how Scotland2 inline hooks compare on Quest — in [Hooking & Patching (Harmony vs Scotland2)](/BeatSaber-Modding-Docs/core/hooking-patching/).
+- Explore SiraUtil & Lapiz saber/UI helpers in [SiraUtil, Lapiz & Custom Sabers](/BeatSaber-Modding-Docs/integrations/sirautil-lapiz/).
+- Check full generated signatures for [`Zenjector`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-zenject-zenjector/), [`Location`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-zenject-location/), and [`SiraLog`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-logging-siralog/).

@@ -1,0 +1,75 @@
+---
+title: "OverrideEnvironmentSettings"
+description: "Verified 1.40.8 API reference for OverrideEnvironmentSettings (DataModels.dll) and Quest bs-cordl (GlobalNamespace/OverrideEnvironmentSettings.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>OverrideEnvironmentSettings</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/OverrideEnvironmentSettings.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::OverrideEnvironmentSettings</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Stores the player's environment override preference.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didChangeOverrideSettingsEvent` | `System.Action` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `overrideEnvironments` | `bool` | get / set |  |
+
+## Constructors
+
+```csharp
+public OverrideEnvironmentSettings();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `EnvironmentInfoSO GetOverrideEnvironmentInfoForType(EnvironmentType environmentType)` | `public` |  |
+| `void SetEnvironmentInfoForType(EnvironmentType environmentType, EnvironmentInfoSO environmentInfo)` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_data` | `Dictionary<EnvironmentType, EnvironmentInfoSO>` | `private` |
+| `_overrideEnvironments` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/OverrideEnvironmentSettings.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_OverrideEnvironmentSettings_GetOverrideEnvironmentInfoForType, &::GlobalNamespace::OverrideEnvironmentSettings::GetOverrideEnvironmentInfoForType, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `didChangeOverrideSettingsEvent` | `0x10` |
+| `_overrideEnvironments` | `0x18` |
+| `_data` | `0x20` |
+
+</details>
+

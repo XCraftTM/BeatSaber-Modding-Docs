@@ -1,0 +1,49 @@
+---
+title: "ColorSetting"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.Components.Settings.ColorSetting (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.Components.Settings.ColorSetting</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+  <div><strong>Inherits</strong><code>BeatSaberMarkupLanguage.Components.Settings.GenericInteractableSetting</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Backing component for `<color-setting>` (RGB color picker modal).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `ColorImage` | `Image` | get / set |  |
+| `CurrentColor` | `Color` | get / set |  |
+| `EditButton` | `Button` | get / set |  |
+| `Interactable` | `bool` | get / set |  |
+| `ModalColorPicker` | `ModalColorPicker` | get / set |  |
+
+## Constructors
+
+```csharp
+public ColorSetting();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ApplyValue()` | `public virtual` |  |
+| `void CancelPressed()` | `public` |  |
+| `void DonePressed(Color color)` | `public` |  |
+| `void EditButtonPressed()` | `public` |  |
+| `void ReceiveValue()` | `public virtual` |  |
+| `void Setup()` | `public virtual` |  |
+| `void OnDisable()` | `protected` |  |
+| `void OnEnable()` | `protected virtual` |  |
+

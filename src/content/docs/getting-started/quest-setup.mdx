@@ -1,0 +1,344 @@
+---
+title: Quest Mod Setup (Scotland2 + QPM)
+description: Build a Beat Saber 1.40.8_7379 Meta Quest mod using Scotland2, QPM, Android NDK 27, CMake, bs-cordl, and Paper2 logging.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+<span class="badge-quest">Quest C++20</span> <span class="badge-ver">Verified 1.40.8_7379</span>
+
+Beat Saber `1.40.8_7379` on Meta Quest runs Unity's **IL2CPP** ARM64 runtime (`arm64-v8a`, Android `minSdk=29`) with **Scotland2** as the mod loader. This guide walks through a complete, crash-resistant Quest C++20 setup from `qpm.json` to deploying your `.qmod` over ADB.
+
+## Prerequisites
+
+- **Android NDK 27** (e.g., `27.3.13750724`), with `ANDROID_NDK_HOME` set in your environment.
+- **CMake 3.22+** and **Ninja**.
+- **QPM (Quest Package Manager)** CLI (`qpm` in `PATH`) for restoring headers/libraries and building `.qmod` packages.
+- **ADB** (`android-platform-tools`) with a Meta Quest connected in Developer Mode (and Beat Saber `1.40.8_7379` modded with Scotland2 via ModsBeforeFriday / QuestPatcher).
+
+## 1. Package Manifest (`qpm.json`)
+
+`qpm.json` declares your mod's identity, NDK version constraint, and Quest dependencies. Running `qpm restore` downloads headers into `extern/includes/` and shared libraries into `extern/libs/`, and generates `qpm_defines.cmake` and `extern.cmake`.
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/QuestPackageManager/QPM.Package/refs/heads/main/qpm.schema.json",
+  "version": "0.4.0",
+  "sharedDir": "shared",
+  "dependenciesDir": "extern",
+  "info": {
+    "name": "My Quest Mod",
+    "id": "my-quest-mod",
+    "version": "1.0.0",
+    "url": "https://github.com/YourName/MyQuestMod",
+    "additionalData": {
+      "overrideSoName": "libmy-quest-mod.so",
+      "cmake": true
+    }
+  },
+  "workspace": {
+    "scripts": {},
+    "ndk": "^27.3.13750724",
+    "qmodIncludeDirs": [
+      "build",
+      "extern/libs"
+    ],
+    "qmodIncludeFiles": [],
+    "qmodOutput": "./MyQuestMod.qmod"
+  },
+  "dependencies": [
+    {
+      "id": "scotland2",
+      "versionRange": "^0.1.6",
+      "additionalData": {
+        "includeQmod": false
+      }
+    },
+    {
+      "id": "beatsaber-hook",
+      "versionRange": "^6.4.2",
+      "additionalData": {}
+    },
+    {
+      "id": "bs-cordl",
+      "versionRange": "^4008.0.0",
+      "additionalData": {}
+    },
+    {
+      "id": "custom-types",
+      "versionRange": "^0.18.4",
+      "additionalData": {}
+    },
+    {
+      "id": "paper2_scotland2",
+      "versionRange": "^4.6.4",
+      "additionalData": {}
+    },
+    {
+      "id": "bsml",
+      "versionRange": "^0.4.55",
+      "additionalData": {}
+    },
+    {
+      "id": "lapiz",
+      "versionRange": "^0.2.23",
+      "additionalData": {}
+    },
+    {
+      "id": "songcore",
+      "versionRange": "^1.1.26",
+      "additionalData": {}
+    },
+    {
+      "id": "web-utils",
+      "versionRange": "^0.6.10",
+      "additionalData": {}
+    }
+  ]
+}
+```
+
+<Aside type="note" title="bs-cordl Version Scheme">
+`bs-cordl` encodes the Beat Saber version in its major version number: `4008.x.x` corresponds to Beat Saber **1.40.8**. Never mix a `bs-cordl` release from a different game version — IL2CPP field offsets and method slots shift between patches and will immediately segfault.
+</Aside>
+
+## 2. QMod Metadata (`mod.template.json`)
+
+When you run `qpm qmod manifest` or `qpm qmod build`, QPM expands placeholders like `${mod_id}`, `${version}`, and `${binary}` in `mod.template.json` into the final `mod.json` packaged inside your `.qmod`.
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/Lauriethefish/QuestPatcher.QMod/refs/heads/main/QuestPatcher.QMod/Resources/qmod.schema.json",
+  "_QPVersion": "0.1.1",
+  "name": "My Quest Mod",
+  "id": "${mod_id}",
+  "modloader": "Scotland2",
+  "author": "YourName",
+  "version": "${version}",
+  "packageId": "com.beatgames.beatsaber",
+  "packageVersion": "1.40.8_7379",
+  "description": "A Beat Saber 1.40.8 Quest mod built on Scotland2.",
+  "coverImage": "cover.png",
+  "dependencies": [
+    {
+      "id": "beatsaber-hook",
+      "version": "^6.4.2",
+      "downloadIfMissing": "https://github.com/QuestPackageManager/beatsaber-hook/releases/download/v6.4.2/beatsaber-hook.qmod"
+    },
+    {
+      "id": "custom-types",
+      "version": "^0.18.4",
+      "downloadIfMissing": "https://github.com/QuestPackageManager/Il2CppQuestTypePatching/releases/download/v0.18.4/CustomTypes.qmod"
+    },
+    {
+      "id": "paper2_scotland2",
+      "version": "^4.8.0",
+      "downloadIfMissing": "https://github.com/Fernthedev/paperlog/releases/download/v4.8.0/paper2_scotland2.qmod"
+    },
+    {
+      "id": "bsml",
+      "version": "^0.4.55",
+      "downloadIfMissing": "https://github.com/bsq-ports/Quest-BSML/releases/download/v0.4.55/BSML.qmod"
+    },
+    {
+      "id": "songcore",
+      "version": "^1.1.26",
+      "downloadIfMissing": "https://github.com/raineaeternal/Quest-SongCore/releases/download/v1.1.26/SongCore.qmod"
+    }
+  ],
+  "modFiles": [],
+  "lateModFiles": [
+    "${binary}"
+  ],
+  "libraryFiles": [],
+  "fileCopies": [],
+  "copyExtensions": [],
+  "isLibrary": false
+}
+```
+
+### `lateModFiles` vs `modFiles` vs `libraryFiles`
+
+- **`lateModFiles`** *(recommended for 99% of mods)*: Loaded **after** Unity initializes `libil2cpp.so`. Scotland2 calls your `setup(CModInfo*)` and `late_load()` exports when IL2CPP metadata, `custom-types`, `BSML`, and `SongCore` are ready.
+- **`modFiles` (early mods)**: Loaded **before** `libil2cpp.so` initializes (during early process startup). Only needed for low-level engine/IL2CPP bootstrappers; accessing IL2CPP APIs inside early `load()` will crash.
+- **`libraryFiles`**: Support `.so` libraries (such as `libzip.so` or third-party C libraries) copied into the modloader's `libs/` folder without invoking `setup`/`late_load`.
+
+## 3. Android NDK 27 CMake Setup (`CMakeLists.txt`)
+
+Below is a production-hardened `CMakeLists.txt` for Beat Saber 1.40.8 on Quest:
+
+```cmake
+include(qpm_defines.cmake)
+
+set(MOD_ID "my-quest-mod")
+# Beat Saber 1.40.8 on Meta Quest uses minSdk=29 (Android 10)
+set(ANDROID_PLATFORM 29)
+
+cmake_minimum_required(VERSION 3.22)
+project(${COMPILE_ID} LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_C_STANDARD 11)
+
+# CRITICAL: Keep LTO disabled on Scotland2!
+set(CMAKE_INTERPROCEDURAL_OPTIMIZATION FALSE)
+set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
+
+# Hide internal symbols so static dependencies never collide with other Quest mods
+add_link_options(-Wl,--exclude-libs,ALL -Wl,--as-needed)
+add_compile_options(-fPIE -fPIC -fvisibility=hidden)
+
+# Match Scotland2 / BSML / beatsaber-hook C++ ABI flags
+set(MOD_CXX_FLAGS -frtti -fexceptions -fdeclspec)
+
+add_compile_definitions(
+    VERSION="${MOD_VERSION}"
+    MOD_ID="${MOD_ID}"
+    UNITY_2021
+    CORDL_RUNTIME_FIELD_NULL_CHECKS
+)
+
+add_library(
+    ${COMPILE_ID}
+    SHARED
+    ${EXTERN_DIR}/includes/beatsaber-hook/shared/inline-hook/And64InlineHook.cpp
+    src/main.cpp
+)
+
+target_compile_options(${COMPILE_ID} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${MOD_CXX_FLAGS}>)
+target_include_directories(${COMPILE_ID} PRIVATE src PUBLIC ${SHARED_DIR})
+target_link_libraries(${COMPILE_ID} PRIVATE -llog)
+
+include(extern.cmake)
+
+# Preserve unstripped symbols in build/debug/ for addr2line/ndk-stack, then strip the deployed .so
+add_custom_command(TARGET ${COMPILE_ID} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory debug
+    COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:${COMPILE_ID}>" "debug/$<TARGET_FILE_NAME:${COMPILE_ID}>"
+    COMMAND ${CMAKE_STRIP} -g -S -d --strip-all "$<TARGET_FILE:${COMPILE_ID}>" -o "stripped_$<TARGET_FILE_NAME:${COMPILE_ID}>"
+    COMMAND ${CMAKE_COMMAND} -E rename "stripped_$<TARGET_FILE_NAME:${COMPILE_ID}>" "$<TARGET_FILE:${COMPILE_ID}>"
+    COMMENT "Saved debug symbols to build/debug/ and stripped $<TARGET_FILE_NAME:${COMPILE_ID}>"
+)
+```
+
+<Aside type="danger" title="Why -flto MUST Stay Disabled on Scotland2">
+Do **not** enable `-flto` or `CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE` when building Quest mods for Scotland2. Thin/Full LTO across `bs-cordl`, `custom-types`, and `beatsaber-hook` inline hook trampolines frequently strips or mis-relocates weak/exported symbols (`setup`, `late_load`, custom-type reflection tables) and breaks runtime hook patching or exception tables in subtle, release-only crashes. Always set `CMAKE_INTERPROCEDURAL_OPTIMIZATION FALSE`.
+</Aside>
+
+<Aside type="tip" title="Why CORDL_RUNTIME_FIELD_NULL_CHECKS Is Worth It">
+Defining `CORDL_RUNTIME_FIELD_NULL_CHECKS` causes `bs-cordl` field getters/setters to validate that the target object pointer is non-null before reading raw IL2CPP offsets, throwing a catchable `cordl_internals::NullException` instead of immediately crashing the process with `SIGSEGV`. See [Quest IL2CPP Stability & Crash Prevention](/BeatSaber-Modding-Docs/core/quest-il2cpp-safety/).
+</Aside>
+
+## 4. Entry Point (`setup`, `late_load`) & Paper2 Logger
+
+With `-fvisibility=hidden`, your two Scotland2 entry points **must** be explicitly exported with `extern "C" __attribute__((visibility("default")))`.
+
+```cpp
+#include <exception>
+#include <string>
+
+#include "bsml/shared/BSML.hpp"
+#include "bsml/shared/BSML/MainThreadScheduler.hpp"
+#include "custom-types/shared/register.hpp"
+#include "paper2_scotland2/shared/logger.hpp"
+#include "scotland2/shared/modloader.h"
+
+namespace {
+
+constexpr auto Logger = Paper::ConstLoggerContext("MyQuestMod");
+modloader::ModInfo gModInfo{MOD_ID, VERSION, 0};
+
+std::string getConfigPath() {
+    auto appId = modloader::get_application_id();
+    if (appId.empty()) {
+        appId = "com.beatgames.beatsaber";
+    }
+    return "/sdcard/ModData/" + appId + "/Configs/MyQuestMod.json";
+}
+
+}  // namespace
+
+// Step 1: Called by Scotland2 to register mod metadata. Do NOT touch IL2CPP here!
+extern "C" __attribute__((visibility("default"))) void setup(CModInfo* info) {
+    try {
+        *info = gModInfo.to_c();
+        Paper::Logger::RegisterFileContextId(Logger.tag);
+        Logger.info("MyQuestMod v{} setup complete (config: {})", VERSION, getConfigPath());
+    } catch (const std::exception& e) {
+        Logger.error("setup exception: {}", e.what());
+    } catch (...) {
+        Logger.error("setup unknown exception");
+    }
+}
+
+// Step 2: Called after libil2cpp.so is initialized.
+extern "C" __attribute__((visibility("default"))) void late_load() {
+    try {
+        Logger.info("MyQuestMod v{} late_load starting", VERSION);
+
+        il2cpp_functions::Init();
+        custom_types::Register::AutoRegister();
+        BSML::Init();
+
+        // Install hooks here (via beatsaber-hook INSTALL_HOOK)
+        // Register BSML menus / settings here (NEVER call GetMainFlowCoordinator() here!)
+
+        // Reset cached Unity handles whenever the game soft-restarts
+        BSML::Events::onGameDidRestart += []() {
+            Logger.info("Game restarted; clearing cached Unity handles");
+        };
+
+        Logger.info("MyQuestMod v{} late_load complete", VERSION);
+    } catch (const std::exception& e) {
+        Logger.error("late_load exception: {}", e.what());
+    } catch (...) {
+        Logger.error("late_load unknown exception");
+    }
+}
+```
+
+<Aside type="caution" title="Keep CModInfo.id Identical to mod.json">
+`gModInfo.id` (from `MOD_ID`), `qpm.json`'s `info.id`, and `mod.template.json`'s `id` should match **character-for-character** (lowercase kebab-case, e.g., `"my-quest-mod"`). Mismatches can confuse Scotland2 dependency resolution and log file routing.
+</Aside>
+
+## 5. Build, Sideload & Inspect Logs
+
+<Steps>
+1. **Restore dependencies with QPM**:
+   ```bash
+   qpm restore
+   ```
+2. **Configure CMake with Android NDK 27**:
+   ```bash
+   cmake -G Ninja -B build \
+     -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+     -DANDROID_ABI=arm64-v8a \
+     -DANDROID_PLATFORM=29 \
+     -DANDROID_STL=c++_static
+   ```
+3. **Compile**:
+   ```bash
+   cmake --build build --parallel
+   ```
+4. **Package `.qmod` or fast-deploy `.so` via ADB**:
+   - Full release package: `qpm qmod build`
+   - Rapid dev iteration (overwriting an already-installed late mod):
+     ```bash
+     adb push build/libmy-quest-mod.so \
+       /sdcard/ModData/com.beatgames.beatsaber/Modloader/late_mods/libmy-quest-mod.so
+     adb shell am force-stop com.beatgames.beatsaber
+     adb shell monkey -p com.beatgames.beatsaber -c android.intent.category.LAUNCHER 1
+     ```
+5. **Stream Paper2 logs**:
+   ```bash
+   adb logcat -s "QuestHook[MyQuestMod|1.0.0]:*" "Paper:*" "AndroidRuntime:E" "DEBUG:*"
+   ```
+</Steps>
+
+## Next Steps
+
+- **Mandatory reading before shipping:** [Quest IL2CPP Stability & Crash Prevention](/BeatSaber-Modding-Docs/core/quest-il2cpp-safety/).
+- Learn safe ARM64 hooking in [Hooking & Patching (Harmony vs Scotland2)](/BeatSaber-Modding-Docs/core/hooking-patching/).
+- Decode native tombstones with your `build/debug/` symbols in [Quest Logcat, Tombstones & addr2line](/BeatSaber-Modding-Docs/testing/quest-debugging/).

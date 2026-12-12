@@ -1,0 +1,117 @@
+---
+title: "LevelCollectionNavigationController"
+description: "Verified 1.40.8 API reference for LevelCollectionNavigationController (Main.dll) and Quest bs-cordl (GlobalNamespace/LevelCollectionNavigationController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>LevelCollectionNavigationController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.NavigationController</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/LevelCollectionNavigationController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::LevelCollectionNavigationController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Manages `LevelCollectionViewController` and `StandardLevelDetailViewController`.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didChangeDifficultyBeatmapEvent` | `Action<LevelCollectionNavigationController>` |  |
+| `didChangeLevelDetailContentEvent` | `Action<LevelCollectionNavigationController, ContentType>` |  |
+| `didPressActionButtonEvent` | `Action<LevelCollectionNavigationController>` |  |
+| `didPressOpenPackButtonEvent` | `Action<LevelCollectionNavigationController, BeatmapLevelPack>` |  |
+| `didPressPracticeButtonEvent` | `Action<LevelCollectionNavigationController, BeatmapLevel>` |  |
+| `didSelectLevelPackEvent` | `Action<LevelCollectionNavigationController, BeatmapLevelPack>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `beatmapKey` | `BeatmapKey` | get |  |
+| `beatmapLevel` | `BeatmapLevel` | get |  |
+
+## Constructors
+
+```csharp
+public LevelCollectionNavigationController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void AnimateCanvasGroupAlpha(AlphaAnimationType animationType)` | `public` |  |
+| `void ClearSelected()` | `public` |  |
+| `void RefreshDetail()` | `public` |  |
+| `void SelectLevel(BeatmapLevel beatmapLevel)` | `public` |  |
+| `void SetData(BeatmapLevelPack beatmapLevelPack, bool showPackHeader, bool showPracticeButton, string actionButtonText, bool sortAlphabetically, GameObject noDataInfoPrefab, BeatmapDifficultyMask allowedBeatmapDifficultyMask, BeatmapCharacteristicSO[] notAllowedCharacteristics, bool isFiltered)` | `public` |  |
+| `void ShowLoading()` | `public` |  |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_actionButtonTextInDetailView` | `string` | `private` |
+| `_allowedBeatmapDifficultyMask` | `BeatmapDifficultyMask` | `private` |
+| `_beatmapLevelToBeSelectedAfterPresent` | `BeatmapLevel` | `private` |
+| `_floatTween` | `FloatTween` | `private` |
+| `_hideDetailViewController` | `bool` | `private` |
+| `_levelCollectionViewController` | `LevelCollectionViewController` | `private` |
+| `_levelDetailViewController` | `StandardLevelDetailViewController` | `private` |
+| `_levelPack` | `BeatmapLevelPack` | `private` |
+| `_levelPackDetailViewController` | `LevelPackDetailViewController` | `private` |
+| `_loading` | `bool` | `private` |
+| `_loadingControl` | `LoadingControl` | `private` |
+| `_notAllowedCharacteristics` | `BeatmapCharacteristicSO[]` | `private` |
+| `_showPracticeButtonInDetailView` | `bool` | `private` |
+| `_timeTweeningManager` | `TimeTweeningManager` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/LevelCollectionNavigationController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_LevelCollectionNavigationController_DidActivate, &::GlobalNamespace::LevelCollectionNavigationController::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_loadingControl` | `0xa0` |
+| `_levelCollectionViewController` | `0xa8` |
+| `_levelPackDetailViewController` | `0xb0` |
+| `_levelDetailViewController` | `0xb8` |
+| `_timeTweeningManager` | `0xc0` |
+| `didChangeLevelDetailContentEvent` | `0xc8` |
+| `didSelectLevelPackEvent` | `0xd0` |
+| `didPressActionButtonEvent` | `0xd8` |
+| `didPressOpenPackButtonEvent` | `0xe0` |
+| `didPressPracticeButtonEvent` | `0xe8` |
+| `didChangeDifficultyBeatmapEvent` | `0xf0` |
+| `_showPracticeButtonInDetailView` | `0xf8` |
+| `_actionButtonTextInDetailView` | `0x100` |
+| `_levelPack` | `0x108` |
+| `_allowedBeatmapDifficultyMask` | `0x110` |
+| `_beatmapLevelToBeSelectedAfterPresent` | `0x118` |
+| `_loading` | `0x120` |
+| `_hideDetailViewController` | `0x121` |
+| `_notAllowedCharacteristics` | `0x128` |
+| `_floatTween` | `0x130` |
+
+</details>
+

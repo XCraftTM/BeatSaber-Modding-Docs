@@ -1,0 +1,57 @@
+---
+title: "FloatingScreen"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.FloatingScreen.FloatingScreen (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.FloatingScreen.FloatingScreen</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.Screen</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+World-space curved/flat floating UI screen (`CreateFloatingScreen`, `SetRootViewController`, `ShowHandle`).
+</Aside>
+
+<Aside type="tip" title="Quest Equivalent">
+Quest-BSML: `BSML::FloatingScreen::CreateFloatingScreen(...)` (`#include "bsml/shared/BSML/FloatingScreen/FloatingScreen.hpp"`).
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `HandleGrabbed` | `EventHandler<FloatingScreenHandleEventArgs>` |  |
+| `HandleReleased` | `EventHandler<FloatingScreenHandleEventArgs>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `Handle` | `GameObject` | get / set |  |
+| `HandleSide` | `Side` | get / set |  |
+| `HighlightHandle` | `bool` | get / set |  |
+| `ScreenPosition` | `Vector3` | get / set |  |
+| `ScreenRotation` | `Quaternion` | get / set |  |
+| `ScreenSize` | `Vector2` | get / set |  |
+| `ShowHandle` | `bool` | get / set |  |
+
+## Constructors
+
+```csharp
+public FloatingScreen();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `FloatingScreen CreateFloatingScreen(Vector2 screenSize, bool createHandle, Vector3 position, Quaternion rotation)` | `public static` |  |
+| `FloatingScreen CreateFloatingScreen(Vector2 screenSize, bool createHandle, Vector3 position, Quaternion rotation, float curvatureRadius = default, bool hasBackground = default)` | `public static` |  |
+| `void UpdateHandle()` | `public` |  |
+

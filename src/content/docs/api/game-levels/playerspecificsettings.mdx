@@ -1,0 +1,125 @@
+---
+title: "PlayerSpecificSettings"
+description: "Verified 1.40.8 API reference for PlayerSpecificSettings (DataModels.dll) and Quest bs-cordl (GlobalNamespace/PlayerSpecificSettings.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>PlayerSpecificSettings</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/PlayerSpecificSettings.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::PlayerSpecificSettings</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Per-player preferences (`leftHanded`, `playerHeight`, `automaticPlayerHeight`, `sfxVolume`, `reduceDebris`, `noTextsAndHuds`, `advancedHud`, `noteJumpDurationTypeSettings`).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `adaptiveSfx` | `bool` | get |  |
+| `advancedHud` | `bool` | get |  |
+| `arcVisibility` | `ArcVisibilityType` | get |  |
+| `arcsHapticFeedback` | `bool` | get |  |
+| `autoRestart` | `bool` | get |  |
+| `automaticPlayerHeight` | `bool` | get |  |
+| `environmentEffectsFilterDefaultPreset` | `EnvironmentEffectsFilterPreset` | get |  |
+| `environmentEffectsFilterExpertPlusPreset` | `EnvironmentEffectsFilterPreset` | get |  |
+| `headsetHapticIntensity` | `float` | get |  |
+| `hideNoteSpawnEffect` | `bool` | get |  |
+| `leftHanded` | `bool` | get |  |
+| `noFailEffects` | `bool` | get |  |
+| `noTextsAndHuds` | `bool` | get |  |
+| `noteJumpDurationTypeSettings` | `NoteJumpDurationTypeSettings` | get |  |
+| `noteJumpFixedDuration` | `float` | get |  |
+| `noteJumpStartBeatOffset` | `float` | get |  |
+| `playerHeight` | `float` | get |  |
+| `reduceDebris` | `bool` | get |  |
+| `saberTrailIntensity` | `float` | get |  |
+| `sfxVolume` | `float` | get |  |
+
+## Constructors
+
+```csharp
+public PlayerSpecificSettings();
+public PlayerSpecificSettings(bool leftHanded, float playerHeight, bool automaticPlayerHeight, float sfxVolume, bool reduceDebris, bool noTextsAndHuds, bool noFailEffects, bool advancedHud, bool autoRestart, float saberTrailIntensity, NoteJumpDurationTypeSettings noteJumpDurationTypeSettings, float noteJumpFixedDuration, float noteJumpStartBeatOffset, bool hideNoteSpawnEffect, bool adaptiveSfx, bool arcsHapticFeedback, ArcVisibilityType arcsVisible, EnvironmentEffectsFilterPreset environmentEffectsFilterDefaultPreset, EnvironmentEffectsFilterPreset environmentEffectsFilterExpertPlusPreset, float headsetHapticIntensity);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `bool AreValuesEqual(PlayerSpecificSettings other)` | `public` |  |
+| `PlayerSpecificSettings CopyWith(bool? leftHanded = default, float? playerHeight = default, bool? automaticPlayerHeight = default, float? sfxVolume = default, bool? reduceDebris = default, bool? noTextsAndHuds = default, bool? noFailEffects = default, bool? advancedHud = default, bool? autoRestart = default, float? saberTrailIntensity = default, NoteJumpDurationTypeSettings? noteJumpDurationTypeSettings = default, float? noteJumpFixedDuration = default, float? noteJumpStartBeatOffset = default, bool? hideNoteSpawnEffect = default, bool? adaptiveSfx = default, bool? arcsHapticFeedback = default, ArcVisibilityType? arcsVisible = default, EnvironmentEffectsFilterPreset? environmentEffectsFilterDefaultPreset = default, EnvironmentEffectsFilterPreset? environmentEffectsFilterExpertPlusPreset = default, float? headsetHapticIntensity = default)` | `public` |  |
+| `EnvironmentEffectsFilterPreset GetEnvironmentEffectsFilterPreset(BeatmapDifficulty difficulty)` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_adaptiveSfx` | `bool` | `private` |
+| `_advancedHud` | `bool` | `private` |
+| `_arcsHapticFeedback` | `bool` | `private` |
+| `_arcsVisible` | `ArcVisibilityType` | `private` |
+| `_autoRestart` | `bool` | `private` |
+| `_automaticPlayerHeight` | `bool` | `private` |
+| `_environmentEffectsFilterDefaultPreset` | `EnvironmentEffectsFilterPreset` | `private` |
+| `_environmentEffectsFilterExpertPlusPreset` | `EnvironmentEffectsFilterPreset` | `private` |
+| `_headsetHapticIntensity` | `float` | `private` |
+| `_hideNoteSpawnEffect` | `bool` | `private` |
+| `_leftHanded` | `bool` | `private` |
+| `_noFailEffects` | `bool` | `private` |
+| `_noTextsAndHuds` | `bool` | `private` |
+| `_noteJumpDurationTypeSettings` | `NoteJumpDurationTypeSettings` | `private` |
+| `_noteJumpFixedDuration` | `float` | `private` |
+| `_noteJumpStartBeatOffset` | `float` | `private` |
+| `_playerHeight` | `float` | `private` |
+| `_reduceDebris` | `bool` | `private` |
+| `_saberTrailIntensity` | `float` | `private` |
+| `_sfxVolume` | `float` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/PlayerSpecificSettings.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_PlayerSpecificSettings_AreValuesEqual, &::GlobalNamespace::PlayerSpecificSettings::AreValuesEqual, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_leftHanded` | `0x10` |
+| `_playerHeight` | `0x14` |
+| `_automaticPlayerHeight` | `0x18` |
+| `_sfxVolume` | `0x1c` |
+| `_reduceDebris` | `0x20` |
+| `_noTextsAndHuds` | `0x21` |
+| `_noFailEffects` | `0x22` |
+| `_advancedHud` | `0x23` |
+| `_autoRestart` | `0x24` |
+| `_saberTrailIntensity` | `0x28` |
+| `_noteJumpDurationTypeSettings` | `0x2c` |
+| `_noteJumpFixedDuration` | `0x30` |
+| `_noteJumpStartBeatOffset` | `0x34` |
+| `_hideNoteSpawnEffect` | `0x38` |
+| `_adaptiveSfx` | `0x39` |
+| `_arcsHapticFeedback` | `0x3a` |
+| `_arcsVisible` | `0x3c` |
+| `_environmentEffectsFilterDefaultPreset` | `0x40` |
+| `_environmentEffectsFilterExpertPlusPreset` | `0x44` |
+| `_headsetHapticIntensity` | `0x48` |
+
+</details>
+

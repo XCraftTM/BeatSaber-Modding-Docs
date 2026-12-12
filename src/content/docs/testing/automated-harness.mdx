@@ -1,0 +1,396 @@
+---
+title: Automated Quest Dev Harness & Virtual Cameras
+description: Test Beat Saber PC & Quest mods autonomously without wearing the headset — atomic file-based command harnesses, offscreen UnityEngine.Camera VR/UI snapshots, and headless bot stress-testing.
+---
+
+import { Aside, Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Autonomous QA</span>
+
+Putting on a VR headset, picking up controllers, navigating three menus, testing one button, taking the headset off, fixing a 2px layout clip, and rebuilding takes **minutes per iteration**—and makes systematic regression testing almost impossible.
+
+By adding a lightweight **file-based dev harness**, **programmatic virtual cameras**, and **headless bot clients**, you can drive Beat Saber end-to-end from your terminal, capture crisp 1280x720 screenshots of every menu panel, avatar, and spectator camera angle, and assert state invariants automatically after every compile.
+
+```mermaid
+flowchart LR
+    Host["Host Test Script (bash / CI)"] -->|"1. Write cmd.json.tmp -> atomic mv cmd.json"| FS["Device ModData / Local FS"]
+    FS -->|"2. Main-thread poll (~200 ms)"| Mod["Mod Dev Harness"]
+    Mod -->|"3. Trigger UI / Gameplay / Virtual Camera"| Unity["Beat Saber Scene & Offscreen RT"]
+    Unity -->|"4. Encode PNG + atomic state.json"| FS
+    FS -->|"5. adb pull PNGs & assert state.json"| Host
+```
+
+---
+
+## File-Based Command Harness (`cmd.json` + `state.json`)
+
+An HTTP server embedded inside a mod adds socket/port headaches and Android firewall friction. A **file-based command harness** inside `/sdcard/ModData/com.beatgames.beatsaber/Mods/YourMod/` (Quest) or `<BeatSaberDir>/UserData/YourMod/` (PC) works identically over USB ADB, Wireless ADB, and local PC filesystems with zero extra networking dependencies.
+
+### The Atomic Write-Then-Rename Rule
+
+<Aside type="caution" title="Never Write Directly to cmd.json!">
+If your host script writes directly to `cmd.json` while Beat Saber's main-thread loop polls the file every 200 ms, the mod will intermittently read a **truncated, half-written JSON file** and fail to parse. Always write to `cmd.json.tmp` first and atomically `mv` (`rename`) it to `cmd.json`—and do the exact same in reverse when the mod writes `state.json`!
+</Aside>
+
+### Host Driver Script (`test_harness.sh`)
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+SERIAL="${QUEST_SERIAL:-192.168.1.50:5555}"
+BASE_DIR="/sdcard/ModData/com.beatgames.beatsaber/Mods/MyMod/Harness"
+CMD_PATH="$BASE_DIR/cmd.json"
+STATE_PATH="$BASE_DIR/state.json"
+SHOT_DIR="$BASE_DIR/Shots"
+
+send_cmd() {
+    local json_payload="$1"
+    adb -s "$SERIAL" shell "mkdir -p '$BASE_DIR' && rm -f '$STATE_PATH'"
+
+    # Push or write to .tmp, then atomic rename on the same filesystem
+    printf '%s\n' "$json_payload" > /tmp/bs_cmd.json.tmp
+    adb -s "$SERIAL" push /tmp/bs_cmd.json.tmp "${CMD_PATH}.tmp" >/dev/null
+    adb -s "$SERIAL" shell "mv '${CMD_PATH}.tmp' '$CMD_PATH'"
+
+    # Wait up to 6 seconds for atomic state.json result
+    for _ in $(seq 1 30); do
+        if adb -s "$SERIAL" shell "[ -f '$STATE_PATH' ]" 2>/dev/null; then
+            adb -s "$SERIAL" shell "cat '$STATE_PATH'"
+            return 0
+        fi
+        sleep 0.2
+    done
+
+    echo "TIMEOUT waiting for state.json" >&2
+    return 1
+}
+
+# Example scripted QA flow:
+send_cmd '{"cmd":"open_hub"}'
+send_cmd '{"cmd":"create_room","name":"QA-Room"}'
+send_cmd '{"cmd":"snap","view":"wide","file":"01_lobby_wide.png"}'
+send_cmd '{"cmd":"select_first_song"}'
+send_cmd '{"cmd":"snap","view":"center","file":"02_song_selected.png"}'
+send_cmd '{"cmd":"state"}'
+
+# Pull all captured screenshots back to the host for visual inspection
+mkdir -p ./qa_shots
+adb -s "$SERIAL" pull "$SHOT_DIR/." ./qa_shots/
+```
+
+### In-Mod Main-Thread Poller (PC & Quest)
+
+Always gate the harness behind a compile flag (`#ifdef ENABLE_DEV_HARNESS` / `#if DEBUG`) or an explicit opt-in config toggle disabled by default in release builds!
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+#if DEBUG
+using System;
+using System.IO;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using Zenject;
+
+internal sealed class DevHarnessPoller : ITickable
+{
+    private const float PollIntervalSec = 0.2f;
+    private readonly string _cmdPath;
+    private readonly string _statePath;
+    private float _nextPoll;
+
+    public DevHarnessPoller(string harnessDir)
+    {
+        Directory.CreateDirectory(harnessDir);
+        _cmdPath = Path.Combine(harnessDir, "cmd.json");
+        _statePath = Path.Combine(harnessDir, "state.json");
+    }
+
+    public void Tick()
+    {
+        if (Time.unscaledTime < _nextPoll) return;
+        _nextPoll = Time.unscaledTime + PollIntervalSec;
+
+        if (!File.Exists(_cmdPath)) return;
+
+        string raw;
+        try
+        {
+            raw = File.ReadAllText(_cmdPath);
+            File.Delete(_cmdPath); // Claim immediately so a command never runs twice
+        }
+        catch { return; }
+
+        JObject response = ExecuteOnMainThread(JObject.Parse(raw));
+        string tmp = _statePath + ".tmp";
+        File.WriteAllText(tmp, response.ToString());
+        if (File.Exists(_statePath)) File.Delete(_statePath);
+        File.Move(tmp, _statePath);
+    }
+
+    private JObject ExecuteOnMainThread(JObject req)
+    {
+        string cmd = req.Value<string>("cmd") ?? "";
+        return cmd switch
+        {
+            "state" => BuildStateSnapshot(),
+            "snap" => CaptureVirtualCamera(req.Value<string>("view") ?? "center", req.Value<string>("file") ?? "shot.png"),
+            _ => new JObject { ["ok"] = false, ["error"] = $"Unknown cmd: {cmd}" }
+        };
+    }
+
+    private JObject BuildStateSnapshot() => new() { ["ok"] = true, ["scene"] = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name };
+    private JObject CaptureVirtualCamera(string view, string file) => new() { ["ok"] = true, ["file"] = file };
+}
+#endif
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+Poll cleanly from your main-thread `Update` hook, remove `cmd.json` immediately on read, and write `state.json.tmp` followed by `std::filesystem::rename`:
+
+```cpp
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+namespace mymod::harness {
+
+constexpr char const* kCmdPath = "/sdcard/ModData/com.beatgames.beatsaber/Mods/MyMod/Harness/cmd.json";
+constexpr char const* kStatePath = "/sdcard/ModData/com.beatgames.beatsaber/Mods/MyMod/Harness/state.json";
+
+void pollMainThread() noexcept {
+    static int64_t nextPollMs = 0;
+    auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                     std::chrono::steady_clock::now().time_since_epoch())
+                     .count();
+    if (nowMs < nextPollMs) return;
+    nextPollMs = nowMs + 200;
+
+    std::error_code ec;
+    if (!std::filesystem::exists(kCmdPath, ec)) return;
+
+    std::ifstream in(kCmdPath);
+    std::string payload((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    std::filesystem::remove(kCmdPath, ec);  // Claim immediately
+
+    std::string resultJson = executeCommand(payload);
+
+    std::string tmpPath = std::string(kStatePath) + ".tmp";
+    {
+        std::ofstream out(tmpPath, std::ios::trunc);
+        out << resultJson << "\n";
+    }
+    std::filesystem::rename(tmpPath, kStatePath, ec);
+}
+
+}  // namespace mymod::harness
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Programmatic Virtual Camera Screenshots (Quest & PC)
+
+Standard Android `adb shell screencap` is unreliable for VR apps: OpenXR renders stereo eye buffers, so `screencap` frequently captures a black screen, a warped single-eye crop, or whatever random angle the headset happens to face on your desk!
+
+Instead, spawn a temporary **mono** `UnityEngine::Camera` on the Unity main thread, point it at exact world coordinates, render one frame into an offscreen `RenderTexture`, read back via `Texture2D::ReadPixels`, encode to PNG, and immediately destroy all temporary Unity objects.
+
+### Useful Beat Saber World-Space Camera Presets
+
+Beat Saber's curved menu arc sits roughly `2.5–3.5 m` in front of the origin (`z = +3.0`) at eye height (`y = 1.50–1.65 m`):
+
+| Preset View | Camera Position `(x, y, z)` | LookAt Target `(x, y, z)` | Vertical FOV | Best Used For |
+| --- | --- | --- | --- | --- |
+| `center` | `(0.0, 1.55, 0.0)` | `(0.0, 1.45, 3.0)` | `68°` | Center `MainScreen` (`FlowCoordinator` main view, song details). |
+| `left` | `(0.0, 1.55, 0.0)` | `(-2.6, 1.45, 2.2)` | `68°` | `LeftScreen` (`GameplaySetupViewController`, custom mod settings). |
+| `right` | `(0.0, 1.55, 0.0)` | `(2.6, 1.45, 2.2)` | `68°` | `RightScreen` (player roster, chat, download queue). |
+| `wide` | `(0.0, 1.60, -1.1)` | `(0.0, 1.45, 3.0)` | `96°` | Full three-screen arc + lobby avatars in one frame! |
+| `gameplay` | `(0.0, 1.70, 0.0)` | `(0.0, 1.60, 5.0)` | `82°` | Down-the-highway gameplay view, HUD alignment, notes, sabers. |
+| `avatar_front` | `(0.0, 1.55, 2.6)` | `(0.0, 1.35, 0.0)` | `65°` | Inspecting avatar meshes, cosmetics, and saber hand attachment. |
+| `visor` | `Camera.main` pose | `Camera.main` rotation | `Camera.main` FOV | Exact player POV (useful when verifying spectator rig offsets). |
+
+### Complete Offscreen Snapshot Implementation
+
+<Tabs syncKey="platform">
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "UnityEngine/Camera.hpp"
+#include "UnityEngine/CameraClearFlags.hpp"
+#include "UnityEngine/Color.hpp"
+#include "UnityEngine/GameObject.hpp"
+#include "UnityEngine/ImageConversion.hpp"
+#include "UnityEngine/Object.hpp"
+#include "UnityEngine/Rect.hpp"
+#include "UnityEngine/RenderTexture.hpp"
+#include "UnityEngine/StereoTargetEyeMask.hpp"
+#include "UnityEngine/Texture2D.hpp"
+#include "UnityEngine/TextureFormat.hpp"
+#include "UnityEngine/Transform.hpp"
+#include "UnityEngine/Vector3.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+std::string captureVirtualSnapshot(
+    UnityEngine::Vector3 pos,
+    UnityEngine::Vector3 target,
+    float fov,
+    std::string const& outPngPath) {
+
+    constexpr int kW = 1280;
+    constexpr int kH = 720;
+
+    auto* camGo = UnityEngine::GameObject::New_ctor("DevHarnessVirtualCam");
+    auto* cam = camGo->AddComponent<UnityEngine::Camera*>();
+
+    // CRITICAL: Disable XR stereo projection so Unity renders a crisp mono frame
+    cam->set_stereoTargetEye(UnityEngine::StereoTargetEyeMask::None);
+    cam->set_fieldOfView(fov);
+    cam->set_aspect(static_cast<float>(kW) / static_cast<float>(kH));
+    cam->set_nearClipPlane(0.05f);
+    cam->set_farClipPlane(200.0f);
+
+    if (auto mainCam = UnityEngine::Camera::get_main()) {
+        // Ensure UI layer (1 << 5) and Default layer (1 << 0) are always visible
+        cam->set_cullingMask(mainCam->get_cullingMask() | (1 << 5) | 1);
+        cam->set_clearFlags(mainCam->get_clearFlags());
+        cam->set_backgroundColor(mainCam->get_backgroundColor());
+    } else {
+        cam->set_cullingMask(-1);
+        cam->set_clearFlags(UnityEngine::CameraClearFlags::SolidColor);
+        cam->set_backgroundColor(UnityEngine::Color(0.02f, 0.03f, 0.07f, 1.0f));
+    }
+
+    auto tr = camGo->get_transform();
+    tr->set_position(pos);
+    tr->LookAt(target);
+
+    auto* rt = UnityEngine::RenderTexture::New_ctor(kW, kH, 24);
+    auto prevActive = UnityEngine::RenderTexture::get_active();
+
+    cam->set_targetTexture(rt);
+    cam->Render();
+
+    UnityEngine::RenderTexture::set_active(rt);
+    auto* tex = UnityEngine::Texture2D::New_ctor(kW, kH, UnityEngine::TextureFormat::RGB24, false);
+    tex->ReadPixels(UnityEngine::Rect(0.0f, 0.0f, static_cast<float>(kW), static_cast<float>(kH)), 0, 0);
+    tex->Apply();
+
+    // Always restore active RenderTexture before destroying temporary resources!
+    UnityEngine::RenderTexture::set_active(prevActive ? prevActive.ptr() : nullptr);
+    cam->set_targetTexture(nullptr);
+
+    auto pngBytes = UnityEngine::ImageConversion::EncodeToPNG(tex);
+    if (pngBytes && pngBytes.size() > 0) {
+        std::filesystem::create_directories(std::filesystem::path(outPngPath).parent_path());
+        std::ofstream out(outPngPath, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<char const*>(pngBytes.begin()),
+                  static_cast<std::streamsize>(pngBytes.size()));
+    }
+
+    // Prevent GPU VRAM leaks across repeated snapshots
+    UnityEngine::Object::Destroy(tex);
+    UnityEngine::Object::Destroy(rt);
+    UnityEngine::Object::Destroy(camGo);
+    return outPngPath;
+}
+```
+
+</TabItem>
+<TabItem label="PC (C#)">
+
+```csharp
+using System.IO;
+using UnityEngine;
+
+public static class VirtualCameraSnapshot
+{
+    public static void Capture(Vector3 pos, Vector3 target, float fov, string outPngPath, int width = 1280, int height = 720)
+    {
+        var camGo = new GameObject("DevHarnessVirtualCam");
+        var cam = camGo.AddComponent<Camera>();
+        cam.stereoTargetEye = StereoTargetEyeMask.None;
+        cam.fieldOfView = fov;
+        cam.aspect = (float)width / height;
+        cam.nearClipPlane = 0.05f;
+        cam.farClipPlane = 200f;
+
+        Camera? mainCam = Camera.main;
+        if (mainCam != null)
+        {
+            cam.cullingMask = mainCam.cullingMask | (1 << 5) | 1;
+            cam.clearFlags = mainCam.clearFlags;
+            cam.backgroundColor = mainCam.backgroundColor;
+        }
+
+        camGo.transform.position = pos;
+        camGo.transform.LookAt(target);
+
+        var rt = new RenderTexture(width, height, 24);
+        RenderTexture? prevActive = RenderTexture.active;
+        Texture2D? tex = null;
+        try
+        {
+            cam.targetTexture = rt;
+            cam.Render();
+
+            RenderTexture.active = rt;
+            tex = new Texture2D(width, height, TextureFormat.RGB24, mipChain: false);
+            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            tex.Apply();
+
+            byte[] png = ImageConversion.EncodeToPNG(tex);
+            Directory.CreateDirectory(Path.GetDirectoryName(outPngPath)!);
+            File.WriteAllBytes(outPngPath, png);
+        }
+        finally
+        {
+            RenderTexture.active = prevActive;
+            cam.targetTexture = null;
+            if (tex != null) Object.Destroy(tex);
+            Object.Destroy(rt);
+            Object.Destroy(camGo);
+        }
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+<Aside type="tip" title="PC Flat-Screen Testing Bonus (`fpfc`)">
+On PC, launching Beat Saber with the `fpfc` command-line argument (First-Person Flying Controller, enabled via BSIPA / SiraUtil or `FPFCEscape`) lets you test UI and gameplay on a normal monitor without plugging in a PCVR headset at all! Pair `fpfc` with the exact same virtual camera snapshots to run visual checks on both PC and Quest.
+</Aside>
+
+---
+
+## Headless Bot & Fake-Client Stress Testing
+
+If your mod involves networking, multiplayer rooms, voice chat, or complex UI state machines, split your protocol and session state machine into a **Unity-free library** (`.NET` class library on PC, host-buildable C++20 static library on Quest) so you can run **headless fake clients** right from the CLI:
+
+### High-Value Automated Scenarios to Script
+
+<Steps>
+1. **Multi-player room soak test**: Spawn 4–12 headless fake clients joining the same lobby as a real Quest or PC client; verify every player appears cleanly in the roster and avatar ring with zero layout overflow.
+2. **Rapid song switching stress**: Have a fake host cycle through 20 custom map hashes at 0.5-second intervals. Assert via `state.json` that cover previews stay responsive, zero stale cover overwrites occur, and zero `.zip` downloads trigger until commit.
+3. **Rapid ready/unready & mid-level quit churn**: Toggle ready states rapidly, launch a level, have fake players send live score/pose packets, trigger `quit_level` mid-song on the Quest harness, and verify clean return to the lobby without stuck overlays or leaked `AudioSource` / `FloatingScreen` instances.
+4. **Voice / packet burst resilience**: Send synthetic Opus voice frames or bursty replay snapshots from multiple bots while capturing gameplay virtual camera screenshots and checking logcat for `ERR` / `SIGSEGV` / memory growth.
+</Steps>
+
+Combining **automated fake clients + atomic `cmd.json` harness + virtual camera PNG diffs + logcat error scanning** lets you verify a full PC + Quest crossplay release in under 3 minutes without touching a controller.
+
+## Related Guides
+
+- [Cross-Platform Architecture](/BeatSaber-Modding-Docs/getting-started/cross-platform/)
+- [Quest Logcat, Tombstones & addr2line](/BeatSaber-Modding-Docs/testing/quest-debugging/)
+- [Vanilla Multiplayer Avatars & VR Camera Rigs](/BeatSaber-Modding-Docs/gameplay/avatars-and-vr-rig/)

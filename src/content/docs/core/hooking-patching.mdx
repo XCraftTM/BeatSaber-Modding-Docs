@@ -1,0 +1,261 @@
+---
+title: Hooking & Patching (Harmony vs Scotland2)
+description: Side-by-side Beat Saber 1.40.8 hooking guide covering SiraUtil IAffinity, raw Harmony, IPA FieldAccessor on PC, and beatsaber-hook MAKE_HOOK_MATCH on Meta Quest.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC HarmonyX / Affinity</span> <span class="badge-quest">Quest beatsaber-hook</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Runtime method patching lets your mod intercept Beat Saber methods when no public C# event or Zenject hook exists. On **PC**, patches rewrite managed IL through **HarmonyX** (ideally managed by **SiraUtil Affinity**). On **Quest**, **`beatsaber-hook`** patches compiled ARM64 machine code directly inside `libil2cpp.so` via inline trampolines (`And64InlineHook`).
+
+## Side-by-Side Example: Intercepting `PauseController.Pause`
+
+Suppose you want to intercept [`PauseController.Pause()`](/BeatSaber-Modding-Docs/api/game-gameplay/pausecontroller/) during a custom mode while leaving vanilla gameplay 100% untouched.
+
+<Tabs syncKey="platform">
+  <TabItem label="PC (C# — SiraUtil IAffinity)">
+```csharp
+#nullable enable
+using IPA.Utilities;
+using SiraUtil.Affinity;
+using SiraUtil.Logging;
+
+namespace MyMod.Patches
+{
+    // Bind in Zenject via: Container.BindInterfacesAndSelfTo<PauseBehaviorPatch>().AsSingle();
+    internal sealed class PauseBehaviorPatch : IAffinity
+    {
+        private readonly SiraLog _log;
+        private readonly MyModeState _modeState;
+
+        public PauseBehaviorPatch(SiraLog log, MyModeState modeState)
+        {
+            _log = log;
+            _modeState = modeState;
+        }
+
+        // Prefix: return `true` to run the original method, or `false` to skip it.
+        [AffinityPrefix]
+        [AffinityPatch(typeof(PauseController), nameof(PauseController.Pause))]
+        private bool BeforePause(PauseController __instance)
+        {
+            if (!_modeState.BlockPause)
+            {
+                return true; // 100% pass-through outside our feature
+            }
+
+            var currentState = FieldAccessor<PauseController, PauseController.PauseState>
+                .Get(__instance, "_paused");
+
+            _log.Info($"Blocked pause while state={currentState}.");
+            return false;
+        }
+
+        // Postfix: always runs after the original method completes (unless skipped).
+        [AffinityPostfix]
+        [AffinityPatch(typeof(PauseMenuManager), "Start")]
+        private void AfterPauseMenuStart(PauseMenuManager __instance)
+        {
+            if (!_modeState.HideRestartButton) return;
+
+            var restartBtn = FieldAccessor<PauseMenuManager, UnityEngine.UI.Button>
+                .Get(__instance, "_restartButton");
+            if (restartBtn != null)
+            {
+                restartBtn.gameObject.SetActive(false);
+            }
+        }
+    }
+}
+```
+  </TabItem>
+  <TabItem label="Quest (C++ — beatsaber-hook)">
+```cpp
+#include <exception>
+
+#include "GlobalNamespace/PauseController.hpp"
+#include "GlobalNamespace/PauseMenuManager.hpp"
+#include "UnityEngine/GameObject.hpp"
+#include "UnityEngine/UI/Button.hpp"
+#include "beatsaber-hook/shared/utils/hooking.hpp"
+#include "paper2_scotland2/shared/logger.hpp"
+
+namespace {
+
+constexpr auto Logger = Paper::ConstLoggerContext("MyMod.Hooks");
+bool gHooksInstalled = false;
+bool gBlockPause = false;
+bool gHideRestartButton = false;
+
+// Hook signature: MAKE_HOOK_MATCH(HookName, &Class::Method, ReturnType, Class* self, Args...)
+MAKE_HOOK_MATCH(
+    PauseController_Pause,
+    &GlobalNamespace::PauseController::Pause,
+    void,
+    GlobalNamespace::PauseController* self) {
+    try {
+        if (gBlockPause) {
+            if (self) {
+                Logger.info("Blocked pause while state={}", static_cast<int>(self->_paused));
+            }
+            return;  // Skip original by NOT calling the trampoline
+        }
+    } catch (const std::exception& e) {
+        Logger.error("PauseController_Pause exception: {}", e.what());
+    } catch (...) {
+        Logger.error("PauseController_Pause unknown exception");
+    }
+
+    // Call original Beat Saber implementation
+    PauseController_Pause(self);
+}
+
+MAKE_HOOK_MATCH(
+    PauseMenuManager_Start,
+    &GlobalNamespace::PauseMenuManager::Start,
+    void,
+    GlobalNamespace::PauseMenuManager* self) {
+    // Run original first (postfix pattern)
+    PauseMenuManager_Start(self);
+
+    try {
+        if (!gHideRestartButton || !self) return;
+        if (self->_restartButton) {
+            self->_restartButton->get_gameObject()->SetActive(false);
+        }
+    } catch (const std::exception& e) {
+        Logger.error("PauseMenuManager_Start exception: {}", e.what());
+    } catch (...) {
+    }
+}
+
+}  // namespace
+
+void installGameplayHooks() noexcept {
+    if (gHooksInstalled) return;
+    try {
+        Paper::Logger::RegisterFileContextId(Logger.tag);
+        INSTALL_HOOK(Logger, PauseController_Pause);
+        INSTALL_HOOK(Logger, PauseMenuManager_Start);
+        gHooksInstalled = true;
+    } catch (const std::exception& e) {
+        Logger.error("Failed installing gameplay hooks: {}", e.what());
+    } catch (...) {
+    }
+}
+```
+  </TabItem>
+</Tabs>
+
+## PC Deep Dive: SiraUtil `IAffinity` vs Raw Harmony
+
+### Why Prefer SiraUtil `IAffinity`?
+Implementing [`IAffinity`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-affinity-iaffinity/) and binding the class via `Container.BindInterfacesTo<MyPatch>().AsSingle()` (or `BindInterfacesAndSelfTo`) solves Harmony's two biggest headaches:
+1. **Scoped lifetime**: A patch bound in `Location.StandardPlayer` is automatically applied when a solo level starts and **automatically unpatched** when the player returns to the menu.
+2. **Real instance state & DI**: Patch methods are **instance methods** (not `static`), so they cleanly inject `SiraLog`, config, and game services through their constructor.
+
+Core `SiraUtil.Affinity` attributes (verified against 1.40.8):
+- [`[AffinityPatch(Type declaringType, string methodName, AffinityMethodType methodType, AffinityArgumentType[] argumentVariations, Type[] argumentTypes)]`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-affinity-affinitypatchattribute/) — Declares the target method (stack multiple `[AffinityPatch]` attributes on one method to patch multiple targets).
+- [`[AffinityPrefix]`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-affinity-affinityprefixattribute/) — Runs before the original method. Returning `false` skips the original method.
+- [`[AffinityPostfix]`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-affinity-affinitypostfixattribute/) — Runs after the original method. Can inspect or rewrite `ref T __result`.
+- `[AffinityTranspiler]` / `[AffinityFinalizer]` — IL rewriting and exception suppression/wrapping.
+
+#### Disambiguating Overloads & Renaming Parameters in Affinity
+When a target method has overloads or `ref`/`out` parameters, pass `argumentTypes` (and optionally `argumentVariations`) to `[AffinityPatch]`:
+
+```csharp
+[AffinityPrefix]
+[AffinityPatch(
+    typeof(StandardLevelScenesTransitionSetupDataSO),
+    nameof(StandardLevelScenesTransitionSetupDataSO.Init),
+    AffinityMethodType.Normal,
+    argumentVariations: null,
+    argumentTypes: new[] { typeof(string), typeof(BeatmapKey).MakeByRefType(), typeof(BeatmapLevel) }
+)]
+private void BeforeInit(string gameMode, in BeatmapKey beatmapKey, BeatmapLevel beatmapLevel)
+{
+    // Runs only on the matching overload
+}
+```
+
+### When to Use Raw Harmony (`HarmonyLib.Harmony`)
+Use raw Harmony (`new Harmony("com.yourname.mymod")`) only when:
+- You are patching an **optional / soft-dependency mod** whose types are not referenced at compile time (resolved via `AccessTools.TypeByName(...)` and patched with `harmony.Patch(targetMethod, prefix: ...)`).
+- You need to patch a method that runs **before** Zenject initializes `AppInit`.
+
+Always unpatch raw Harmony instances cleanly in `[OnDisable]` / `[OnExit]` using `harmony.UnpatchSelf()`.
+
+### Zero-Overhead Private Field Access: `IPA.Utilities.FieldAccessor<T, TField>`
+Avoid `typeof(Foo).GetField("_bar", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(obj)` inside hot paths like `Update()` or note-cut callbacks — reflection allocates and boxes on every call.
+
+BSIPA provides **`IPA.Utilities.FieldAccessor<T, TField>`**, which compiles a cached dynamic IL accessor delegate on first use and runs at near-native field speed:
+
+```csharp
+using IPA.Utilities;
+
+// Read a private serialized field (zero reflection overhead after first lookup)
+PauseMenuManager menu = FieldAccessor<PauseController, PauseMenuManager>.Get(controller, "_pauseMenuManager");
+
+// Write a private field (even works on readonly/private backing fields)
+FieldAccessor<PauseController, float>.Set(controller, "_pauseChangedStateTime", UnityEngine.Time.realtimeSinceStartup);
+
+// You can also cache the accessor delegate explicitly for maximum clarity:
+private static readonly FieldAccessor<PauseController, PauseController.PauseState>.Accessor PausedAccessor =
+    FieldAccessor<PauseController, PauseController.PauseState>.GetAccessor("_paused");
+
+var state = PausedAccessor(ref controller);
+```
+
+<Aside type="tip" title="Verified Field Names in Our API Reference">
+Every game type page in our [1.40.8 API Reference](/BeatSaber-Modding-Docs/api/) includes a **Serialized / Internal Fields (Hook & FieldAccessor Targets)** table listing exact private field names and types verified straight from Beat Saber `1.40.8`.
+</Aside>
+
+## Quest Deep Dive: `beatsaber-hook` Safety Rules
+
+On Quest, inline hooks overwrite the first few ARM64 instructions of the target function inside `libil2cpp.so` with a jump to your C++ function. Because hooks operate at raw native machine-code level, four rules are non-negotiable:
+
+### 1. Disambiguating Overloaded Methods with `static_cast`
+`MAKE_HOOK_MATCH` deduces the IL2CPP `MethodInfo*` from the C++ member function pointer you pass. If a `bs-cordl` class has multiple overloads of the same method name, taking `&Class::Method` fails to compile with an ambiguous overload error. Resolve it with an explicit `static_cast`:
+
+```cpp
+// Disambiguate a specific overload of StandardLevelDetailView::SetContent
+MAKE_HOOK_MATCH(
+    LevelBar_Setup,
+    static_cast<void (GlobalNamespace::LevelBar::*)(
+        GlobalNamespace::BeatmapLevel*,
+        GlobalNamespace::BeatmapDifficulty,
+        GlobalNamespace::BeatmapCharacteristicSO*)>(&GlobalNamespace::LevelBar::Setup),
+    void,
+    GlobalNamespace::LevelBar* self,
+    GlobalNamespace::BeatmapLevel* beatmapLevel,
+    GlobalNamespace::BeatmapDifficulty beatmapDifficulty,
+    GlobalNamespace::BeatmapCharacteristicSO* beatmapCharacteristic) {
+    LevelBar_Setup(self, beatmapLevel, beatmapDifficulty, beatmapCharacteristic);
+    try {
+        // Post-setup logic here
+    } catch (const std::exception& e) {
+        Logger.error("LevelBar_Setup exception: {}", e.what());
+    } catch (...) {
+    }
+}
+```
+
+### 2. Never Let a C++ Exception Unwind Out of a Hook
+ARM64 C++ exception unwinding **cannot** cross back into `libil2cpp.so`'s AOT-compiled frames or JNI trampolines. An uncaught `std::runtime_error`, `std::out_of_range`, or `cordl_internals::NullException` escaping a `MAKE_HOOK_MATCH` function calls `std::terminate()` and crashes Beat Saber immediately with `SIGABRT`.
+
+Always wrap all custom logic inside a `try { ... } catch (const std::exception& e) { ... } catch (...) { ... }` block, and keep the call to the original trampoline **outside** (or after cleanly guarding) so an exception in your mod never silently skips Beat Saber's own initialization.
+
+### 3. Guard Against Double-Installation
+`INSTALL_HOOK(Logger, HookName)` patches the target binary address globally for the lifetime of the process. Calling `INSTALL_HOOK` twice on the same hook (for example, inside `onGameDidRestart` or a re-entrant init path) can corrupt the trampoline chain or trigger infinite recursion.
+- Install all hooks **once** during `late_load()`, guarded by a static `bool gHooksInstalled` flag.
+- Because Scotland2 hooks cannot simply be "unpatched per scene" like SiraUtil `IAffinity`, gate your hook logic with explicit state booleans (`if (!gFeatureActive) { OriginalHook(...); return; }`) so vanilla Beat Saber remains 100% pass-through whenever your feature is inactive.
+
+### 4. Private Fields in `bs-cordl`
+Unlike PC C# where `private` fields require `FieldAccessor`, `bs-cordl` exposes Beat Saber's private/serialized IL2CPP fields directly as public C++ properties or members (e.g., `self->_paused`, `self->_restartButton`). Always compile with `-DCORDL_RUNTIME_FIELD_NULL_CHECKS` and validate Unity wrapper fields (`if (self->_restartButton)`) before calling methods on them.
+
+## Next Steps
+
+- Learn every critical IL2CPP crash trap in [Quest IL2CPP Stability & Crash Prevention](/BeatSaber-Modding-Docs/core/quest-il2cpp-safety/).
+- See real gameplay hook targets in [Notes, Sabers, Scoring & Pause Control](/BeatSaber-Modding-Docs/gameplay/notes-sabers-pause/).
+- Check API pages for [`IAffinity`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-affinity-iaffinity/), [`PauseController`](/BeatSaber-Modding-Docs/api/game-gameplay/pausecontroller/), and [`GameSongController`](/BeatSaber-Modding-Docs/api/game-gameplay/gamesongcontroller/).

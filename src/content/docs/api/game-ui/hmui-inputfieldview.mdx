@@ -1,0 +1,113 @@
+---
+title: "InputFieldView"
+description: "Verified 1.40.8 API reference for HMUI.InputFieldView (HMUI.dll) and Quest bs-cordl (HMUI/InputFieldView.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.InputFieldView</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>HMUI.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.UI.Selectable</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/InputFieldView.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::InputFieldView</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Text input field paired with Beat Saber's in-VR keyboard.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `selectionStateDidChangeEvent` | `Action<SelectionState>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `keyboardPositionOffset` | `Vector3` | get |  |
+| `onValueChanged` | `InputFieldChanged` | get / set |  |
+| `selectionState` | `SelectionState` | get |  |
+| `text` | `string` | get / set |  |
+| `useGlobalKeyboard` | `bool` | get |  |
+
+## Constructors
+
+```csharp
+public InputFieldView();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ActivateKeyboard(UIKeyboard keyboard)` | `public` |  |
+| `void ClearInput()` | `public` |  |
+| `void DeactivateKeyboard(UIKeyboard keyboard)` | `public` |  |
+| `void SetText(string value)` | `public` |  |
+| `void Awake()` | `protected virtual` |  |
+| `void DoStateTransition(SelectionState state, bool instant)` | `protected virtual` |  |
+| `void OnDestroy()` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_blinkWaitYieldInstruction` | `YieldInstruction` | `private` |
+| `_blinkingCaret` | `ImageViewBase` | `private` |
+| `_buttonBinder` | `ButtonBinder` | `private` |
+| `_caretOffset` | `float` | `private` |
+| `_clearSearchButton` | `Button` | `private` |
+| `_hasKeyboardAssigned` | `bool` | `private` |
+| `_keyboardPositionOffset` | `Vector3` | `private` |
+| `_onValueChanged` | `InputFieldChanged` | `private` |
+| `_placeholderText` | `GameObject` | `private` |
+| `_selectionState` | `SelectionState` | `private` |
+| `_text` | `string` | `private` |
+| `_textLengthLimit` | `int` | `private` |
+| `_textView` | `TextMeshProUGUI` | `private` |
+| `_textViewCanvasGroup` | `CanvasGroup` | `private` |
+| `_useGlobalKeyboard` | `bool` | `private` |
+| `_useUppercase` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/InputFieldView.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_InputFieldView_Awake, &::HMUI::InputFieldView::Awake, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_textView` | `0x100` |
+| `_textViewCanvasGroup` | `0x108` |
+| `_blinkingCaret` | `0x110` |
+| `_placeholderText` | `0x118` |
+| `_clearSearchButton` | `0x120` |
+| `_useGlobalKeyboard` | `0x128` |
+| `_keyboardPositionOffset` | `0x12c` |
+| `_useUppercase` | `0x138` |
+| `_textLengthLimit` | `0x13c` |
+| `_caretOffset` | `0x140` |
+| `selectionStateDidChangeEvent` | `0x148` |
+| `_selectionState` | `0x150` |
+| `_text` | `0x158` |
+| `_hasKeyboardAssigned` | `0x160` |
+| `_buttonBinder` | `0x168` |
+| `_onValueChanged` | `0x170` |
+| `_blinkWaitYieldInstruction` | `0x178` |
+
+</details>
+

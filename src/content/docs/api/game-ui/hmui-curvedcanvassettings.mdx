@@ -1,0 +1,77 @@
+---
+title: "CurvedCanvasSettings"
+description: "Verified 1.40.8 API reference for HMUI.CurvedCanvasSettings (HMUI.dll) and Quest bs-cordl (HMUI/CurvedCanvasSettings.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.CurvedCanvasSettings</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>HMUI.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.UI.Graphic</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/CurvedCanvasSettings.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::CurvedCanvasSettings</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Controls Beat Saber's curved UI canvas radius (`SetRadius`). Set `0` for flat floating panels.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `radius` | `float` | get |  |
+
+## Constructors
+
+```csharp
+public CurvedCanvasSettings();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void SetRadius(float value)` | `public` |  |
+| `Vector3 TransformPointFromCanvasTo3D(Vector2 point)` | `public` |  |
+| `void OnPopulateMesh(VertexHelper vh)` | `protected virtual` |  |
+| `void Start()` | `protected virtual` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `kMaxElementWidth` | `float` | `static const = 10` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_radius` | `float` | `private` |
+| `_useFlatInEditMode` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/CurvedCanvasSettings.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_CurvedCanvasSettings_Start, &::HMUI::CurvedCanvasSettings::Start, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_radius` | `0xa4` |
+| `_useFlatInEditMode` | `0xa8` |
+
+</details>
+

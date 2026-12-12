@@ -1,0 +1,75 @@
+---
+title: "SimpleTextDropdown"
+description: "Verified 1.40.8 API reference for HMUI.SimpleTextDropdown (HMUI.dll) and Quest bs-cordl (HMUI/SimpleTextDropdown.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.SimpleTextDropdown</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>HMUI.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.DropdownWithTableView</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/SimpleTextDropdown.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::SimpleTextDropdown</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Dropdown list selector used by BSML's `<dropdown-list-setting>`.
+</Aside>
+
+**Implements:** `HMUI.TableView+IDataSource`
+
+## Constructors
+
+```csharp
+public SimpleTextDropdown();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `TableCell CellForIdx(TableView tableView, int idx)` | `public virtual` |  |
+| `float CellSize(int idx)` | `public virtual` |  |
+| `int NumberOfCells()` | `public virtual` |  |
+| `void SelectCellWithIdx(int idx)` | `public virtual` |  |
+| `void SetTexts(IReadOnlyList<string> texts)` | `public` |  |
+| `void OnDestroy()` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_cellPrefab` | `SimpleTextTableCell` | `private` |
+| `_cellSize` | `float` | `private` |
+| `_initialized` | `bool` | `private` |
+| `_text` | `TextMeshProUGUI` | `private` |
+| `_texts` | `IReadOnlyList<string>` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/SimpleTextDropdown.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_SimpleTextDropdown_CellForIdx, &::HMUI::SimpleTextDropdown::CellForIdx, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_text` | `0x58` |
+| `_cellPrefab` | `0x60` |
+| `_cellSize` | `0x68` |
+| `_texts` | `0x70` |
+| `_initialized` | `0x78` |
+
+</details>
+

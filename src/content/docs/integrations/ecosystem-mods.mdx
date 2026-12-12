@@ -1,0 +1,427 @@
+---
+title: Counters+, BetterSongSearch & Score Submission
+description: Protecting Beat Saber leaderboards with SiraUtil/Quest score submission blocking, writing optional Counters+ widgets, and integrating soft-dependency mods without load crashes on 1.40.8+.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Real Beat Saber installations run dozens of community mods side by side: **ScoreSaber**, **BeatLeader**, **Counters+**, **BetterSongSearch**, **IntroSkip**, and custom cosmetics. Well-engineered mods obey two golden ecosystem rules:
+
+1. **Never pollute competitive leaderboards** when gameplay rules or playback flow are altered.
+2. **Never hard-crash** when an optional third-party mod is absent or updates its internal classes.
+
+---
+
+## Score Submission Safety (Critical Community Rule)
+
+<Aside type="danger" title="Mandatory Leaderboard Integrity Rule">
+If your mod modifies gameplay mechanics in **any** way that could affect a player's score, accuracy, energy, or play timeline, you **must** disable leaderboard score submission for that run. Mods that silently submit invalid scores risk rejection by PC/Quest mod review teams (BeatMods / QMod repos) and can trigger automated leaderboard bans for your users!
+</Aside>
+
+### When You MUST Disable Score Submission
+
+Disable submission for the active level whenever your mod:
+
+- Spawns, deletes, moves, or modifies notes, chains, arcs, bombs, or walls.
+- Alters note hitboxes, saber length/angles, scoring math, combo, or health/energy rules.
+- Seeks the audio clock, skips sections of a map (except approved non-note intro/outro skip behavior), changes song speed outside standard modifiers, or starts mid-song (e.g., multiplayer jump-in).
+- Overrides pause/resume rules or runs a custom multiplayer/spectator mode on top of `StandardLevelGameplayManager`.
+- Automates saber movement, replay playback, or visual aids that reveal hidden/ghost notes.
+
+### Disabling Score Submission Cleanly
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+On PC, **ScoreSaber**, **BeatLeader**, and other leaderboard mods all listen to [`SiraUtil.Submissions.Submission`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-submissions-submission/). Inject it with `[InjectOptional]` in your gameplay container (`Location.StandardPlayer` or `Location.Player`) and call `DisableScoreSubmission(source, subsource)`:
+
+```csharp
+#nullable enable
+using System;
+using SiraUtil.Submissions;
+using Zenject;
+
+internal sealed class ScoreSubmissionGuard : IInitializable, IDisposable
+{
+    private const string SourceName = "MyGameplayMod";
+
+    private readonly Submission? _submission;
+    private readonly MyModeState _modeState;
+    private Ticket? _activeTicket;
+
+    public ScoreSubmissionGuard(
+        [InjectOptional] Submission? submission,
+        MyModeState modeState)
+    {
+        _submission = submission;
+        _modeState = modeState;
+    }
+
+    public void Initialize()
+    {
+        if (_modeState.IsCustomRulesActive)
+        {
+            // Disables submission for the current level and displays the reason
+            // on BeatLeader / ScoreSaber post-level panels.
+            _activeTicket = _submission?.DisableScoreSubmission(
+                SourceName,
+                "Custom multiplayer / modified gameplay rules active");
+        }
+    }
+
+    public void Dispose()
+    {
+        // Tickets are scoped to the gameplay container, but removing explicitly
+        // keeps state deterministic if you toggle submission dynamically.
+        if (_activeTicket != null)
+        {
+            _submission?.Remove(_activeTicket);
+            _activeTicket = null;
+        }
+    }
+}
+```
+
+#### Inspecting Active Submission Tickets (Diagnostics)
+
+You can verify at runtime that your ticket is active via `_submission?.Tickets()` (returns `Ticket[]`), or inspect BeatLeader/ScoreSaber reflection endpoints if you need to surface a "Score Submission Disabled" warning banner in your own HUD.
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+On Meta Quest, ScoreSaber and BeatLeader honor `bs-utils`'s submission lock (`bs_utils::Submission::disable` / `enable`).
+
+If your mod already depends on `bs-utils`:
+
+```cpp
+#include "bs-utils/shared/utils.hpp"
+
+// Before launching a custom-rules level or mid-song jump-in:
+bs_utils::Submission::disable(modInfo);
+
+// When returning to vanilla solo play:
+bs_utils::Submission::enable(modInfo);
+```
+
+If you prefer **not** to add `bs-utils` as a hard `.qmod` dependency, you can soft-bind `bs-utils` via `dlopen(..., RTLD_NOLOAD)` + `dlsym` or launch custom multiplayer/spectator modes with `PracticeSettings` enabled (`practiceSettings != nullptr`), which Beat Saber's own results pipeline and leaderboard mods treat as non-submitting practice runs!
+
+<Aside type="tip" title="Always Re-Enable After Custom Modes Exit">
+On Quest, `bs_utils::Submission::disable(modInfo)` persists across levels until `bs_utils::Submission::enable(modInfo)` is called. Always pair `disable` with an `enable` call in your level-exit / return-to-menu handler so normal solo plays afterwards still submit scores.
+</Aside>
+
+</TabItem>
+</Tabs>
+
+---
+
+## Counters+ Integration (PC)
+
+**Counters+** allows users to place and style in-game HUD readouts (above highway, left/right of notes, custom distance, font size) without hardcoding floating text transforms in your mod.
+
+To add a custom counter that **remains 100% optional** (your mod still loads and runs normally when Counters+ is not installed):
+
+### 1. Register the Feature in `manifest.json`
+
+Declare `"Counters+"` in `loadAfter` (never `dependsOn`!) and add the `CountersPlus.CustomCounter` feature block pointing to your counter's full type name:
+
+```json
+{
+  "id": "MyMod",
+  "name": "My Mod",
+  "version": "1.0.0",
+  "gameVersion": "1.40.8",
+  "dependsOn": {
+    "BSIPA": "^4.3.6",
+    "SiraUtil": "^3.2.1"
+  },
+  "loadAfter": [
+    "Counters+"
+  ],
+  "features": {
+    "CountersPlus.CustomCounter": {
+      "Name": "My Live HUD",
+      "Description": "Displays live round status via Counters+.",
+      "CounterLocation": "MyMod.ModAdapters.MyCountersPlusWidget",
+      "MultiplayerReady": false,
+      "ConfigDefaults": {
+        "Enabled": true,
+        "Position": "AboveHighway",
+        "Distance": 0
+      }
+    }
+  }
+}
+```
+
+### 2. Implement a `BasicCustomCounter` Subclass
+
+Counters+ 2.x (verified on Beat Saber 1.40.8) resolves `CounterLocation` by reflection only if Counters+ is installed. Subclass `CountersPlus.Counters.Custom.BasicCustomCounter` (Counters+'s public base class derived from its internal `BasicCounter` pipeline), override `CounterInit()` and `CounterDestroy()`, and optionally implement Zenject's `ITickable`:
+
+```csharp
+#nullable enable
+using CountersPlus.Counters.Custom;
+using TMPro;
+using UnityEngine;
+using Zenject;
+
+namespace MyMod.ModAdapters
+{
+    internal sealed class MyCountersPlusWidget : BasicCustomCounter, ITickable
+    {
+        private const float RefreshIntervalSec = 0.25f;
+
+        [Inject] private readonly MyGameplayState _state = null!;
+        [Inject] private readonly MyHudCoordinator _hudCoordinator = null!;
+
+        private TMP_Text? _text;
+        private float _nextRefresh;
+
+        public override void CounterInit()
+        {
+            if (!_state.IsCustomSessionActive)
+            {
+                return; // Normal solo play: stay silent
+            }
+
+            // Let our own fallback floating HUD know Counters+ took over rendering
+            _hudCoordinator.IsRenderedByCountersPlus = true;
+
+            _text = CanvasUtility.CreateTextFromSettings(Settings);
+            _text.fontSize = 2.6f;
+            _text.alignment = TextAlignmentOptions.Top;
+            _text.text = _state.FormatSummary();
+        }
+
+        public override void CounterDestroy()
+        {
+            _hudCoordinator.IsRenderedByCountersPlus = false;
+            _text = null;
+        }
+
+        public void Tick()
+        {
+            if (_text == null || Time.unscaledTime < _nextRefresh)
+            {
+                return;
+            }
+
+            _nextRefresh = Time.unscaledTime + RefreshIntervalSec;
+            _text.text = _state.FormatSummary();
+        }
+    }
+}
+```
+
+### 3. Keep the Reference Optional at Compile Time
+
+Conditionally include `Counters+.dll` and the adapter source file in your `.csproj` so contributors building without Counters+ installed can still compile cleanly:
+
+```xml
+<ItemGroup Condition="Exists('$(BeatSaberDir)\Plugins\Counters+.dll')">
+  <Reference Include="Counters+">
+    <HintPath>$(BeatSaberDir)\Plugins\Counters+.dll</HintPath>
+    <Private>false</Private>
+  </Reference>
+</ItemGroup>
+<ItemGroup Condition="!Exists('$(BeatSaberDir)\Plugins\Counters+.dll')">
+  <Compile Remove="ModAdapters\MyCountersPlusWidget.cs" />
+</ItemGroup>
+```
+
+<Aside type="note" title="Why Never Reference MyCountersPlusWidget Directly?">
+Do **not** bind `MyCountersPlusWidget` in your own Zenject installer or reference it from any always-executed method! Counters+ discovers and instantiates it automatically from `manifest.json`. Because none of your startup code touches `CountersPlus.*` types, the .NET JIT never attempts to load `Counters+.dll` when the user doesn't have Counters+ installed.
+</Aside>
+
+---
+
+## Optional Soft-Dependency Pattern (PC & Quest)
+
+Integrating optionally with mods like **BetterSongSearch**, **IntroSkip**, **BeatLeader**, or **CustomSabers** requires strict isolation so your plugin loads cleanly whether the target mod is missing, disabled, or updated to a breaking version.
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+### Strategy A: Separate Adapter Type + `PluginManager.GetPluginFromId` (Public APIs)
+
+When the optional mod exposes a stable public API and you reference its DLL at compile time (`<Private>false</Private>`):
+
+1. Check presence first via `IPA.Loader.PluginManager.GetPluginFromId("TargetModId") != null`.
+2. **Never** put calls to types from the optional assembly inside the same method as the `GetPluginFromId` check! The CLR JIT compiles an entire method before entering it, which triggers `FileNotFoundException` before your `if` check even runs.
+3. Isolate all references to the optional assembly inside a separate adapter class (or a `[MethodImpl(MethodImplOptions.NoInlining)]` helper) behind an internal interface (`ISongBrowserMod`):
+
+```csharp
+using System.Runtime.CompilerServices;
+using IPA.Loader;
+using Zenject;
+
+public static class OptionalModBindings
+{
+    public static void BindOptionalIntegrations(DiContainer container)
+    {
+        if (PluginManager.GetPluginFromId("SomeOptionalMod") != null)
+        {
+            BindAdapter(container);
+        }
+        else
+        {
+            container.Bind<IOptionalFeature>().To<NullOptionalFeature>().AsSingle();
+        }
+    }
+
+    // NoInlining guarantees the JIT never loads SomeOptionalMod.dll unless present!
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void BindAdapter(DiContainer container)
+    {
+        container.BindInterfacesTo<SomeOptionalModAdapter>().AsSingle();
+    }
+}
+```
+
+### Strategy B: Reflection + Guarded Direct Harmony (Zero Compile-Time Reference)
+
+For mods whose useful hooks are `internal` or change between versions—such as opening **BetterSongSearch** (`BetterSongSearch.UI.Manager.ShowFlow(bool)`) from a custom lobby and repurposing its **Play** button into **Select**—avoid a compile-time DLL reference altogether:
+
+```csharp
+#nullable enable
+using System;
+using System.Reflection;
+using HarmonyLib;
+using SiraUtil.Logging;
+
+internal sealed class BetterSongSearchAdapter : IDisposable
+{
+    private const string AssemblyName = "BetterSongSearch";
+    private const string HarmonyId = "MyMod.BetterSongSearchAdapter";
+
+    private readonly SiraLog _log;
+    private readonly MethodInfo? _showFlow;
+    private readonly Harmony? _harmony;
+
+    public bool IsAvailable => _showFlow != null;
+
+    public BetterSongSearchAdapter(SiraLog log)
+    {
+        _log = log;
+        Type? manager = Type.GetType($"BetterSongSearch.UI.Manager, {AssemblyName}", throwOnError: false);
+        if (manager == null)
+        {
+            return; // BetterSongSearch not installed — stay silent
+        }
+
+        _showFlow = manager.GetMethod(
+            "ShowFlow",
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null,
+            types: new[] { typeof(bool) },
+            modifiers: null);
+
+        if (_showFlow == null)
+        {
+            _log.Warn("BetterSongSearch detected, but Manager.ShowFlow(bool) was not found.");
+            return;
+        }
+
+        _harmony = TryInstallSelectPatch();
+    }
+
+    public void Open()
+    {
+        try
+        {
+            _showFlow?.Invoke(null, new object[] { false });
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Failed to open BetterSongSearch: {ex.InnerException?.Message ?? ex.Message}");
+        }
+    }
+
+    private Harmony? TryInstallSelectPatch()
+    {
+        try
+        {
+            const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            Type? view = Type.GetType($"BetterSongSearch.UI.SelectedSongView, {AssemblyName}", false);
+            MethodInfo? playSong = view?.GetMethod("PlaySong", Any);
+            if (playSong == null) return null;
+
+            var harmony = new Harmony(HarmonyId);
+            harmony.Patch(playSong, prefix: new HarmonyMethod(typeof(BetterSongSearchAdapter), nameof(BeforePlaySong)));
+            return harmony;
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"BetterSongSearch patch skipped: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static bool BeforePlaySong() => true; // Intercept only when your custom lobby is active
+
+    public void Dispose() => _harmony?.UnpatchSelf();
+}
+```
+
+Every reflection lookup and `Invoke` is wrapped in `try/catch` so an upstream update to BetterSongSearch degrades gracefully (hiding the button or keeping default BSS behavior) instead of crashing Beat Saber.
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+On Meta Quest, dynamic linking (`DT_NEEDED`) is **strict**: if your `.so` links against an optional mod's `.so` in `CMakeLists.txt`, Scotland2's `dlopen` will immediately fail to load your mod on any Quest that doesn't have that optional mod installed!
+
+Instead, inspect Scotland2's loaded mod list (`#include "scotland2/shared/loader.hpp"`) and resolve exported symbols dynamically with `dlsym`:
+
+```cpp
+#include "scotland2/shared/loader.hpp"
+#include <dlfcn.h>
+#include <optional>
+#include <string_view>
+
+namespace mymod {
+
+std::optional<modloader::ModData> findLoadedMod(std::string_view modId) {
+    for (auto const& mod : modloader::get_loaded()) {
+        if (mod.info.id == modId) {
+            return mod;
+        }
+    }
+    return std::nullopt;
+}
+
+template <typename Fn>
+Fn resolveOptionalSymbol(std::string_view modId, char const* symbolName) {
+    auto mod = findLoadedMod(modId);
+    if (!mod || !mod->handle) {
+        return nullptr;
+    }
+    return reinterpret_cast<Fn>(dlsym(mod->handle, symbolName));
+}
+
+// Example: calling an optional C-ABI hook exposed by another Quest mod
+void tryNotifyOptionalMod() {
+    using DisableFn = void (*)(char const*);
+    if (auto fn = resolveOptionalSymbol<DisableFn>("some-optional-mod", "some_mod_disable_feature")) {
+        fn("my-mod");
+    }
+}
+
+}  // namespace mymod
+```
+
+You can also probe an already-loaded shared library by filename without incrementing its load count or causing a missing-file load by passing `RTLD_NOLOAD | RTLD_NOW` to `dlopen("libsomeoptional.so", RTLD_NOLOAD | RTLD_NOW)`.
+
+<Aside type="caution" title="Never Link Optional Libraries in CMake">
+Keep optional mods **out** of `target_link_libraries(...)` and `mod.json`'s `dependencies` array. Verify with `llvm-readelf -d build/libyourmod.so | grep NEEDED` that your binary has zero `DT_NEEDED` references to optional mods (see [Packaging (.zip & Scotland2 .qmod)](/BeatSaber-Modding-Docs/testing/packaging/)).
+</Aside>
+
+</TabItem>
+</Tabs>
+
+## Related Links
+
+- [`SiraUtil.Submissions.Submission`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-submissions-submission/)
+- [SiraUtil, Lapiz & Custom Sabers](/BeatSaber-Modding-Docs/integrations/sirautil-lapiz/)
+- [Hooking & Patching (Harmony vs Scotland2)](/BeatSaber-Modding-Docs/core/hooking-patching/)
+- [Packaging (.zip & Scotland2 .qmod)](/BeatSaber-Modding-Docs/testing/packaging/)

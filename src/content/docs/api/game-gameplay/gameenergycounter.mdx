@@ -1,0 +1,107 @@
+---
+title: "GameEnergyCounter"
+description: "Verified 1.40.8 API reference for GameEnergyCounter (Main.dll) and Quest bs-cordl (GlobalNamespace/GameEnergyCounter.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>GameEnergyCounter</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/GameEnergyCounter.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::GameEnergyCounter</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Tracks health bar energy `0..1` (`energy`, `gameEnergyDidReach0Event`, `gameEnergyDidChangeEvent`).
+</Aside>
+
+**Implements:** `IGameEnergyCounter`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didInitEvent` | `System.Action` |  |
+| `gameEnergyDidChangeEvent` | `Action<float>` |  |
+| `gameEnergyDidReach0Event` | `System.Action` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `batteryEnergy` | `int` | get |  |
+| `batteryLives` | `int` | get |  |
+| `energy` | `float` | get / set |  |
+| `energyType` | `EnergyType` | get / set |  |
+| `failOnSaberClash` | `bool` | get / set |  |
+| `instaFail` | `bool` | get / set |  |
+| `isInitialized` | `bool` | get |  |
+| `noFail` | `bool` | get / set |  |
+
+## Constructors
+
+```csharp
+public GameEnergyCounter();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void LateUpdate()` | `protected` |  |
+| `void OnDestroy()` | `protected` |  |
+| `void Start()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_batteryLives` | `int` | `private` |
+| `_beatmapObjectManager` | `BeatmapObjectManager` | `private` |
+| `_didReach0Energy` | `bool` | `private` |
+| `_initData` | `InitData` | `private` |
+| `_isInitialized` | `bool` | `private` |
+| `_nextFrameEnergyChange` | `float` | `private` |
+| `_playerHeadAndObstacleInteraction` | `PlayerHeadAndObstacleInteraction` | `private` |
+| `_saberClashChecker` | `SaberClashChecker` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/GameEnergyCounter.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_GameEnergyCounter_Start, &::GlobalNamespace::GameEnergyCounter::Start, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_batteryLives` | `0x20` |
+| `_initData` | `0x28` |
+| `_beatmapObjectManager` | `0x30` |
+| `_playerHeadAndObstacleInteraction` | `0x38` |
+| `_saberClashChecker` | `0x40` |
+| `didInitEvent` | `0x48` |
+| `gameEnergyDidReach0Event` | `0x50` |
+| `gameEnergyDidChangeEvent` | `0x58` |
+| `_energy_k__BackingField` | `0x60` |
+| `_energyType_k__BackingField` | `0x64` |
+| `_instaFail_k__BackingField` | `0x68` |
+| `_noFail_k__BackingField` | `0x69` |
+| `_failOnSaberClash_k__BackingField` | `0x6a` |
+| `_isInitialized` | `0x6b` |
+| `_didReach0Energy` | `0x6c` |
+| `_nextFrameEnergyChange` | `0x70` |
+
+</details>
+

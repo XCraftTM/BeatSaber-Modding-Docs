@@ -1,0 +1,388 @@
+---
+title: Notes, Sabers, Scoring & Pause Control
+description: Subscribing to BeatmapObjectManager note events, reading NoteCutInfo and swing ratings, dissolving notes cleanly, tracking ScoreController/ComboController/GameEnergyCounter, building a non-pausing multiplayer pause menu, and disabling sabers safely with SaberManager.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Whether you are building a custom HUD counter, a replay recorder, a live multiplayer note streamer, a spectator mode, or a gameplay modifier, almost all in-level gameplay hooks center on four core Beat Saber systems: **`BeatmapObjectManager`**, **`ScoreController` / `ComboController` / `GameEnergyCounter`**, **`PauseController`**, and **`SaberManager`**.
+
+---
+
+## Tracking Notes with `BeatmapObjectManager`
+
+[`BeatmapObjectManager`](/BeatSaber-Modding-Docs/api/game-gameplay/beatmapobjectmanager/) (implemented in standard solo play by [`BasicBeatmapObjectManager`](/BeatSaber-Modding-Docs/api/game-gameplay/basicbeatmapobjectmanager/)) is the authoritative event hub for every note, bomb, wall, and arc/chain slider spawned in a level.
+
+### Key Note Events
+
+| Event | Delegate Signature | When It Fires |
+| --- | --- | --- |
+| `noteWasSpawnedEvent` | `Action<NoteController>` | Immediately when a note or bomb enters the spawn pool (`NoteData` is already populated) |
+| `noteWasDespawnedEvent` | `Action<NoteController>` | When the note finishes dissolving or exits past the miss plane and returns to the object pool |
+| `noteWasCutEvent` | `NoteWasCutDelegate` (`(NoteController, in NoteCutInfo)`) | The exact physics frame a saber slices a note or hits a bomb |
+| `noteWasMissedEvent` | `Action<NoteController>` | When a sliceable note passes the miss plane untouched (bombs also fire despawn, so filter `noteData.gameplayType != NoteData.GameplayType.Bomb`!) |
+
+### Inspecting `NoteData`, `NoteCutInfo` & Swing Ratings
+
+Inside `noteWasCutEvent(NoteController controller, in NoteCutInfo info)`:
+
+- **[`NoteData`](/BeatSaber-Modding-Docs/api/game-gameplay/notedata/)** (`controller.noteData`) identifies the chart object:
+  - `time` (`float`): exact beatmap song time in seconds.
+  - `lineIndex` (`int`): column `0..3` (left to right).
+  - `noteLineLayer` (`NoteLineLayer`): row `Base` (0), `Upper` (1), `Top` (2).
+  - `colorType` (`ColorType`): `ColorA` (left/red), `ColorB` (right/blue), or `None` (bomb).
+  - `gameplayType` (`NoteData.GameplayType`): `Normal`, `Bomb`, `BurstSliderHead`, `BurstSliderElement`.
+- **[`NoteCutInfo`](/BeatSaber-Modding-Docs/api/game-gameplay/notecutinfo/)** holds instant cut physics at the moment of impact:
+  - `allIsOK`: `true` only if `speedOK && directionOK && saberTypeOK && !wasCutTooSoon`.
+  - `cutDistanceToCenter`: distance in meters from the center of the cube (determines the 0–15 accuracy bonus).
+  - `saberSpeed`, `timeDeviation`, `cutDirDeviation`, `cutAngle`, `saberType`, `failReason`.
+
+<Aside type="note" title="Where Do beforeCutRating and afterCutRating Live?">
+At the instant `noteWasCutEvent` fires, the player has not finished their **follow-through swing** yet! Therefore `beforeCutRating` (0..1 -> 0..70 pts) and `afterCutRating` (0..1 -> 0..30 pts) are **not** finalized on `NoteCutInfo`—they live on `GoodCutScoringElement.cutScoreBuffer` (`beforeCutScore`, `afterCutScore`, `centerDistanceCutScore`, `beforeCutSwingRating`, `afterCutSwingRating`) once **`ScoreController.scoringForNoteFinishedEvent`** fires ~0.4 seconds later!
+</Aside>
+
+### Safely Dissolving or Hiding Active Notes (e.g. Spectator Replay)
+
+Never call `UnityEngine.Object.Destroy(noteController.gameObject)` on a Beat Saber note! Notes are **pooled** by `BasicBeatmapObjectManager`, so destroying one breaks the pool and crashes the next spawn.
+
+Instead, use the native lifecycle methods on [`NoteController`](/BeatSaber-Modding-Docs/api/game-gameplay/notecontroller/):
+- **`noteController.Dissolve(float duration)`** (e.g. `0.12f`): Smoothly dissolves the note and cleanly returns it to the pool via `noteWasDespawnedEvent` without scoring a miss.
+- **`noteController.Hide(bool hide)`**: Temporarily hides the note visuals while keeping it tracked.
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+#nullable enable
+using System;
+using System.Collections.Generic;
+using Zenject;
+
+internal sealed class NoteTracker : IInitializable, IDisposable
+{
+    private readonly BeatmapObjectManager _objects;
+    private readonly List<NoteController> _activeNotes = new List<NoteController>();
+
+    public NoteTracker(BeatmapObjectManager objects) => _objects = objects;
+
+    public void Initialize()
+    {
+        _objects.noteWasSpawnedEvent += OnSpawned;
+        _objects.noteWasDespawnedEvent += OnDespawned;
+        _objects.noteWasCutEvent += OnCut;
+        _objects.noteWasMissedEvent += OnMissed;
+    }
+
+    public void Dispose()
+    {
+        _objects.noteWasSpawnedEvent -= OnSpawned;
+        _objects.noteWasDespawnedEvent -= OnDespawned;
+        _objects.noteWasCutEvent -= OnCut;
+        _objects.noteWasMissedEvent -= OnMissed;
+    }
+
+    private void OnSpawned(NoteController note) => _activeNotes.Add(note);
+    private void OnDespawned(NoteController note) => _activeNotes.Remove(note);
+
+    private void OnCut(NoteController controller, in NoteCutInfo info)
+    {
+        NoteData data = controller.noteData;
+        bool isBomb = data.gameplayType == NoteData.GameplayType.Bomb;
+        bool goodCut = !isBomb && info.allIsOK;
+        // Inspect info.cutDistanceToCenter, info.saberSpeed, data.time, data.lineIndex, etc.
+    }
+
+    private void OnMissed(NoteController controller)
+    {
+        // Bombs flying past are NOT player mistakes!
+        if (controller.noteData.gameplayType == NoteData.GameplayType.Bomb) return;
+        // Record miss for controller.noteData
+    }
+
+    public void DissolveMatchingNote(float noteTimeSec, int lineIndex, NoteLineLayer layer)
+    {
+        NoteController? match = _activeNotes.Find(n =>
+            n != null &&
+            Math.Abs(n.noteData.time - noteTimeSec) <= 0.01f &&
+            n.noteData.lineIndex == lineIndex &&
+            n.noteData.noteLineLayer == layer);
+
+        if (match != null)
+        {
+            _activeNotes.Remove(match);
+            match.Dissolve(0.12f);
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "GlobalNamespace/BeatmapObjectManager.hpp"
+#include "GlobalNamespace/NoteController.hpp"
+#include "GlobalNamespace/NoteCutInfo.hpp"
+#include "GlobalNamespace/NoteData.hpp"
+#include "System/Action_1.hpp"
+#include "custom-types/shared/delegate.hpp"
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+
+// Keep delegate handles alive with SafePtr<...> so GC does not collect them!
+SafePtr<GlobalNamespace::BeatmapObjectManager::NoteWasCutDelegate> gCutDel;
+SafePtr<System::Action_1<UnityW<GlobalNamespace::NoteController>>> gMissDel;
+
+void attachNoteEvents(GlobalNamespace::BeatmapObjectManager* objMgr) {
+    if (!objMgr) return;
+
+    gCutDel = custom_types::MakeDelegate<GlobalNamespace::BeatmapObjectManager::NoteWasCutDelegate*>(
+        std::function<void(GlobalNamespace::NoteController*, ByRef<GlobalNamespace::NoteCutInfo>)>(
+            [](GlobalNamespace::NoteController* note, ByRef<GlobalNamespace::NoteCutInfo> info) {
+                if (!note || !note->noteData) return;
+                bool isBomb = note->noteData->gameplayType == GlobalNamespace::NoteData_GameplayType::Bomb;
+                bool good = !isBomb && info->get_allIsOK();
+                float centerDist = info->cutDistanceToCenter;
+                (void)good;
+                (void)centerDist;
+            }));
+    objMgr->add_noteWasCutEvent(gCutDel.ptr());
+
+    gMissDel = custom_types::MakeDelegate<System::Action_1<UnityW<GlobalNamespace::NoteController>>*>(
+        std::function<void(UnityW<GlobalNamespace::NoteController>)>(
+            [](UnityW<GlobalNamespace::NoteController> note) {
+                if (!note || !note->noteData) return;
+                if (note->noteData->gameplayType == GlobalNamespace::NoteData_GameplayType::Bomb) return;
+                // Record miss
+            }));
+    objMgr->add_noteWasMissedEvent(gMissDel.ptr());
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Live Scoring, Combo & Health Hooks
+
+Beat Saber separates scoring, combo, accuracy, and energy across four focused MonoBehaviours (injectable via Zenject in `Location.StandardPlayer` on PC, or resolved in `afterSceneSwitchToGameplayCallback` on Quest):
+
+| Controller | Key Properties | Key Events | Gotchas |
+| --- | --- | --- | --- |
+| [`ScoreController`](/BeatSaber-Modding-Docs/api/game-gameplay/scorecontroller/) / [`IScoreController`](/BeatSaber-Modding-Docs/api/game-gameplay/iscorecontroller/) | `multipliedScore`, `modifiedScore`, `immediateMaxPossibleMultipliedScore`, `immediateMaxPossibleModifiedScore` | `scoreDidChangeEvent(int multiplied, int modified)`, `scoringForNoteFinishedEvent(ScoringElement)` | `modifiedScore` includes modifier bonuses/penalties (e.g. No Fail `-50%` after reaching 0 energy) |
+| `RelativeScoreAndImmediateRankCounter` | `relativeScore` (`0.0..1.0`), `immediateRank` | `relativeScoreOrImmediateRankDidChangeEvent` | Easiest way to display live accuracy percentage (`relativeScore * 100f`) matching Beat Saber's HUD |
+| [`ComboController`](/BeatSaber-Modding-Docs/api/game-gameplay/combocontroller/) | `maxCombo` | `comboDidChangeEvent(int combo)`, `comboBreakingEventHappenedEvent` | **No public `currentCombo` property!** Subscribe to `comboDidChangeEvent` (or read `_combo` via `FieldAccessor`) |
+| [`GameEnergyCounter`](/BeatSaber-Modding-Docs/api/game-gameplay/gameenergycounter/) | `energy` (`0.0..1.0`), `noFail`, `instaFail`, `batteryLives` | `gameEnergyDidChangeEvent(float)`, `gameEnergyDidReach0Event` | In `noFail` mode, `gameEnergyDidReach0Event` still fires once when energy hits `0` (triggering the `-50%` modifier penalty) without failing the level |
+
+### Reading Exact Per-Note Swing Ratings (`beforeCutRating` & `afterCutRating`)
+
+```csharp
+private void OnScoringFinished(ScoringElement element)
+{
+    if (element is GoodCutScoringElement good)
+    {
+        IReadOnlyCutScoreBuffer buf = good.cutScoreBuffer;
+        float beforeRating = buf.beforeCutSwingRating;       // 0..1 (up to 70 pts)
+        float afterRating  = buf.afterCutSwingRating;        // 0..1 (up to 30 pts)
+        int centerScore    = buf.centerDistanceCutScore;     // 0..15 pts
+        int totalCutScore  = buf.cutScore;                   // 0..115 pts
+    }
+}
+```
+
+---
+
+## Non-Pausing Multiplayer Pause Control (`PauseController`)
+
+In solo Beat Saber, pressing the menu button calls [`PauseController.Pause()`](/BeatSaber-Modding-Docs/api/game-gameplay/pausecontroller/), which freezes `IGamePause`, pauses `GameSongController`, hides all beatmap objects, and opens [`PauseMenuManager`](/BeatSaber-Modding-Docs/api/game-gameplay/pausemenumanager/).
+
+In a **multiplayer or synchronized mode**, freezing the local song immediately desyncs that player from the rest of the lobby—and clicking **Restart** would abort the shared round!
+
+### The Verified 1.40.8 Non-Pausing Pause Pattern
+
+Instead of calling `IGamePause.Pause()`, intercept `PauseController.Pause()` with a prefix that:
+1. Checks `_paused != PauseController.PauseState.Paused` so repeated menu-button presses don't double-open the overlay.
+2. Sets `_pauseChangedStateTime = Time.realtimeSinceStartup` and `_paused = PauseController.PauseState.Paused`.
+3. Disables local sabers cleanly (`_sabers.disableSabers = true`) so the player cannot slice notes while navigating the pause overlay.
+4. Hides `_restartButton` on `PauseMenuManager` (**AND** postfix `PauseMenuManager.Start()` because `Start()` re-enables `_restartButton` on first activation, plus prefix `PauseMenuManager.RestartButtonPressed()` to block the `R` desktop shortcut!).
+5. Calls `pauseMenuManager.ShowMenu()` **without** calling `IGamePause.Pause()` or hiding notes!
+6. Leaves Beat Saber's own `HandlePauseMenuManagerDidPressContinueButton` and `HandlePauseMenuManagerDidPressMenuButton` untouched—because `GamePause.WillResume()` / `Resume()` are safe no-ops when `GamePause` was never paused, Beat Saber smoothly plays the resume animation, closes the menu, and fires `didResumeEvent` / `didReturnToMenuEvent`, where you restore `_sabers.disableSabers = false`!
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+#nullable enable
+using System;
+using IPA.Utilities;
+using SiraUtil.Affinity;
+using UnityEngine;
+using UnityEngine.UI;
+
+internal sealed class NonPausingPausePatch : IAffinity, IDisposable
+{
+    private readonly SaberManager _sabers;
+    private PauseController? _controller;
+
+    public bool KeepLevelRunning { get; set; }
+
+    public NonPausingPausePatch(SaberManager sabers) => _sabers = sabers;
+
+    [AffinityPrefix]
+    [AffinityPatch(typeof(PauseController), nameof(PauseController.Pause))]
+    private bool BeforePause(PauseController __instance)
+    {
+        if (!KeepLevelRunning) return true;
+
+        if (FieldAccessor<PauseController, PauseController.PauseState>.Get(__instance, "_paused")
+            == PauseController.PauseState.Paused)
+        {
+            return false;
+        }
+
+        FieldAccessor<PauseController, float>.Set(__instance, "_pauseChangedStateTime", Time.realtimeSinceStartup);
+        FieldAccessor<PauseController, PauseController.PauseState>.Set(__instance, "_paused", PauseController.PauseState.Paused);
+
+        PauseMenuManager menu = FieldAccessor<PauseController, PauseMenuManager>.Get(__instance, "_pauseMenuManager");
+        Button? restart = FieldAccessor<PauseMenuManager, Button>.Get(menu, "_restartButton");
+        if (restart != null) restart.gameObject.SetActive(false);
+
+        _sabers.disableSabers = true;
+        menu.ShowMenu();
+
+        if (_controller != __instance)
+        {
+            Detach();
+            _controller = __instance;
+            _controller.didResumeEvent += OnResumedOrLeft;
+            _controller.didReturnToMenuEvent += OnResumedOrLeft;
+        }
+
+        return false; // Skip vanilla IGamePause.Pause() so audio & notes keep running!
+    }
+
+    // PauseMenuManager.Start() re-activates _restartButton on the very first ShowMenu()
+    [AffinityPostfix]
+    [AffinityPatch(typeof(PauseMenuManager), "Start")]
+    private void AfterMenuStart(PauseMenuManager __instance)
+    {
+        if (!KeepLevelRunning) return;
+        Button? restart = FieldAccessor<PauseMenuManager, Button>.Get(__instance, "_restartButton");
+        if (restart != null) restart.gameObject.SetActive(false);
+    }
+
+    // Also blocks keyboard shortcut 'R'
+    [AffinityPrefix]
+    [AffinityPatch(typeof(PauseMenuManager), "RestartButtonPressed")]
+    private bool BeforeRestart() => !KeepLevelRunning;
+
+    private void OnResumedOrLeft() => _sabers.disableSabers = false;
+
+    public void Dispose() => Detach();
+
+    private void Detach()
+    {
+        if (_controller != null)
+        {
+            _controller.didResumeEvent -= OnResumedOrLeft;
+            _controller.didReturnToMenuEvent -= OnResumedOrLeft;
+            _controller = null;
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "GlobalNamespace/PauseController.hpp"
+#include "GlobalNamespace/PauseMenuManager.hpp"
+#include "GlobalNamespace/SaberManager.hpp"
+#include "UnityEngine/Time.hpp"
+#include "UnityEngine/UI/Button.hpp"
+#include "beatsaber-hook/shared/utils/hooking.hpp"
+#include "beatsaber-hook/shared/utils/typedefs-wrappers.hpp"
+
+extern bool gKeepLevelRunning;
+extern SafePtrUnity<GlobalNamespace::SaberManager> gSaberManager;
+
+MAKE_HOOK_MATCH(PauseController_Pause,
+                &GlobalNamespace::PauseController::Pause,
+                void,
+                GlobalNamespace::PauseController* self) {
+    if (!gKeepLevelRunning) {
+        PauseController_Pause(self);
+        return;
+    }
+    if (!self || self->_paused == GlobalNamespace::PauseController_PauseState::Paused) {
+        return;
+    }
+
+    self->_pauseChangedStateTime = UnityEngine::Time::get_realtimeSinceStartup();
+    self->_paused = GlobalNamespace::PauseController_PauseState::Paused;
+
+    if (auto* menu = self->_pauseMenuManager.ptr()) {
+        if (auto* restart = menu->_restartButton.ptr()) {
+            restart->get_gameObject()->SetActive(false);
+        }
+        if (gSaberManager.isAlive()) {
+            gSaberManager->set_disableSabers(true);
+        }
+        menu->ShowMenu();
+    }
+    // Subscribe to self->add_didResumeEvent(...) / didReturnToMenuEvent to restore disableSabers = false!
+}
+
+MAKE_HOOK_MATCH(PauseMenuManager_Start,
+                &GlobalNamespace::PauseMenuManager::Start,
+                void,
+                GlobalNamespace::PauseMenuManager* self) {
+    PauseMenuManager_Start(self);
+    if (gKeepLevelRunning && self && self->_restartButton) {
+        self->_restartButton->get_gameObject()->SetActive(false);
+    }
+}
+
+MAKE_HOOK_MATCH(PauseMenuManager_RestartButtonPressed,
+                &GlobalNamespace::PauseMenuManager::RestartButtonPressed,
+                void,
+                GlobalNamespace::PauseMenuManager* self) {
+    if (gKeepLevelRunning) return;
+    PauseMenuManager_RestartButtonPressed(self);
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Hiding & Disabling Local Sabers Cleanly (`SaberManager`)
+
+A common mistake when building a spectator mode, cutscene camera, or pause overlay is toggling random `MeshRenderer` children under `LeftSaber` / `RightSaber`. That breaks instantly whenever a player installs **CustomSabersLite**, **SiraUtil sabers**, or **Qosmetics Whackers** (which spawn custom saber meshes asynchronously or replace `BasicSaberModel`), AND it leaves the invisible blade hitbox still cutting notes!
+
+### Use `SaberManager.disableSabers = true`
+
+[`SaberManager`](/BeatSaber-Modding-Docs/api/game-gameplay/sabermanager/) exposes the first-class setter:
+
+```csharp
+// PC (C#)
+saberManager.disableSabers = true;   // Disables cutting physics AND hides local sabers (including custom saber mods!)
+```
+
+```cpp
+// Quest (C++)
+saberManager->set_disableSabers(true);
+```
+
+- **Why it works everywhere:** `SaberManager.disableSabers` toggles the root `LeftSaber` and `RightSaber` `GameObject`s themselves, which simultaneously stops `SaberClashChecker` / `NoteCutter` physics **and** hides both vanilla and custom saber models attached beneath them—while leaving any *remote* players' `SaberModelController` instances completely untouched!
+- **Visual-only hiding while keeping `Saber` active:** If you specifically need the `Saber` component to stay active (e.g., for pose sampling) while hiding only the local meshes during spectating, scan `Object.FindObjectsOfType<SaberModelController>()` during the first few seconds after gameplay starts (to catch asynchronously instantiated custom sabers) and deactivate only models where `model.GetComponentInParent<Saber>(true) != null`.
+
+## Related Reference Pages
+
+- [AudioTimeSyncController & Sync Invariants](/BeatSaber-Modding-Docs/gameplay/audio-and-sync/)
+- [Vanilla Multiplayer Avatars & VR Camera Rigs](/BeatSaber-Modding-Docs/gameplay/avatars-and-vr-rig/)
+- [API: `BeatmapObjectManager`](/BeatSaber-Modding-Docs/api/game-gameplay/beatmapobjectmanager/) · [`NoteController`](/BeatSaber-Modding-Docs/api/game-gameplay/notecontroller/) · [`NoteCutInfo`](/BeatSaber-Modding-Docs/api/game-gameplay/notecutinfo/) · [`ScoreController`](/BeatSaber-Modding-Docs/api/game-gameplay/scorecontroller/) · [`ComboController`](/BeatSaber-Modding-Docs/api/game-gameplay/combocontroller/) · [`GameEnergyCounter`](/BeatSaber-Modding-Docs/api/game-gameplay/gameenergycounter/) · [`PauseController`](/BeatSaber-Modding-Docs/api/game-gameplay/pausecontroller/) · [`SaberManager`](/BeatSaber-Modding-Docs/api/game-gameplay/sabermanager/)

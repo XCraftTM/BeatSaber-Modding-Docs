@@ -1,0 +1,85 @@
+---
+title: "SaberManager"
+description: "Verified 1.40.8 API reference for SaberManager (Main.dll) and Quest bs-cordl (GlobalNamespace/SaberManager.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SaberManager</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/SaberManager.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::SaberManager</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Owns `leftSaber` / `rightSaber` and exposes `disableSabers` (cleanly disables cutting & hides local sabers — works even with Lapiz/Qosmetics custom sabers!).
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didUpdateSaberPositionsEvent` | `Action<Saber, Saber>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `disableSabers` | `bool` | set |  |
+| `leftSaber` | `Saber` | get |  |
+| `rightSaber` | `Saber` | get |  |
+
+## Constructors
+
+```csharp
+public SaberManager();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `Saber SaberForType(SaberType saberType)` | `public` |  |
+| `void OnDisable()` | `protected` |  |
+| `void OnEnable()` | `protected` |  |
+| `void Start()` | `protected` |  |
+| `void Update()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_initData` | `InitData` | `private` |
+| `_leftSaber` | `Saber` | `private` |
+| `_rightSaber` | `Saber` | `private` |
+| `_started` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/SaberManager.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_SaberManager_Start, &::GlobalNamespace::SaberManager::Start, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_leftSaber` | `0x20` |
+| `_rightSaber` | `0x28` |
+| `_initData` | `0x30` |
+| `_started` | `0x38` |
+| `didUpdateSaberPositionsEvent` | `0x40` |
+
+</details>
+

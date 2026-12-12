@@ -1,0 +1,50 @@
+---
+title: "CustomListTableData"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.Components.CustomListTableData (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.Components.CustomListTableData</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Standard BSML `<list>` data source backing icon + title + subtext rows (`Data`, `TableView.ReloadData()`).
+</Aside>
+
+**Implements:** `HMUI.TableView+IDataSource`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `CellSizeValue` | `float` | get / set |  |
+| `Data` | `IList<CustomCellInfo>` | get / set |  |
+| `ExpandCell` | `bool` | get / set |  |
+| `Style` | `ListStyle` | get / set |  |
+| `TableView` | `TableView` | get / set |  |
+
+## Constructors
+
+```csharp
+public CustomListTableData();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `TableCell CellForIdx(TableView tableView, int idx)` | `public virtual` |  |
+| `float CellSize(int idx)` | `public virtual` |  |
+| `BSMLBoxTableCell GetBoxTableCell()` | `public` |  |
+| `SimpleTextTableCell GetSimpleTextTableCell()` | `public` |  |
+| `LevelListTableCell GetTableCell()` | `public` |  |
+| `BSMLBoxTableCell InstantiateBoxTableCell(AnnotatedBeatmapLevelCollectionCell levelPackTableCell)` | `public` |  |
+| `int NumberOfCells()` | `public virtual` |  |
+

@@ -1,0 +1,38 @@
+---
+title: "IHttpResponse"
+description: "Verified 1.40.8 API reference for SiraUtil.Web.IHttpResponse (SiraUtil.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SiraUtil.Web.IHttpResponse</code></div>
+  <div><strong>Kind</strong><code>interface</code></div>
+  <div><strong>PC Assembly</strong><code>SiraUtil.dll</code></div>
+</div>
+
+An interface which describes the stat of an HTTP response.
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+HTTP response abstraction returned by `IHttpService`.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `Code` | `int` | get | The HTTP status code of the response. |
+| `Headers` | `Dictionary<string, string>` | get | The headers of the response. |
+| `Successful` | `bool` | get | Whether or not the reuqest was successful or not. |
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `Task<string> Error()` | `public abstract` | The error of the response. This will first try to grab the error from an 'error' json field at the root, then go to the http response, and then will go to the native client. Will be null if the request was successful. |
+| `Task<byte[]> ReadAsByteArrayAsync()` | `public abstract` | Read the body as a byte array. |
+| `Task<Stream> ReadAsStreamAsync()` | `public abstract` | Read the body as a stream. |
+| `Task<string> ReadAsStringAsync()` | `public abstract` | Read the body as a string. |
+

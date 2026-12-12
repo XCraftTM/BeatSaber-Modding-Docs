@@ -1,0 +1,43 @@
+---
+title: "ListSetting"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.Components.Settings.ListSetting (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.Components.Settings.ListSetting</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+  <div><strong>Inherits</strong><code>BeatSaberMarkupLanguage.Components.Settings.IncDecSetting</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Backing component for `<list-setting>` (`<` / `>` selector over `List<object>`).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `Value` | `object` | get / set |  |
+| `Values` | `IList` | get / set |  |
+
+## Constructors
+
+```csharp
+public ListSetting();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ApplyValue()` | `public virtual` |  |
+| `void DecButtonPressed()` | `public virtual` |  |
+| `void IncButtonPressed()` | `public virtual` |  |
+| `void ReceiveValue()` | `public virtual` |  |
+| `void Setup()` | `public virtual` |  |
+

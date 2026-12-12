@@ -1,0 +1,74 @@
+---
+title: "TableCell"
+description: "Verified 1.40.8 API reference for HMUI.TableCell (HMUI.dll) and Quest bs-cordl (HMUI/TableCell.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.TableCell</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>HMUI.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.SelectableCell</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/TableCell.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::TableCell</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Base class for reusable cells inside `HMUI.TableView`.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `idx` | `int` | get / set |  |
+| `reuseIdentifier` | `string` | get / set |  |
+
+## Constructors
+
+```csharp
+public TableCell();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void MoveIdx(int offset)` | `public` |  |
+| `void TableViewSetup(ITableCellOwner tableCellOwner, int idx)` | `public virtual` |  |
+| `void __WasPreparedForReuse()` | `public` |  |
+| `void InternalToggle()` | `protected virtual` |  |
+| `void WasPreparedForReuse()` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_reuseIdentifier` | `string` | `private` |
+| `_tableCellOwner` | `ITableCellOwner` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/TableCell.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_TableCell_MoveIdx, &::HMUI::TableCell::MoveIdx, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_idx_k__BackingField` | `0x64` |
+| `_reuseIdentifier` | `0x68` |
+| `_tableCellOwner` | `0x70` |
+
+</details>
+

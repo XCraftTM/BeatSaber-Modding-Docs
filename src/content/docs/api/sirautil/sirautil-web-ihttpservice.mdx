@@ -1,0 +1,48 @@
+---
+title: "IHttpService"
+description: "Verified 1.40.8 API reference for SiraUtil.Web.IHttpService (SiraUtil.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SiraUtil.Web.IHttpService</code></div>
+  <div><strong>Kind</strong><code>interface</code></div>
+  <div><strong>PC Assembly</strong><code>SiraUtil.dll</code></div>
+</div>
+
+An interface for making asynchronous HTTP calls to the internet.
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Injectable async HTTP client (`GetAsync`, `PostAsync`, `SendAsync`) with automatic User-Agent and cancellation support.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `BaseURL` | `string` | get / set | The base URL to prefix all requests with. Defaults to null. |
+| `Headers` | `IDictionary<string, string>` | get | The default headers for your requests. Token and UserAgent are synchronized with this. |
+| `Timeout` | `int` | get / set | The default delay (in seconds) until a timeout is reached. Defaults to 60. |
+| `Token` | `string` | set | The Authroization Bearer token for your requests (primarily used for auth). Defaults to null. |
+| `UserAgent` | `string` | get / set | The user agent for your requests. By default, it will be set to: '[Mod Name]/[Mod Version] ([IHttpService Provider Name]; [SiraUtil Version]; Beat Saber; [Beat Saber Version]) |
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `Task<IHttpResponse> DeleteAsync(string url, CancellationToken? cancellationToken = default)` | `public abstract` | Creates a HTTP DELETE request. |
+| `Task<IHttpResponse> DeleteAsync(string url, int timeout, CancellationToken? cancellationToken = default)` | `public abstract` | Creates a HTTP DELETE request. |
+| `Task<IHttpResponse> GetAsync(string url, IProgress<float> progress = default, CancellationToken? cancellationToken = default)` | `public abstract` | Creates a HTTP GET request. |
+| `Task<IHttpResponse> GetAsync(string url, int timeout, IProgress<float> progress = default, CancellationToken? cancellationToken = default)` | `public abstract` | Creates a HTTP GET request. |
+| `Task<IHttpResponse> PatchAsync(string url, object body = default, CancellationToken? cancellationToken = default)` | `public abstract` | Creates a HTTP PATCH request. |
+| `Task<IHttpResponse> PatchAsync(string url, int timeout, object body = default, CancellationToken? cancellationToken = default)` | `public abstract` | Creates a HTTP PATCH request. |
+| `Task<IHttpResponse> PostAsync(string url, object body = default, CancellationToken? cancellationToken = default)` | `public abstract` | Creates a HTTP POST request. |
+| `Task<IHttpResponse> PostAsync(string url, int timeout, object body = default, CancellationToken? cancellationToken = default)` | `public abstract` | Creates a HTTP POST request. |
+| `Task<IHttpResponse> PutAsync(string url, object body = default, CancellationToken? cancellationToken = default)` | `public abstract` | Creates a HTTP PUT request. |
+| `Task<IHttpResponse> PutAsync(string url, int timeout, object body = default, CancellationToken? cancellationToken = default)` | `public abstract` | Creates a HTTP PUT request. |
+| `Task<IHttpResponse> SendAsync(HTTPMethod method, string url, string body = default, IDictionary<string, string> withHeaders = default, IProgress<float> downloadProgress = default, CancellationToken? cancellationToken = default)` | `public abstract` |  |
+| `Task<IHttpResponse> SendAsync(HTTPMethod method, string url, int timeout, string body = default, IDictionary<string, string> withHeaders = default, IProgress<float> downloadProgress = default, CancellationToken? cancellationToken = default)` | `public abstract` | Sends a message asynchronously. |
+

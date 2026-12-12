@@ -1,0 +1,77 @@
+---
+title: "CurvedTextMeshPro"
+description: "Verified 1.40.8 API reference for HMUI.CurvedTextMeshPro (BeatSaber.ViewSystem.dll) and Quest bs-cordl (HMUI/CurvedTextMeshPro.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.CurvedTextMeshPro</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.ViewSystem.dll</code></div>
+  <div><strong>Inherits</strong><code>TMPro.TextMeshProUGUI</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/CurvedTextMeshPro.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::CurvedTextMeshPro</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Beat Saber's curved TextMeshProUGUI subclass used across all native and BSML UI text.
+</Aside>
+
+**Implements:** `IComponentRefresher`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `color` | `Color` | get / set |  |
+| `useScriptableObjectColors` | `bool` | get / set |  |
+
+## Constructors
+
+```csharp
+public CurvedTextMeshPro();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void __Refresh()` | `public virtual` |  |
+| `void GenerateTextMesh()` | `protected virtual` |  |
+| `void OnEnable()` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_colorSo` | `ColorSO` | `private` |
+| `_curvedCanvasSettingsHelper` | `CurvedCanvasSettingsHelper` | `private` |
+| `_curvedMeshInfos` | `CurvedMeshInfo[]` | `private` |
+| `_useScriptableObjectColors` | `bool` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/CurvedTextMeshPro.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_CurvedTextMeshPro___Refresh, &::HMUI::CurvedTextMeshPro::__Refresh, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_useScriptableObjectColors` | `0x79d` |
+| `_colorSo` | `0x7a0` |
+| `_curvedMeshInfos` | `0x7a8` |
+| `_curvedCanvasSettingsHelper` | `0x7b0` |
+
+</details>
+

@@ -1,0 +1,34 @@
+---
+title: "IAvatarSystemMetadata"
+description: "Verified 1.40.8 API reference for BeatSaber.AvatarCore.IAvatarSystemMetadata (BeatSaber.AvatarCore.dll) and Quest bs-cordl (BeatSaber/AvatarCore/IAvatarSystemMetadata.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaber.AvatarCore.IAvatarSystemMetadata</code></div>
+  <div><strong>Kind</strong><code>interface</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.AvatarCore.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "BeatSaber/AvatarCore/IAvatarSystemMetadata.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::BeatSaber::AvatarCore::IAvatarSystemMetadata</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Exposes `typeIdentifier` (`AvatarSystemIdentifier`) and `avatarCreated` task.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `avatarCreated` | `Task<bool>` | get |  |
+| `typeIdentifier` | `AvatarSystemIdentifier` | get |  |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "BeatSaber/AvatarCore/IAvatarSystemMetadata.hpp"
+```
+

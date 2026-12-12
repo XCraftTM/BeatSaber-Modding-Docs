@@ -1,0 +1,78 @@
+---
+title: "CoreGameHUDController"
+description: "Verified 1.40.8 API reference for CoreGameHUDController (Main.dll) and Quest bs-cordl (GlobalNamespace/CoreGameHUDController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>CoreGameHUDController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/CoreGameHUDController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::CoreGameHUDController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Controls gameplay HUD panels (combo, multiplier, energy bar, song progress).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `alpha` | `float` | set |  |
+| `energyPanelGo` | `GameObject` | get |  |
+| `immediateRankGo` | `GameObject` | get |  |
+| `relativeScoreGo` | `GameObject` | get |  |
+| `songProgressPanelGO` | `GameObject` | get |  |
+
+## Constructors
+
+```csharp
+public CoreGameHUDController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Initialize(InitData initData)` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_canvasGroup` | `CanvasGroup` | `private` |
+| `_energyPanelGO` | `GameObject` | `private` |
+| `_immediateRankGO` | `GameObject` | `private` |
+| `_relativeScoreGO` | `GameObject` | `private` |
+| `_songProgressPanelGO` | `GameObject` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/CoreGameHUDController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_CoreGameHUDController_Initialize, &::GlobalNamespace::CoreGameHUDController::Initialize, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_songProgressPanelGO` | `0x20` |
+| `_relativeScoreGO` | `0x28` |
+| `_immediateRankGO` | `0x30` |
+| `_energyPanelGO` | `0x38` |
+| `_canvasGroup` | `0x40` |
+
+</details>
+

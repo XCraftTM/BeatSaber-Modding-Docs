@@ -1,0 +1,109 @@
+---
+title: "VRController"
+description: "Verified 1.40.8 API reference for VRController (HMLib.dll) and Quest bs-cordl (GlobalNamespace/VRController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>VRController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>HMLib.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/VRController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::VRController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Tracked VR controller input (`node`, `triggerValue`, `verticalAxisValue`, `position`, `rotation`).
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `anchorUpdateEvent` | `Action<VRController, Pose>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `active` | `bool` | get |  |
+| `forward` | `Vector3` | get |  |
+| `mouseMode` | `bool` | get / set |  |
+| `node` | `XRNode` | get / set |  |
+| `nodeIdx` | `int` | get / set |  |
+| `poseFrame` | `int` | get |  |
+| `poseValid` | `bool` | get |  |
+| `position` | `Vector3` | get |  |
+| `rotation` | `Quaternion` | get |  |
+| `thumbstick` | `Vector2` | get |  |
+| `triggerValue` | `float` | get |  |
+| `viewAnchorTransform` | `Transform` | get |  |
+
+## Constructors
+
+```csharp
+public VRController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `Pose AdjustPose(Pose originalPose, Pose adjustment)` | `public static` |  |
+| `void Init(IVRPlatformHelper vrPlatformHelper)` | `public` |  |
+| `Pose InvertControllerPose(Pose finalPose)` | `public static` |  |
+| `bool TryGetControllerOffset(out Pose poseOffset)` | `public` |  |
+| `void UpdateAnchorOffsetPose(Pose poseOffset)` | `public` |  |
+| `void OnDisable()` | `protected` |  |
+| `void OnEnable()` | `protected` |  |
+| `void Update()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_lastTrackedPosition` | `Vector3` | `private` |
+| `_lastTrackedRotation` | `Quaternion` | `private` |
+| `_mouseMode` | `bool` | `private` |
+| `_node` | `XRNode` | `private` |
+| `_nodeIdx` | `int` | `private` |
+| `_poseFrame` | `int` | `private` |
+| `_poseValid` | `bool` | `private` |
+| `_transformOffset` | `VRControllerTransformOffset` | `private` |
+| `_viewAnchorTransform` | `Transform` | `private` |
+| `_vrPlatformHelper` | `IVRPlatformHelper` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/VRController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_VRController_Update, &::GlobalNamespace::VRController::Update, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_node` | `0x20` |
+| `_nodeIdx` | `0x24` |
+| `_viewAnchorTransform` | `0x28` |
+| `_transformOffset` | `0x30` |
+| `_vrPlatformHelper` | `0x38` |
+| `anchorUpdateEvent` | `0x40` |
+| `_lastTrackedPosition` | `0x48` |
+| `_lastTrackedRotation` | `0x54` |
+| `_poseFrame` | `0x64` |
+| `_poseValid` | `0x68` |
+| `_mouseMode` | `0x69` |
+
+</details>
+

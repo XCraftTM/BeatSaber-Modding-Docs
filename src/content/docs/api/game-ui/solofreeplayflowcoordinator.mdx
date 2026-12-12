@@ -1,0 +1,76 @@
+---
+title: "SoloFreePlayFlowCoordinator"
+description: "Verified 1.40.8 API reference for SoloFreePlayFlowCoordinator (Main.dll) and Quest bs-cordl (GlobalNamespace/SoloFreePlayFlowCoordinator.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SoloFreePlayFlowCoordinator</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>SinglePlayerLevelSelectionFlowCoordinator</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/SoloFreePlayFlowCoordinator.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::SoloFreePlayFlowCoordinator</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Solo song selection FlowCoordinator (inherits `SinglePlayerLevelSelectionFlowCoordinator`).
+</Aside>
+
+## Constructors
+
+```csharp
+public SoloFreePlayFlowCoordinator();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void __SetupFromDestination(RunLevelMenuDestination runLevelMenuDestination)` | `public` |  |
+| `void ProcessLevelCompletionResultsAfterLevelDidFinish(LevelCompletionResults levelCompletionResults, IReadonlyBeatmapData transformedBeatmapData, BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, GameplayModifiers modifiers, bool practice)` | `protected virtual` |  |
+| `void Refresh()` | `protected virtual` |  |
+| `void SinglePlayerLevelSelectionFlowCoordinatorDidActivate(bool firstActivation, bool addedToHierarchy)` | `protected virtual` |  |
+| `void SinglePlayerLevelSelectionFlowCoordinatorDidDeactivate(bool removedFromHierarchy)` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_defaultLightsPreset` | `MenuLightsPresetSO` | `private` |
+| `_menuLightsManager` | `MenuLightsManager` | `private` |
+| `_platformLeaderboardViewController` | `PlatformLeaderboardViewController` | `private` |
+| `_platformLeaderboardsModel` | `PlatformLeaderboardsModel` | `private` |
+| `_resultsClearedLightsPreset` | `MenuLightsPresetSO` | `private` |
+| `_resultsFailedLightsPreset` | `MenuLightsPresetSO` | `private` |
+| `_resultsViewController` | `ResultsViewController` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/SoloFreePlayFlowCoordinator.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_SoloFreePlayFlowCoordinator___SetupFromDestination, &::GlobalNamespace::SoloFreePlayFlowCoordinator::__SetupFromDestination, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_defaultLightsPreset` | `0x128` |
+| `_resultsClearedLightsPreset` | `0x130` |
+| `_resultsFailedLightsPreset` | `0x138` |
+| `_menuLightsManager` | `0x140` |
+| `_resultsViewController` | `0x148` |
+| `_platformLeaderboardViewController` | `0x150` |
+| `_platformLeaderboardsModel` | `0x158` |
+
+</details>
+

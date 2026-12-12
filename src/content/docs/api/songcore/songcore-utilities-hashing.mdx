@@ -1,0 +1,50 @@
+---
+title: "Hashing"
+description: "Verified 1.40.8 API reference for SongCore.Utilities.Hashing (SongCore.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SongCore.Utilities.Hashing</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>SongCore.dll</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Computes Beat Saber custom level SHA-1 hashes (`GetCustomLevelHash`).
+</Aside>
+
+## Constructors
+
+```csharp
+public Hashing();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `string ComputeCustomLevelHash(BeatmapLevel level)` | `public static` |  |
+| `string ComputeCustomLevelHash(CustomLevelFolderInfo customLevelFolderInfo, StandardLevelInfoSaveData standardLevelInfoSaveData)` | `public static` |  |
+| `string ComputeCustomLevelHash(CustomLevelFolderInfo customLevelFolderInfo, BeatmapLevelSaveData beatmapLevelSaveData)` | `public static` |  |
+| `string GetAbsolutePath(string path)` | `public static` |  |
+| `string GetCustomLevelHash(BeatmapLevel level)` | `public static` |  |
+| `string GetCustomLevelHash(CustomLevelFolderInfo customLevelFolderInfo, StandardLevelInfoSaveData standardLevelInfoSaveData)` | `public static` |  |
+| `string GetCustomLevelHash(CustomLevelFolderInfo customLevelFolderInfo, BeatmapLevelSaveData beatmapLevelSaveData)` | `public static` |  |
+| `bool IsInInstallPath(string path)` | `public static` |  |
+| `void ReadCachedAudioData()` | `public static` |  |
+| `void ReadCachedSongHashes()` | `public static` |  |
+| `bool TryGetRelativePath(string path, out string relativePath)` | `public static` |  |
+| `void UpdateCachedAudioData(HashSet<string> currentSongPaths)` | `public static` |  |
+| `void UpdateCachedHashes(HashSet<string> currentSongPaths)` | `public static` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `cachedAudioDataPath` | `string` | `static readonly` |
+| `cachedHashDataPath` | `string` | `static readonly` |
+

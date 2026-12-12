@@ -1,0 +1,90 @@
+---
+title: "ServerPlayerListViewController"
+description: "Verified 1.40.8 API reference for ServerPlayerListViewController (Main.dll) and Quest bs-cordl (GlobalNamespace/ServerPlayerListViewController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>ServerPlayerListViewController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.ViewController</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/ServerPlayerListViewController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::ServerPlayerListViewController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Vanilla multiplayer right-hand player roster panel. Reusing it requires guarding `DidActivate`/`DidDeactivate` when no vanilla `ILobbyPlayersDataModel` is bound.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didOpenInvitePanelEvent` | `System.Action` |  |
+| `kickPlayerEvent` | `Action<string>` |  |
+| `selectSuggestedBeatmapEvent` | `Action<BeatmapKey>` |  |
+| `selectSuggestedGameplayModifiersEvent` | `Action<GameplayModifiers>` |  |
+
+## Constructors
+
+```csharp
+public ServerPlayerListViewController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_buttonBinder` | `ButtonBinder` | `private` |
+| `_cantInvitePlayerHoverHint` | `HoverHint` | `private` |
+| `_gameServerPlayersTableView` | `GameServerPlayersTableView` | `private` |
+| `_invitePlatformHandler` | `IInvitePlatformHandler` | `private` |
+| `_invitePlayerButton` | `Button` | `private` |
+| `_lobbyGameStateController` | `ILobbyGameStateController` | `private` |
+| `_lobbyPlayerPermissionsModel` | `LobbyPlayerPermissionsModel` | `private` |
+| `_lobbyPlayersDataModel` | `ILobbyPlayersDataModel` | `private` |
+| `_lobbyStateDataModel` | `ILobbyStateDataModel` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/ServerPlayerListViewController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_ServerPlayerListViewController_DidActivate, &::GlobalNamespace::ServerPlayerListViewController::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_gameServerPlayersTableView` | `0x78` |
+| `_invitePlayerButton` | `0x80` |
+| `_cantInvitePlayerHoverHint` | `0x88` |
+| `_invitePlatformHandler` | `0x90` |
+| `_lobbyPlayersDataModel` | `0x98` |
+| `_lobbyStateDataModel` | `0xa0` |
+| `_lobbyPlayerPermissionsModel` | `0xa8` |
+| `_lobbyGameStateController` | `0xb0` |
+| `selectSuggestedBeatmapEvent` | `0xb8` |
+| `selectSuggestedGameplayModifiersEvent` | `0xc0` |
+| `kickPlayerEvent` | `0xc8` |
+| `didOpenInvitePanelEvent` | `0xd0` |
+| `_buttonBinder` | `0xd8` |
+
+</details>
+

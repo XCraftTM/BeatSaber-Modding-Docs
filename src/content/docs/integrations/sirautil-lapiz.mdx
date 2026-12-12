@@ -1,0 +1,265 @@
+---
+title: SiraUtil, Lapiz & Custom Sabers
+description: Zenjector installers, Affinity scoped Harmony patches, custom saber model caveats, SiraLog, score submission, and Quest Lapiz vs direct Scotland2 hooks on Beat Saber 1.40.8+.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+**SiraUtil** (PC) and **Lapiz** (its Meta Quest C++ port) bridge Beat Saber's internal **Zenject** dependency-injection containers with user mods. Beyond DI installers, SiraUtil also provides container-scoped Harmony patching (**Affinity**), custom saber orchestration (**SiraUtil.Sabers**), score submission blocking (**Submission**), HTTP services, and structured logging.
+
+---
+
+## `Zenjector` Installers & `Location` Targets
+
+Instead of finding singletons with `GameObject.Find` or `Resources.FindObjectsOfTypeAll`, `Zenjector` injects your installers cleanly into Beat Saber's exact scene containers.
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+Receive [`Zenjector`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-zenject-zenjector/) in your BSIPA `[Init]` constructor alongside `IPA.Logging.Logger`:
+
+```csharp
+using IPA;
+using IPA.Logging;
+using SiraUtil.Zenject;
+
+[Plugin(RuntimeOptions.DynamicInit)]
+public sealed class Plugin
+{
+    [Init]
+    public Plugin(Logger ipaLogger, Zenjector zenjector)
+    {
+        // Makes SiraLog injectable in every container where you install bindings
+        zenjector.UseLogger(ipaLogger);
+
+        // Enables SiraUtil.Web.IHttpService with an automatic mod User-Agent
+        zenjector.UseHttpService();
+
+        // Install into App (lifetime of game), Menu, and Standard/Multiplayer gameplay
+        zenjector.Install<AppInstaller>(Location.App);
+        zenjector.Install<MenuInstaller>(Location.Menu);
+        zenjector.Install<GameplayInstaller>(Location.StandardPlayer | Location.MultiPlayer);
+
+        // Lightweight inline installer without defining an Installer class
+        zenjector.Install(Location.Menu, container =>
+        {
+            container.BindInterfacesAndSelfTo<MyMenuCoordinator>().AsSingle();
+        });
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+Include `"lapiz/shared/zenject/Zenjector.hpp"` and `"lapiz/shared/zenject/Location.hpp"`, acquire a `Lapiz::Zenject::Zenjector*` during `late_load()`, and register your `custom-types` Zenject installer or inline lambda:
+
+```cpp
+#include "lapiz/shared/zenject/Zenjector.hpp"
+#include "lapiz/shared/zenject/Location.hpp"
+#include "lapiz/shared/utilities/ZenjectExtensions.hpp"
+
+void registerLapizInstallers(modloader::ModInfo const& modInfo) {
+    auto* zenjector = Lapiz::Zenject::Zenjector::Get(modInfo);
+
+    // Register a custom-types Zenject::Installer subclass
+    zenjector->Install<MyMenuInstaller*>(Lapiz::Zenject::Location::Menu);
+
+    // Or bind directly via a callback lambda
+    zenjector->Install(
+        Lapiz::Zenject::Location::StandardPlayer,
+        [](Zenject::DiContainer* container) {
+            container->BindInterfacesAndSelfTo<MyGameplayController*>()->AsSingle();
+        });
+}
+```
+
+<Aside type="caution" title="Subtle PC vs Quest Lapiz Differences">
+- Enum member names differ slightly: PC SiraUtil uses `Location.MultiPlayer` and `Location.Singleplayer`, whereas Quest Lapiz uses `Location::Multi` and `Location::SinglePlayer`.
+- `Zenjector::UseHttpService()`, `UseMetadataBinder()`, and `UseLapizSync()` are **empty no-op stubs** in Quest Lapiz (`Zenjector.hpp`)—use `web-utils` and `paper2_scotland2` on Quest instead.
+</Aside>
+
+</TabItem>
+</Tabs>
+
+### `Location` Flags Reference
+
+| PC (`SiraUtil.Zenject.Location`) | Quest (`Lapiz::Zenject::Location`) | Backing Beat Saber Context |
+| --- | --- | --- |
+| `Location.App` | `Location::App` | Root application context (`PCAppInit` / `QuestAppInit`). Survives scene transitions. |
+| `Location.Menu` | `Location::Menu` | Main menu context (`MainSettingsMenuViewControllersInstaller`). |
+| `Location.StandardPlayer` | `Location::StandardPlayer` | Solo & Party gameplay (`StandardGameplayInstaller`). |
+| `Location.CampaignPlayer` | `Location::CampaignPlayer` | Campaign missions (`MissionGameplayInstaller`). |
+| `Location.MultiPlayer` | `Location::Multi` | Local active multiplayer player (`MultiplayerLocalActivePlayerInstaller`). |
+| `Location.Player` | `Location::Player` | Bitwise union of `StandardPlayer \| CampaignPlayer \| Multi(Player)`. |
+| `Location.GameCore` | `Location::GameCore` | Shared level-core context (`GameCoreSceneSetup`)—level data exists, player sabers/audio may not yet. |
+| `Location.Singleplayer` | `Location::SinglePlayer` | `StandardPlayer \| CampaignPlayer \| Tutorial`. |
+| `Location.AlwaysMultiPlayer` | `Location::AlwaysMultiPlayer` | Local multiplayer player whether active or spectating (`MultiplayerLocalPlayerInstaller`). |
+| `Location.InactiveMultiPlayer` | `Location::InactiveMultiPlayer` | Local player while spectating in vanilla multiplayer. |
+
+---
+
+## Scoped Patching with `SiraUtil.Affinity` (PC)
+
+Global `Harmony.PatchAll()` calls stay active forever unless you manually track and unpatch them, and Harmony patch methods must be `static`—forcing awkward static global state to reach your DI services.
+
+**SiraUtil Affinity** solves both problems:
+
+- Any Zenject-bound service implementing [`IAffinity`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-affinity-iaffinity/) can declare **instance** patch methods with [`[AffinityPatch]`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-affinity-affinitypatchattribute/), [`[AffinityPrefix]`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-affinity-affinityprefixattribute/), and [`[AffinityPostfix]`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-affinity-affinitypostfixattribute/).
+- Patches are applied **only while that Zenject container is alive** (e.g., only during `Location.StandardPlayer`) and are **automatically removed** when the scene unloads or the mod disables!
+
+```csharp
+using SiraUtil.Affinity;
+using SiraUtil.Logging;
+
+internal sealed class PauseGatePatch : IAffinity
+{
+    private readonly SiraLog _log;
+    private readonly MySessionState _session;
+
+    // Normal Zenject constructor injection — zero static globals!
+    public PauseGatePatch(SiraLog log, MySessionState session)
+    {
+        _log = log;
+        _session = session;
+    }
+
+    [AffinityPrefix]
+    [AffinityPatch(typeof(PauseController), nameof(PauseController.Pause))]
+    private bool OnBeforePause()
+    {
+        if (!_session.AllowPause)
+        {
+            _log.Debug("Blocked vanilla pause during synchronized round.");
+            return false; // Skip original PauseController.Pause()
+        }
+        return true;
+    }
+
+    [AffinityPostfix]
+    [AffinityPatch(typeof(StandardLevelGameplayManager), nameof(StandardLevelGameplayManager.Start))]
+    private void AfterGameplayStart()
+    {
+        _log.Info("Standard gameplay initialized.");
+    }
+}
+```
+
+Bind it with `AsSingle()` via `BindInterfacesTo` or `BindInterfacesAndSelfTo` so SiraUtil's Affinity manager discovers the `IAffinity` registration:
+
+```csharp
+Container.BindInterfacesTo<PauseGatePatch>().AsSingle();
+```
+
+<Aside type="tip" title="When You Still Need Raw Harmony on PC">
+Affinity requires compile-time `typeof(...)` references to the target class. When optionally patching an **unreferenced soft-dependency mod** (like `BetterSongSearch` or `IntroSkip`) whose types are internal or may not be installed, use reflection + a dedicated `Harmony` instance that calls `UnpatchSelf()` in `IDisposable.Dispose()`.
+</Aside>
+
+---
+
+## Custom Sabers: `SiraUtil.Sabers`, `Lapiz::Sabers` & the Empty-Shell Prefab Trap
+
+Both SiraUtil and Lapiz expose a custom saber subsystem so visual mods (like CustomSabersLite, SaberFactory, or Qosmetics Whackers) can replace or recolor saber meshes cleanly without fighting each other:
+
+- **PC (`SiraUtil.Sabers`)**:
+  - [`SaberModelManager`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-sabers-sabermodelmanager/): Query `GetSaberModelController(Saber)` or recolor dynamically with `SetColor(Saber, Color)` and listen to `ColorUpdated`.
+  - [`SiraSaberFactory`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-sabers-sirasaberfactory/): `Spawn(SaberType)` creates an additional [`SiraSaber`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-sabers-sirasaber/) honoring the player's installed saber model provider.
+  - `SaberModelProvider` / `SaberModelRegistration`: Register a custom `SaberModelController` factory via Zenject (`Container.BindInstance(SaberModelRegistration.Create<MySaberModelController>(priority))`).
+- **Quest (`Lapiz::Sabers`)**:
+  - Mirror headers under `lapiz/shared/sabers/`: `SaberModelManager.hpp`, `LapizSaberFactory.hpp`, `LapizSaber.hpp`, and `SaberModelRegistration.hpp`.
+
+### Critical Pitfall: Custom Saber Mods Leave `_saberModelControllerPrefab` as an Empty Shell
+
+A very common bug occurs in multiplayer, replay, and spectator mods that try to give remote avatars realistic sabers by reading `SaberModelContainer._saberModelControllerPrefab` and instantiating it directly:
+
+1. Vanilla Beat Saber stores a ready-to-render `BasicSaberModel` prefab in `SaberModelContainer._saberModelControllerPrefab`.
+2. **When a custom saber mod is installed via SiraUtil / SaberModelProvider**, it often replaces `_saberModelControllerPrefab` with an **empty shell GameObject** (no `MeshFilter` meshes attached yet!). The actual custom meshes are only created later when Beat Saber calls `SaberModelController.Init(Transform parent, Saber saber)` on a real gameplay `Saber`.
+3. If your mod instantiates `_saberModelControllerPrefab` and only calls `InitColor(SaberType)` (without a full gameplay `Saber` + SiraUtil lifecycle), you silently spawn an **invisible empty GameObject**—and if you hid your fallback saber mesh behind it, remote players appear to swing bare hands!
+
+### Safe Pattern: Inspect Meshes & Keep a Clean Fallback
+
+Always validate that both the candidate prefab and the instantiated saber contain actual visible meshes (`MeshFilter.sharedMesh != null` + enabled `Renderer`), fall back to Beat Saber's built-in `BasicSaberModel` asset if the prefab is an empty shell, and keep a clean glowing primitive fallback if all else fails:
+
+```csharp
+using System.Linq;
+using IPA.Utilities;
+using UnityEngine;
+
+public static class SafeRemoteSaberPrefab
+{
+    public static SaberModelController? FindRenderableSaberPrefab()
+    {
+        // 1. Try the active scene's SaberModelContainer prefab first
+        SaberModelContainer? container = Resources
+            .FindObjectsOfTypeAll<SaberModelContainer>()
+            .FirstOrDefault(c => c.gameObject.scene.IsValid());
+
+        if (container != null)
+        {
+            SaberModelController? candidate = FieldAccessor<SaberModelContainer, SaberModelController>
+                .Get(container, "_saberModelControllerPrefab");
+
+            if (candidate != null && HasMeshAsset(candidate.gameObject))
+            {
+                return candidate;
+            }
+        }
+
+        // 2. Custom saber mod replaced the prefab with an empty SiraUtil shell:
+        //    fall back to Beat Saber's built-in non-scene BasicSaberModel prefab asset.
+        return Resources
+            .FindObjectsOfTypeAll<SaberModelController>()
+            .FirstOrDefault(c => c != null && !c.gameObject.scene.IsValid() && HasMeshAsset(c.gameObject));
+    }
+
+    public static bool HasMeshAsset(GameObject go) =>
+        go.GetComponentsInChildren<MeshFilter>(includeInactive: true)
+          .Any(mf => mf != null && mf.sharedMesh != null);
+
+    public static bool HasVisibleMesh(GameObject go) =>
+        go.GetComponentsInChildren<MeshFilter>(includeInactive: false)
+          .Any(mf => mf != null && mf.sharedMesh != null &&
+                     mf.GetComponent<Renderer>() is Renderer r && r.enabled);
+}
+```
+
+When driving trails on cloned remote sabers, feed a dedicated [`SaberMovementData`](/BeatSaber-Modding-Docs/api/game-gameplay/sabermovementdata/) buffer every frame (`AddNewData(topWorldPos, bottomWorldPos, TimeHelper.time)`) and wire `_saberTrail.Setup(color.linear, movementData)`—remembering Beat Saber's [`SaberTrail`](/BeatSaber-Modding-Docs/api/game-gameplay/sabertrail/) expects a **linear** color (`color.linear`).
+
+---
+
+## Other Essential SiraUtil Services (PC)
+
+- **Score Submission ([`SiraUtil.Submissions.Submission`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-submissions-submission/))**: Inject `[InjectOptional] Submission?` in gameplay containers and call `DisableScoreSubmission("YourMod", "Reason")` whenever gameplay rules are altered. Covered in full detail in [Counters+, BetterSongSearch & Score Submission](/BeatSaber-Modding-Docs/integrations/ecosystem-mods/).
+- **HTTP Client ([`SiraUtil.Web.IHttpService`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-web-ihttpservice/))**: Opt in via `zenjector.UseHttpService()`, then inject `IHttpService` for async `GetAsync`, `PostAsync`, and `SendAsync` requests with progress reporting and cancellation support.
+- **Structured Logging ([`SiraUtil.Logging.SiraLog`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-logging-siralog/))**: Opt in via `zenjector.UseLogger(ipaLogger)`, then inject `SiraLog` for `Info`, `Debug`, `Warn`, `Error`, and `Critical` calls without passing static logger singletons around.
+
+---
+
+## Quest Architecture: When to Use Lapiz vs Direct Scotland2 Hooks
+
+On PC, SiraUtil + Zenject is almost universally the right default because C# reflection and Zenject binding metadata are native to the runtime.
+
+On **Meta Quest (IL2CPP + C++20)**, Lapiz works well for standard menu/gameplay mods—**especially** if you are already injecting custom sabers via `Lapiz::Sabers` or want DI parity with a PC port—but it also adds:
+
+- An extra runtime `.qmod` dependency (`lapiz`) whose version must match your target Beat Saber patch.
+- `custom-types` Zenject reflection registration (`DECLARE_CLASS_CODEGEN_INTERFACES` + `Zenject::IInitializable*` / `ITickable*` / `IDisposable*`), where subtle IL2CPP method-signature mismatches or scene teardown orderings can cause hard-to-trace crashes.
+
+| Scenario on Quest | Recommended Approach |
+| --- | --- |
+| Custom saber models / recoloring (`Lapiz::Sabers`) | **Use Lapiz** (`Lapiz::Sabers` + `Zenjector::Install`). |
+| Large port of an existing SiraUtil PC mod with many Zenject services | **Use Lapiz** for container lifecycle parity. |
+| Complex real-time systems (custom multiplayer, audio/voice, live replay, native UI reuse) | **Prefer direct Scotland2 hooks + `MainThreadScheduler`** (`BSML::MainThreadScheduler::Schedule` or your own lock-protected main-thread queue driven by a single `Update` hook). Fewer moving parts, zero Zenject binding surprises across scene transitions, and minimal runtime `.qmod` dependencies! |
+
+<Aside type="tip" title="Mixing Both Cleanly">
+Even if you skip `Lapiz::Zenject`, you can still use `BSML::MainThreadScheduler::Schedule(...)` (bundled with `Quest-BSML`) or a lightweight `std::mutex`-guarded queue drained from a single hooked `MainSystemInit` / `UnityEngine::MonoBehaviour::Update` tick to keep every Unity call strictly on the main thread.
+</Aside>
+
+## Related API Reference Pages
+
+- [`SiraUtil.Zenject.Zenjector`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-zenject-zenjector/) & [`Location`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-zenject-location/)
+- [`SiraUtil.Affinity.IAffinity`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-affinity-iaffinity/) & [`AffinityPatchAttribute`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-affinity-affinitypatchattribute/)
+- [`SiraUtil.Sabers.SaberModelManager`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-sabers-sabermodelmanager/) & [`SiraSaberFactory`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-sabers-sirasaberfactory/)
+- [`SaberModelContainer`](/BeatSaber-Modding-Docs/api/game-gameplay/sabermodelcontainer/), [`SaberModelController`](/BeatSaber-Modding-Docs/api/game-gameplay/sabermodelcontroller/) & [`SaberTrail`](/BeatSaber-Modding-Docs/api/game-gameplay/sabertrail/)
+- [`SiraUtil.Logging.SiraLog`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-logging-siralog/) & [`SiraUtil.Web.IHttpService`](/BeatSaber-Modding-Docs/api/sirautil/sirautil-web-ihttpservice/)

@@ -1,0 +1,64 @@
+---
+title: "StandardLevelReturnToMenuController"
+description: "Verified 1.40.8 API reference for StandardLevelReturnToMenuController (Main.dll) and Quest bs-cordl (GlobalNamespace/StandardLevelReturnToMenuController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>StandardLevelReturnToMenuController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/StandardLevelReturnToMenuController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::StandardLevelReturnToMenuController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Cleanly exits an active standard level back to the menu (`ReturnToMenu()`).
+</Aside>
+
+**Implements:** `IReturnToMenuController`
+
+## Constructors
+
+```csharp
+public StandardLevelReturnToMenuController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ReturnToMenu()` | `public virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_prepareLevelCompletionResults` | `PrepareLevelCompletionResults` | `private` |
+| `_standardLevelSceneSetupData` | `StandardLevelScenesTransitionSetupDataSO` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/StandardLevelReturnToMenuController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_StandardLevelReturnToMenuController_ReturnToMenu, &::GlobalNamespace::StandardLevelReturnToMenuController::ReturnToMenu, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_standardLevelSceneSetupData` | `0x20` |
+| `_prepareLevelCompletionResults` | `0x28` |
+
+</details>
+

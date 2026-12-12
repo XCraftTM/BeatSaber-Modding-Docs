@@ -1,0 +1,82 @@
+---
+title: "PlayerDataModel"
+description: "Verified 1.40.8 API reference for PlayerDataModel (DataModels.dll) and Quest bs-cordl (GlobalNamespace/PlayerDataModel.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>PlayerDataModel</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>DataModels.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/PlayerDataModel.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::PlayerDataModel</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+MonoBehaviour wrapper around `PlayerData` and `PlayerDataFileModel`.
+</Aside>
+
+**Implements:** `IPlayerDataModel`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `playerData` | `PlayerData` | get |  |
+| `playerDataFileModel` | `PlayerDataFileModel` | get |  |
+
+## Constructors
+
+```csharp
+public PlayerDataModel();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ResetData()` | `public` |  |
+| `void Save()` | `public` |  |
+| `Task SaveAsync()` | `public` |  |
+| `Task UndoUnsavedChangesAsync()` | `public` |  |
+| `void OnApplicationPause(bool pauseStatus)` | `protected` |  |
+| `void OnDisable()` | `protected` |  |
+
+## Public Fields
+
+| Field | Type | Modifiers |
+| --- | --- | --- |
+| `kPlayerDataSaveInjectID` | `string` | `static const = "SavedPlayerData"` |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_playerData` | `PlayerData` | `private` |
+| `_playerDataFileModel` | `PlayerDataFileModel` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/PlayerDataModel.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_PlayerDataModel_ResetData, &::GlobalNamespace::PlayerDataModel::ResetData, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_playerData` | `0x20` |
+| `_playerDataFileModel` | `0x28` |
+
+</details>
+

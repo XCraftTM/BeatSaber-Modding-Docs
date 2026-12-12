@@ -1,0 +1,93 @@
+---
+title: "BasicBeatmapObjectManager"
+description: "Verified 1.40.8 API reference for BasicBeatmapObjectManager (Main.dll) and Quest bs-cordl (GlobalNamespace/BasicBeatmapObjectManager.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BasicBeatmapObjectManager</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>BeatmapObjectManager</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/BasicBeatmapObjectManager.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::BasicBeatmapObjectManager</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Default concrete implementation of `BeatmapObjectManager` in standard gameplay.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `activeObstacleControllers` | `List<ObstacleController>` | get |  |
+
+## Constructors
+
+```csharp
+public BasicBeatmapObjectManager();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ProcessNoteData(NoteData noteData, ref NoteSpawnData noteSpawnData, bool forceIsFirstNoteBehaviour)` | `public virtual` |  |
+| `void ProcessObstacleData(ObstacleData obstacleData, ref ObstacleSpawnData obstacleSpawnData)` | `public virtual` |  |
+| `void ProcessSliderData(SliderData sliderData, ref SliderSpawnData sliderSpawnData)` | `public virtual` |  |
+| `void __InvalidateBombNotePool()` | `public` |  |
+| `void __InvalidateGameNotePools()` | `public` |  |
+| `void DespawnInternal(ObstacleController obstacleController)` | `protected virtual` |  |
+| `void DespawnInternal(NoteController noteController)` | `protected virtual` |  |
+| `void DespawnInternal(SliderController sliderNoteController)` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_basicGameNotePoolContainer` | `MemoryPoolContainer<GameNoteController>` | `private` |
+| `_bombNotePoolContainer` | `MemoryPoolContainer<BombNoteController>` | `private` |
+| `_burstSliderGameNotePoolContainer` | `MemoryPoolContainer<BurstSliderGameNoteController>` | `private` |
+| `_burstSliderHeadGameNotePoolContainer` | `MemoryPoolContainer<GameNoteController>` | `private` |
+| `_firstBasicNoteTime` | `float?` | `private` |
+| `_initData` | `InitData` | `private` |
+| `_obstaclePoolContainer` | `MemoryPoolContainer<ObstacleController>` | `private` |
+| `_random` | `Random` | `private` |
+| `_sliderControllerPool` | `Pool` | `private` |
+| `_sliderNotePoolContainersDictionary` | `Dictionary<LengthType, MemoryPoolContainer<SliderController>>` | `private` |
+| `_variableMovementDataProvider` | `VariableMovementDataProvider` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/BasicBeatmapObjectManager.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_BasicBeatmapObjectManager_ProcessNoteData, &::GlobalNamespace::BasicBeatmapObjectManager::ProcessNoteData, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_sliderControllerPool` | `0xa0` |
+| `_variableMovementDataProvider` | `0xa8` |
+| `_initData` | `0xb0` |
+| `_random` | `0xb8` |
+| `_basicGameNotePoolContainer` | `0xc0` |
+| `_burstSliderHeadGameNotePoolContainer` | `0xc8` |
+| `_burstSliderGameNotePoolContainer` | `0xd0` |
+| `_bombNotePoolContainer` | `0xd8` |
+| `_obstaclePoolContainer` | `0xe0` |
+| `_sliderNotePoolContainersDictionary` | `0xe8` |
+| `_firstBasicNoteTime` | `0xf0` |
+
+</details>
+

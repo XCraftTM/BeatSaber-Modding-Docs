@@ -1,0 +1,109 @@
+---
+title: "LobbySetupViewController"
+description: "Verified 1.40.8 API reference for LobbySetupViewController (Main.dll) and Quest bs-cordl (GlobalNamespace/LobbySetupViewController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>LobbySetupViewController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.ViewController</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/LobbySetupViewController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::LobbySetupViewController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Vanilla multiplayer center lobby view (`_beatmapSelectionView`, `_modifiersSelectionView`, `_startGameReadyButton`, `_cancelGameUnreadyButton`). Often reused for native-looking custom lobbies.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `cancelGameOrUnreadyEvent` | `System.Action` |  |
+| `clearSuggestedBeatmapEvent` | `System.Action` |  |
+| `clearSuggestedModifiersEvent` | `System.Action` |  |
+| `selectBeatmapEvent` | `System.Action` |  |
+| `selectModifiersEvent` | `System.Action` |  |
+| `startGameOrReadyEvent` | `System.Action` |  |
+
+## Constructors
+
+```csharp
+public LobbySetupViewController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void SetLobbyPlayerData(ILobbyPlayerData lobbyPlayerData)` | `public` |  |
+| `void SetLobbyState(MultiplayerLobbyState lobbyState)` | `public` |  |
+| `void SetPlayerActiveState(bool isActive)` | `public` |  |
+| `void SetPlayersMissingLevelText(string playersMissingLevelText)` | `public` |  |
+| `void SetStartGameEnabled(CannotStartGameReason cannotStartGameReason)` | `public` |  |
+| `void Setup(BeatmapLevelSelectionMask selectionMask, bool isPartyOwner, bool allowSongSelection, bool allowModifierSelection, bool isManaged, bool isQuickStart)` | `public` |  |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void OnDestroy()` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_beatmapSelectionView` | `EditableBeatmapSelectionView` | `private` |
+| `_cancelGameUnreadyButton` | `Button` | `private` |
+| `_cancelUnreadyText` | `LocalizedTextMeshProUGUI` | `private` |
+| `_cantStartGameHoverHint` | `HoverHint` | `private` |
+| `_isPartyOwner` | `bool` | `private` |
+| `_isQuickStart` | `bool` | `private` |
+| `_modifiersSelectionView` | `EditableModifiersSelectionView` | `private` |
+| `_playerMissingLevelHoverHintWrapper` | `GameObject` | `private` |
+| `_playersMissingLevelHoverHint` | `HoverHint` | `private` |
+| `_serverSettings` | `GameServersFilterText` | `private` |
+| `_spectatorWarningTextWrapper` | `GameObject` | `private` |
+| `_startGameReadyButton` | `Button` | `private` |
+| `_startReadyText` | `LocalizedTextMeshProUGUI` | `private` |
+| `_suggestionHeader` | `GameObject` | `private` |
+| `_toggleBinder` | `ToggleBinder` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/LobbySetupViewController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_LobbySetupViewController_DidActivate, &::GlobalNamespace::LobbySetupViewController::DidActivate, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_startGameReadyButton` | `0x78` |
+| `_cancelGameUnreadyButton` | `0x80` |
+| `_startReadyText` | `0x88` |
+| `_cancelUnreadyText` | `0x90` |
+| `_serverSettings` | `0x98` |
+| `_suggestionHeader` | `0xa0` |
+| `_beatmapSelectionView` | `0xa8` |
+| `_modifiersSelectionView` | `0xb0` |
+| `_cantStartGameHoverHint` | `0xb8` |
+| `_playerMissingLevelHoverHintWrapper` | `0xc0` |
+| `_playersMissingLevelHoverHint` | `0xc8` |
+| `_spectatorWarningTextWrapper` | `0xd0` |
+| `_toggleBinder` | `0xd8` |
+| `selectBeatmapEvent` | `0xe0` |
+| `selectModifiersEvent` | `0xe8` |
+| `startGameOrReadyEvent` | `0xf0` |
+| `_isPartyOwner` | `0x110` |
+| `_isQuickStart` | `0x111` |
+
+</details>
+

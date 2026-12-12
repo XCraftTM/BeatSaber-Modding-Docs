@@ -1,0 +1,69 @@
+---
+title: "Screen"
+description: "Verified 1.40.8 API reference for HMUI.Screen (BeatSaber.ViewSystem.dll) and Quest bs-cordl (HMUI/Screen.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.Screen</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.ViewSystem.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.ScreenBase</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/Screen.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::Screen</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Curved world-space canvas host (`LeftScreen`, `MainScreen`, `RightScreen`) that presents one root `ViewController`.
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `isBeingDestroyed` | `bool` | get |  |
+
+## Constructors
+
+```csharp
+public Screen();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void SetRootViewController(ViewController newRootViewController, AnimationType animationType)` | `public` |  |
+| `void OnDestroy()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_isBeingDestroyed` | `bool` | `private` |
+| `_rootViewController` | `ViewController` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/Screen.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_Screen_SetRootViewController, &::HMUI::Screen::SetRootViewController, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_rootViewController` | `0x20` |
+| `_isBeingDestroyed` | `0x28` |
+
+</details>
+

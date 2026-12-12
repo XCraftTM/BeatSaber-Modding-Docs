@@ -1,0 +1,89 @@
+---
+title: "RangeValuesTextSlider"
+description: "Verified 1.40.8 API reference for HMUI.RangeValuesTextSlider (HMUI.dll) and Quest bs-cordl (HMUI/RangeValuesTextSlider.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>HMUI.RangeValuesTextSlider</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>HMUI.dll</code></div>
+  <div><strong>Inherits</strong><code>HMUI.TextSlider</code></div>
+  <div><strong>Quest Header</strong><code>#include "HMUI/RangeValuesTextSlider.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::HMUI::RangeValuesTextSlider</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Continuous/stepped VR slider backing BSML's `<slider-setting>`.
+</Aside>
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `valueDidChangeEvent` | `Action<RangeValuesTextSlider, float>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `interactable` | `bool` | set |  |
+| `maxValue` | `float` | get / set |  |
+| `minValue` | `float` | get / set |  |
+| `value` | `float` | get / set |  |
+
+## Constructors
+
+```csharp
+public RangeValuesTextSlider();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `float ConvertFromNormalizedValue(float normalizedValue)` | `public` |  |
+| `float NormalizeValue(float rangeValue)` | `public` |  |
+| `void Awake()` | `protected virtual` |  |
+| `void OnDestroy()` | `protected virtual` |  |
+| `string TextForNormalizedValue(float normalizedValue)` | `protected virtual` |  |
+| `string TextForValue(float value)` | `protected virtual` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_buttonBinder` | `ButtonBinder` | `private` |
+| `_decButton` | `Button` | `private` |
+| `_incButton` | `Button` | `private` |
+| `_maxValue` | `float` | `private` |
+| `_minValue` | `float` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "HMUI/RangeValuesTextSlider.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_RangeValuesTextSlider_Awake, &::HMUI::RangeValuesTextSlider::Awake, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_minValue` | `0x144` |
+| `_maxValue` | `0x148` |
+| `_decButton` | `0x150` |
+| `_incButton` | `0x158` |
+| `valueDidChangeEvent` | `0x160` |
+| `_buttonBinder` | `0x168` |
+
+</details>
+

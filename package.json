@@ -1,0 +1,20 @@
+{
+  "name": "beatsaber-modding-docs",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Comprehensive Beat Saber 1.40.8+ PC & Quest Modding Guide, BSML Reference, Mod Integrations, and Verified Dual-Platform API Documentation",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "extract:api": "dotnet run --project tools/ApiExtractor/ApiExtractor.csproj -- --bs-dir /home/CodeProjects/BeatSaber-1.40.8 --quest-includes /home/CodeProjects/XC-BeatSaber/quest/xc-core/extern/includes --out src/content/docs/api"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.34.0",
+    "astro": "^5.7.0",
+    "sharp": "^0.34.1"
+  }
+}

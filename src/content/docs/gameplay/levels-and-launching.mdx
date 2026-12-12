@@ -1,0 +1,355 @@
+---
+title: Song Catalog, BeatmapKey & Level Launching
+description: Beat Saber 1.35–1.40.8+ level data model (BeatmapLevel, BeatmapKey, BeatmapBasicData), resolving OST/DLC/custom maps via BeatmapLevelsModel, exact MenuTransitionsHelper.StartStandardLevel parameters, PracticeSettings 1.0s lead-in, and LevelCompletionResults.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+Between Beat Saber `1.34` and `1.35+`, Beat Games replaced the old interface-heavy beatmap catalog (`IPreviewBeatmapLevel`, `IBeatmapLevel`, `IDifficultyBeatmap`, `IDifficultyBeatmapSet`) with a unified concrete model built around **`BeatmapLevel`**, **`BeatmapKey`**, and **`BeatmapBasicData`**. Most outdated tutorials still reference the removed `1.29` interfaces—this guide documents the verified **1.40.8+** APIs on both PC and Quest.
+
+---
+
+## The 1.35–1.40.8 Data Model Migration
+
+| Legacy (`<= 1.34`) | Modern (`1.35–1.40.8+`) | Purpose |
+| --- | --- | --- |
+| `IPreviewBeatmapLevel` / `IBeatmapLevel` | [`BeatmapLevel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevel/) | Unified song record (`levelID`, `songName`, `songAuthorName`, `songDuration`, `songTimeOffset`, `beatsPerMinute`, `previewMediaData`) |
+| `IDifficultyBeatmap` | [`BeatmapKey`](/BeatSaber-Modding-Docs/api/game-levels/beatmapkey/) + [`BeatmapBasicData`](/BeatSaber-Modding-Docs/api/game-levels/beatmapbasicdata/) | Value-type chart identifier + per-difficulty metadata (`noteJumpMovementSpeed`, `notesCount`, `bombsCount`, `obstaclesCount`, `beatmapColorScheme`) |
+| `IBeatmapLevelPack` | [`BeatmapLevelPack`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevelpack/) | Concrete pack container (`packID`, `packName`, `beatmapLevels`) |
+| `BeatmapLevel.GetCoverImageAsync` | `level.previewMediaData.GetCoverSpriteAsync()` | Async media loader via [`IPreviewMediaData`](/BeatSaber-Modding-Docs/api/game-levels/ipreviewmediadata/) |
+
+<Aside type="caution" title="Dual-Platform Gotcha: BeatmapKey Constructor Parameter Order!">
+In **C# (`DataModels.dll`)**, the constructor signature is:
+```csharp
+new BeatmapKey(string levelId, BeatmapCharacteristicSO beatmapCharacteristic, BeatmapDifficulty difficulty)
+```
+In **Quest C++ (`bs-cordl`)**, `BeatmapKey` is a value struct whose C++ aggregate constructor matches **IL2CPP field layout order** instead of C# constructor order:
+```cpp
+// Field-order value constructor in GlobalNamespace/BeatmapKey.hpp:
+GlobalNamespace::BeatmapKey key(characteristicSO, difficulty, levelId);
+```
+Always pass `(characteristic, difficulty, levelId)` to the C++ `BeatmapKey(...)` constructor, and pass `byref(key)` to methods taking `in BeatmapKey`!
+</Aside>
+
+---
+
+## Resolving OST, DLC & Custom Levels
+
+[`BeatmapLevelsModel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevelsmodel/) indexes all OST, DLC, and SongCore-loaded custom levels under one lookup API (`GetBeatmapLevel(string levelId)`). Pair it with [`BeatmapCharacteristicCollection`](/BeatSaber-Modding-Docs/api/game-levels/beatmapcharacteristiccollection/) to turn a serialized characteristic name (such as `"Standard"`, `"OneSaber"`, `"NoArrows"`, `"90Degree"`, `"360Degree"`, or `"Lawless"`) into a [`BeatmapCharacteristicSO`](/BeatSaber-Modding-Docs/api/game-levels/beatmapcharacteristicso/).
+
+Custom level IDs follow Beat Saber's SHA-1 format:
+
+```text
+custom_level_<40-HEX-UPPERCASE-SHA1>
+```
+
+> **Note:** SongCore may occasionally append a duplicate folder suffix (e.g. `custom_level_<SHA1> (1)`) if two folders contain identical hashes. When resolving a map by hash across PC and Quest multiplayer clients, normalize by checking `GetBeatmapLevel("custom_level_" + upperHash)` first, then falling back to prefix-matching `custom_level_<UPPER_HASH>` against installed custom levels (or `SongCore.Loader.GetLevelByHash` on PC / `SongCore::API::Loading::GetLevelByHash` on Quest).
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+#nullable enable
+using System.Linq;
+
+BeatmapLevel? ResolveChart(
+    BeatmapLevelsModel levelsModel,
+    BeatmapCharacteristicCollection characteristics,
+    string levelId,
+    string characteristicName,
+    BeatmapDifficulty difficulty,
+    out BeatmapKey beatmapKey,
+    out BeatmapBasicData? basicData)
+{
+    beatmapKey = default;
+    basicData = null;
+
+    BeatmapLevel? level = levelsModel.GetBeatmapLevel(levelId);
+    if (level == null && levelId.StartsWith("custom_level_"))
+    {
+        string hash = levelId.Substring("custom_level_".Length);
+        level = SongCore.Loader.GetLevelByHash(hash);
+    }
+
+    BeatmapCharacteristicSO? characteristic =
+        characteristics.GetBeatmapCharacteristicBySerializedName(characteristicName);
+    if (level == null || characteristic == null)
+    {
+        return null;
+    }
+
+    // Verify that the requested difficulty actually exists on this chart
+    basicData = level.GetDifficultyBeatmapData(characteristic, difficulty);
+    if (basicData == null)
+    {
+        return null;
+    }
+
+    beatmapKey = new BeatmapKey(level.levelID, characteristic, difficulty);
+    return level;
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "GlobalNamespace/BeatmapBasicData.hpp"
+#include "GlobalNamespace/BeatmapCharacteristicCollection.hpp"
+#include "GlobalNamespace/BeatmapCharacteristicSO.hpp"
+#include "GlobalNamespace/BeatmapDifficulty.hpp"
+#include "GlobalNamespace/BeatmapKey.hpp"
+#include "GlobalNamespace/BeatmapLevel.hpp"
+#include "GlobalNamespace/BeatmapLevelsModel.hpp"
+#include "songcore/shared/SongCore.hpp"
+
+GlobalNamespace::BeatmapLevel* resolveChart(
+    GlobalNamespace::BeatmapLevelsModel* levelsModel,
+    GlobalNamespace::BeatmapCharacteristicCollection* characteristics,
+    const std::string& levelId,
+    const std::string& characteristicName,
+    GlobalNamespace::BeatmapDifficulty difficulty,
+    GlobalNamespace::BeatmapKey& outKey) {
+    if (!levelsModel || !characteristics) return nullptr;
+
+    GlobalNamespace::BeatmapLevel* level = levelsModel->GetBeatmapLevel(levelId);
+    if (!level && levelId.rfind("custom_level_", 0) == 0) {
+        std::string hash = levelId.substr(13);
+        level = SongCore::API::Loading::GetLevelByHash(hash);
+    }
+    if (!level) return nullptr;
+
+    auto* charSO = characteristics->GetBeatmapCharacteristicBySerializedName(characteristicName);
+    if (!charSO) return nullptr;
+
+    // Verify chart exists for (characteristic, difficulty)
+    if (!level->GetDifficultyBeatmapData(charSO, difficulty)) {
+        return nullptr;
+    }
+
+    // IMPORTANT: Quest bs-cordl BeatmapKey value ctor order is (characteristic, difficulty, levelId)!
+    outKey = GlobalNamespace::BeatmapKey(charSO, difficulty, level->levelID);
+    return level;
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## Launching Levels with `MenuTransitionsHelper.StartStandardLevel`
+
+[`MenuTransitionsHelper.StartStandardLevel`](/BeatSaber-Modding-Docs/api/game-levels/menutransitionshelper/) is the canonical way to transition from the menu into standard solo gameplay—identical to pressing **Play** in Solo mode.
+
+### Exact Beat Saber 1.40.8 Parameter Breakdown (19 Arguments)
+
+| # | Parameter | Type | Notes |
+| --- | --- | --- | --- |
+| 1 | `gameMode` | `string` | Typically `"Solo"` (used for analytics & scene setup) |
+| 2 | `beatmapKey` | `in BeatmapKey` | Value key identifying `(levelID, characteristic, difficulty)` (`byref(key)` in Quest C++) |
+| 3 | `beatmapLevel` | `BeatmapLevel` | Resolved level object from `BeatmapLevelsModel` |
+| 4 | `overrideEnvironmentSettings` | `OverrideEnvironmentSettings` | From `playerData.overrideEnvironmentSettings` (or `null`) |
+| 5 | `playerOverrideColorScheme` | `ColorScheme` | From `playerData.colorSchemesSettings.GetOverrideColorScheme()` |
+| 6 | `playerOverrideLightshowColors` | `bool` | From `playerData.colorSchemesSettings.ShouldOverrideLightshowColors()` |
+| 7 | `beatmapOverrideColorScheme` | `ColorScheme` | Chart-specific colors via `level.GetColorScheme(characteristic, difficulty)` |
+| 8 | `gameplayModifiers` | `GameplayModifiers` | Active modifiers (`GameplayModifiers.noModifiers` or custom instance) |
+| 9 | `playerSpecificSettings` | `PlayerSpecificSettings` | From `playerData.playerSpecificSettings` |
+| 10 | `practiceSettings` | `PracticeSettings?` | `null` for normal play, or `new PracticeSettings(startSongTime, songSpeedMul)` |
+| 11 | `environmentsListModel` | `EnvironmentsListModel` | Injectable on PC; on Quest via `playerDataModel->_playerDataFileModel->_environmentsListModel` |
+| 12 | `backButtonText` | `string` | Label shown on the Pause menu's return button (e.g. `"Menu"` or `"Lobby"`) |
+| 13 | `useTestNoteCutSoundEffects` | `bool` | Pass `false` |
+| 14 | `startPaused` | `bool` | Pass `false` (unless launching directly into the pause overlay) |
+| 15 | `beforeSceneSwitchToGameplayCallback` | `Action?` | Fires on the main thread right before unloading menu / loading gameplay |
+| 16 | `afterSceneSwitchToGameplayCallback` | `Action<DiContainer>?` | Fires once the gameplay scene and Zenject `DiContainer` are ready! Ideal for resolving gameplay controllers on Quest |
+| 17 | `levelFinishedCallback` | `Action<StandardLevelScenesTransitionSetupDataSO, LevelCompletionResults>?` | Fires when returning to menu (Cleared, Failed, or Quit) with the full `LevelCompletionResults` |
+| 18 | `levelRestartedCallback` | `Action<StandardLevelScenesTransitionSetupDataSO, LevelCompletionResults>?` | Fires if the player clicks Restart inside Pause or Results |
+| 19 | `recordingToolData` | `RecordingToolManager.SetupData?` | Pass `null` (`System::Nullable_1<...>{}` on Quest) |
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+```csharp
+#nullable enable
+using System;
+
+public void LaunchLevel(
+    MenuTransitionsHelper transitions,
+    PlayerDataModel playerDataModel,
+    EnvironmentsListModel environments,
+    BeatmapLevel level,
+    BeatmapCharacteristicSO characteristic,
+    BeatmapDifficulty difficulty,
+    GameplayModifiers modifiers,
+    float startTimeSec,
+    Action<LevelCompletionResults> onFinished)
+{
+    var key = new BeatmapKey(level.levelID, characteristic, difficulty);
+    PlayerData playerData = playerDataModel.playerData;
+
+    // If joining mid-song, PracticeSettings seeks to startTimeSec while keeping
+    // songSpeedMul = 1f (so speed still comes from GameplayModifiers.songSpeed).
+    PracticeSettings? practice = startTimeSec > 0f
+        ? new PracticeSettings(startTimeSec, 1f)
+        : null;
+
+    transitions.StartStandardLevel(
+        gameMode: "Solo",
+        beatmapKey: in key,
+        beatmapLevel: level,
+        overrideEnvironmentSettings: playerData.overrideEnvironmentSettings,
+        playerOverrideColorScheme: playerData.colorSchemesSettings.GetOverrideColorScheme(),
+        playerOverrideLightshowColors: playerData.colorSchemesSettings.ShouldOverrideLightshowColors(),
+        beatmapOverrideColorScheme: level.GetColorScheme(characteristic, difficulty),
+        gameplayModifiers: modifiers,
+        playerSpecificSettings: playerData.playerSpecificSettings,
+        practiceSettings: practice,
+        environmentsListModel: environments,
+        backButtonText: "Menu",
+        useTestNoteCutSoundEffects: false,
+        startPaused: false,
+        beforeSceneSwitchToGameplayCallback: null,
+        afterSceneSwitchToGameplayCallback: diContainer =>
+        {
+            // Gameplay scene is live! Safe to spawn gameplay-scoped objects.
+        },
+        levelFinishedCallback: (setupData, results) => onFinished(results),
+        levelRestartedCallback: null,
+        recordingToolData: null);
+}
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+```cpp
+#include "GlobalNamespace/BeatmapKey.hpp"
+#include "GlobalNamespace/BeatmapLevel.hpp"
+#include "GlobalNamespace/ColorSchemesSettings.hpp"
+#include "GlobalNamespace/EnvironmentsListModel.hpp"
+#include "GlobalNamespace/GameplayModifiers.hpp"
+#include "GlobalNamespace/LevelCompletionResults.hpp"
+#include "GlobalNamespace/MainFlowCoordinator.hpp"
+#include "GlobalNamespace/MenuTransitionsHelper.hpp"
+#include "GlobalNamespace/PlayerData.hpp"
+#include "GlobalNamespace/PlayerDataFileModel.hpp"
+#include "GlobalNamespace/PlayerDataModel.hpp"
+#include "GlobalNamespace/PracticeSettings.hpp"
+#include "GlobalNamespace/RecordingToolManager.hpp"
+#include "GlobalNamespace/StandardLevelScenesTransitionSetupDataSO.hpp"
+#include "System/Action_1.hpp"
+#include "System/Action_2.hpp"
+#include "System/Nullable_1.hpp"
+#include "Zenject/DiContainer.hpp"
+#include "custom-types/shared/delegate.hpp"
+
+void launchStandardLevelQuest(
+    GlobalNamespace::MainFlowCoordinator* mainFlow,
+    GlobalNamespace::BeatmapLevel* level,
+    GlobalNamespace::BeatmapCharacteristicSO* charSO,
+    GlobalNamespace::BeatmapDifficulty difficulty,
+    GlobalNamespace::GameplayModifiers* modifiers,
+    float startTimeSec) {
+    if (!mainFlow || !mainFlow->_menuTransitionsHelper || !mainFlow->_playerDataModel) return;
+
+    auto* playerData = mainFlow->_playerDataModel->playerData;
+    auto* envModel = mainFlow->_playerDataModel->_playerDataFileModel->_environmentsListModel;
+    GlobalNamespace::BeatmapKey key(charSO, difficulty, level->levelID);
+
+    auto* colorSettings = playerData->colorSchemesSettings;
+    auto* overrideColors = colorSettings ? colorSettings->GetOverrideColorScheme() : nullptr;
+    bool overrideLightshow = colorSettings && colorSettings->ShouldOverrideLightshowColors();
+    auto* levelColors = level->GetColorScheme(charSO, difficulty);
+
+    GlobalNamespace::PracticeSettings* practice = (startTimeSec > 0.0f)
+        ? GlobalNamespace::PracticeSettings::New_ctor(startTimeSec, 1.0f)
+        : nullptr;
+
+    auto* afterScene = custom_types::MakeDelegate<System::Action_1<Zenject::DiContainer*>*>(
+        std::function<void(Zenject::DiContainer*)>([](Zenject::DiContainer* /*container*/) {
+            // Gameplay scene is loaded & active!
+        }));
+
+    auto* onFinished = custom_types::MakeDelegate<
+        System::Action_2<GlobalNamespace::StandardLevelScenesTransitionSetupDataSO*,
+                         GlobalNamespace::LevelCompletionResults*>*>(
+        std::function<void(GlobalNamespace::StandardLevelScenesTransitionSetupDataSO*,
+                           GlobalNamespace::LevelCompletionResults*)>(
+            [](GlobalNamespace::StandardLevelScenesTransitionSetupDataSO* /*setup*/,
+               GlobalNamespace::LevelCompletionResults* results) {
+                if (!results) return;
+                // Read results->modifiedScore, results->levelEndStateType, etc.
+            }));
+
+    System::Nullable_1<GlobalNamespace::RecordingToolManager_SetupData> noRec{};
+    mainFlow->_menuTransitionsHelper->StartStandardLevel(
+        "Solo",
+        byref(key),
+        level,
+        playerData->overrideEnvironmentSettings,
+        overrideColors,
+        overrideLightshow,
+        levelColors,
+        modifiers,
+        playerData->playerSpecificSettings,
+        practice,
+        envModel,
+        "Menu",
+        false,
+        false,
+        nullptr,
+        afterScene,
+        onFinished,
+        nullptr,
+        noRec);
+}
+```
+
+</TabItem>
+</Tabs>
+
+---
+
+## `PracticeSettings` & Beat Saber's `1.0s` Lead-In Behavior
+
+[`PracticeSettings`](/BeatSaber-Modding-Docs/api/game-levels/practicesettings/) lets you launch a song at an arbitrary timestamp (`startSongTime`) or playback speed (`songSpeedMul`). However, Beat Saber includes a built-in constant:
+
+```csharp
+PracticeSettings.kDelayBeforeStart == 1.0f // seconds
+```
+
+When `practiceSettings != null` and `startInAdvanceAndClearNotes` is enabled (the default), Beat Saber **automatically starts playback `1.0` second earlier** than `startSongTime` (`Mathf.Max(0f, startSongTime - PracticeSettings.kDelayBeforeStart)`) and clears notes inside that 1-second buffer so the player has time to react before notes hit the saber plane.
+
+<Aside type="caution" title="Always Read AudioTimeSyncController.startSongTime">
+Never assume a level launched with `PracticeSettings(30f, 1f)` starts at `songTime == 30.0f`! In reality, `AudioTimeSyncController.startSongTime` will be **`29.0f`**. If you synchronize timers, replays, or late-joiners against a wall-clock timestamp, always read `audioTimeSyncController.startSongTime` directly after the scene loads.
+</Aside>
+
+---
+
+## Reading `LevelCompletionResults`
+
+When a level finishes, fails, or the player returns to the menu from Pause, Beat Saber invokes `levelFinishedCallback(setupData, results)` with a [`LevelCompletionResults`](/BeatSaber-Modding-Docs/api/game-levels/levelcompletionresults/) instance:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `levelEndStateType` | `LevelEndStateType` | `Cleared`, `Failed`, or `Incomplete` (quit early) |
+| `levelEndAction` | `LevelEndAction` | `None`, `Quit`, or `Restart` |
+| `modifiedScore` | `int` | Score after `GameplayModifiers` multiplier (`+8%` Faster Song, `-50%` No Fail if failed, etc.) |
+| `multipliedScore` | `int` | Raw combo-multiplied score **before** modifier percentage scaling |
+| `maxCombo` | `int` | Longest unbroken streak achieved in the run |
+| `goodCutsCount` | `int` | Total valid cuts |
+| `badCutsCount` | `int` | Wrong direction, wrong saber color, or bomb-style bad cuts |
+| `missedCount` | `int` | Notes missed completely |
+| `fullCombo` | `bool` | `true` if zero misses, zero bad cuts, and zero bomb/wall breaks |
+| `rank` | `RankModel.Rank` | `SSS`, `SS`, `S`, `A`, `B`, `C`, `D`, `E` |
+| `energy` | `float` | Remaining health bar (`0.0f` to `1.0f`) |
+| `endSongTime` | `float` | Logical `songTime` when gameplay ended |
+| `invalidated` | `bool` | `true` if score submission was invalidated (e.g. Practice mode or mod disabling submission) |
+
+## Related Reference Pages
+
+- [AudioTimeSyncController & Sync Invariants](/BeatSaber-Modding-Docs/gameplay/audio-and-sync/)
+- [Notes, Sabers, Scoring & Pause Control](/BeatSaber-Modding-Docs/gameplay/notes-sabers-pause/)
+- [API: `BeatmapLevel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevel/) · [`BeatmapKey`](/BeatSaber-Modding-Docs/api/game-levels/beatmapkey/) · [`BeatmapLevelsModel`](/BeatSaber-Modding-Docs/api/game-levels/beatmaplevelsmodel/) · [`MenuTransitionsHelper`](/BeatSaber-Modding-Docs/api/game-levels/menutransitionshelper/) · [`PracticeSettings`](/BeatSaber-Modding-Docs/api/game-levels/practicesettings/) · [`LevelCompletionResults`](/BeatSaber-Modding-Docs/api/game-levels/levelcompletionresults/)

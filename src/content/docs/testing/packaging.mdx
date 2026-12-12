@@ -1,0 +1,329 @@
+---
+title: Packaging (.zip & Scotland2 .qmod)
+description: Release packaging for Beat Saber 1.40.8+ — PC BSIPA .zip layout, embedded manifest.json, Quest Scotland2 .qmod schema, mandatory llvm-readelf DT_NEEDED verification, and fast ADB / BeatSaberDir deploy loops.
+---
+
+import { Aside, Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC BSIPA (.zip)</span> <span class="badge-quest">Quest Scotland2 (.qmod)</span> <span class="badge-ver">Verified 1.40.8</span>
+
+A clean build on your dev machine is only half the job—the most common user-reported installation bugs come from mispackaged archives: helper DLLs accidentally dropped into `Plugins/`, Quest mods placed in `early_mods/` instead of `mods/`, or an unbundled `.so` dependency causing a silent `dlopen` failure at startup.
+
+This guide covers exact release archive layouts, pre-release ELF dependency verification, and fast deploy loops for both platforms.
+
+---
+
+## PC BSIPA `.zip` Packaging
+
+PC Beat Saber mod managers (BSManager, ModAssistant) and manual installers extract your release `.zip` directly into the **Beat Saber root directory** (`<BeatSaberDir>`).
+
+### Standard `.zip` Layout
+
+```text
+YourMod-1.2.0-PC-1.40.8.zip
+├── Plugins/
+│   └── YourMod.dll                # Main BSIPA plugin (with embedded manifest.json)
+└── Libs/
+    ├── YourMod.Protocol.dll       # Pure .NET shared/protocol libraries (NO manifest!)
+    └── ThirdPartyHelper.dll       # Non-plugin third-party DLLs
+```
+
+<Aside type="caution" title="Plugins/ vs Libs/">
+Put **only** actual BSIPA plugins (assemblies containing `[Plugin]` + embedded `manifest.json`) inside `Plugins/`. Any shared class library or third-party NuGet dependency (e.g., `YourMod.Protocol.dll`, `Concentus.dll`, `ENet-CSharp.dll`) **must** go into `Libs/`—putting plain DLLs into `Plugins/` causes BSIPA to emit load warnings or skip them.
+</Aside>
+
+### Embedding `manifest.json` in `.csproj`
+
+BSIPA reads metadata from an embedded assembly resource named `<DefaultNamespace>.manifest.json`. Configure your `.csproj` to embed it and centralize versions in `Directory.Build.props`:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <Version>$(ModVersion)</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="manifest.json" />
+  </ItemGroup>
+</Project>
+```
+
+Minimal verified `manifest.json` for Beat Saber 1.40.8:
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/bsmg/BSIPA-MetadataFileSchema/master/Schema.json",
+  "id": "YourMod",
+  "name": "Your Mod",
+  "author": "YourName",
+  "version": "1.2.0",
+  "gameVersion": "1.40.8",
+  "description": "Short summary shown in BSManager / Mod Settings.",
+  "dependsOn": {
+    "BSIPA": "^4.3.6",
+    "SiraUtil": "^3.2.1",
+    "BeatSaberMarkupLanguage": "^1.12.5",
+    "SongCore": "^3.15.3"
+  },
+  "loadAfter": [
+    "Counters+"
+  ],
+  "links": {
+    "project-home": "https://github.com/you/YourMod",
+    "project-source": "https://github.com/you/YourMod"
+  }
+}
+```
+
+<Aside type="tip" title="Automating GitHub Releases">
+Keep a single `<ModVersion>1.2.0</ModVersion>` property in `Directory.Build.props` and let your CI workflow read it to stamp `manifest.json`, `mod.json`, and release filenames (`YourMod-1.2.0-PC-1.40.8.zip` and `YourMod-1.2.0-Quest-1.40.8.qmod`) from one source of truth—preventing PC/Quest version drift on crossplay mods.
+</Aside>
+
+---
+
+## Quest Scotland2 `.qmod` Packaging
+
+A `.qmod` file is a standard ZIP archive with a `.qmod` extension consumed by **ModsBeforeFriday (MBF)** and **QuestPatcher**.
+
+### Standard `.qmod` Archive Layout
+
+```text
+YourMod-1.2.0-Quest-1.40.8.qmod
+├── mod.json                 # QMod manifest (required)
+├── cover.png                # Optional mod card image (square or 16:9 PNG)
+├── libyourmod.so            # Stripped ARM64 mod binary (referenced in lateModFiles)
+└── libzip.so                # Optional non-mod C/C++ shared library (referenced in libraryFiles)
+```
+
+### Complete `mod.json` Schema (Scotland2 / Beat Saber 1.40.8)
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/Lauriethefish/QuestPatcher.QMod/refs/heads/main/QuestPatcher.QMod/Resources/qmod.schema.json",
+  "_QPVersion": "0.1.1",
+  "name": "Your Mod",
+  "id": "your-mod",
+  "modloader": "Scotland2",
+  "author": "YourName",
+  "version": "1.2.0",
+  "packageId": "com.beatgames.beatsaber",
+  "packageVersion": "1.40.8_7379",
+  "description": "Your Beat Saber 1.40.8 Quest mod description.",
+  "coverImage": "cover.png",
+  "dependencies": [
+    {
+      "id": "beatsaber-hook",
+      "version": "^6.4.2",
+      "downloadIfMissing": "https://github.com/QuestPackageManager/beatsaber-hook/releases/download/v6.4.2/beatsaber-hook.qmod"
+    },
+    {
+      "id": "custom-types",
+      "version": "^0.18.4",
+      "downloadIfMissing": "https://github.com/QuestPackageManager/Il2CppQuestTypePatching/releases/download/v0.18.4/CustomTypes.qmod"
+    },
+    {
+      "id": "paper2_scotland2",
+      "version": "^4.8.0",
+      "downloadIfMissing": "https://github.com/Fernthedev/paperlog/releases/download/v4.8.0/paper2_scotland2.qmod"
+    },
+    {
+      "id": "bsml",
+      "version": "^0.4.55",
+      "downloadIfMissing": "https://github.com/bsq-ports/Quest-BSML/releases/download/v0.4.55/BSML.qmod"
+    },
+    {
+      "id": "songcore",
+      "version": "^1.1.26",
+      "downloadIfMissing": "https://github.com/raineaeternal/Quest-SongCore/releases/download/v1.1.26/SongCore.qmod"
+    },
+    {
+      "id": "web-utils",
+      "version": "^0.6.10",
+      "downloadIfMissing": "https://github.com/bsq-ports/WebUtils/releases/download/v0.6.10/WebUtils.qmod"
+    }
+  ],
+  "modFiles": [],
+  "lateModFiles": [
+    "libyourmod.so"
+  ],
+  "libraryFiles": [
+    "libzip.so"
+  ],
+  "fileCopies": [],
+  "copyExtensions": [],
+  "isLibrary": false
+}
+```
+
+### Critical `mod.json` Fields Explained
+
+| Field | Value / Behavior |
+| --- | --- |
+| `_QPVersion` | QMod schema version (`"0.1.1"` is universally supported by MBF & QuestPatcher for Scotland2; newer QMod v1.1 tooling also accepts `"1.1.0"`). |
+| `packageId` & `packageVersion` | Must match Beat Saber's exact Android package and version string: `"com.beatgames.beatsaber"` and `"1.40.8_7379"`. |
+| `modloader` | Set explicitly to `"Scotland2"`. |
+| `lateModFiles` vs `modFiles` | **Put your mod in `lateModFiles`!** Scotland2 installs `lateModFiles` into `Modloader/mods/` and calls `late_load()` *after* IL2CPP and core libraries initialize. `modFiles` (early mods -> `Modloader/early_mods/`) run *before* IL2CPP init and are reserved only for low-level framework/hook libraries (`beatsaber-hook`, `paper2_scotland2`). |
+| `libraryFiles` | Non-mod shared libraries (like `libzip.so`) installed into `Modloader/libs/` so Scotland2 can resolve your `DT_NEEDED` symbols. |
+| `dependencies` | Array of `{ id, version, downloadIfMissing }`. Note that `qpm.json` calls the SemVer field `"versionRange"`, whereas `mod.json` uses `"version"`! Always include a direct `.qmod` release URL in `downloadIfMissing` so installers fetch missing dependencies automatically. |
+
+<Aside type="caution" title="Match CModInfo.id Exactly to mod.json id">
+Your `setup(CModInfo* info)` function in C++ must set `info->id` to the **exact same lowercase ID** as `mod.json`'s `"id"` and `qpm.json`'s `info.id` (for example, `"your-mod"`). Mismatched IDs break dependency checks and mod-list detection.
+</Aside>
+
+---
+
+## Critical Pre-Release Check: Verifying `DT_NEEDED` with `llvm-readelf`
+
+The #1 cause of "my `.qmod` installs fine, works on my Quest, and silently fails to load for everyone else" is an **undeclared dynamic library dependency**. Because your dev Quest often already has extra libraries sitting in `Modloader/libs/` from earlier experiments, your `.so` loads locally—then crashes with `dlopen failed: library "libfoo.so" not found` on clean headsets!
+
+**Always inspect `DT_NEEDED` entries on your stripped binary before shipping:**
+
+```bash
+NDK="${ANDROID_NDK_HOME:-$(qpm ndk path)}"
+"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d build/libyourmod.so | grep NEEDED
+```
+
+Example output for a healthy Beat Saber 1.40.8 Quest mod:
+
+```text
+ 0x0000000000000001 (NEEDED)  Shared library: [libsl2.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libbeatsaber-hook_6_4_2.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libcustom-types.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libpaper2_scotland2.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libbsml.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libsongcore.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libweb-utils.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libzip.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [liblog.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libz.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libaaudio.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libm.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libdl.so]
+ 0x0000000000000001 (NEEDED)  Shared library: [libc.so]
+```
+
+### Automated Packaging Gate (Python)
+
+Add this verification directly to your `.qmod` build script so CI **refuses** to emit a `.qmod` with any unaccounted `DT_NEEDED` library:
+
+```python
+import json, re, subprocess, sys
+
+ANDROID_AND_LOADER_LIBS = {
+    "libc.so", "libm.so", "libdl.so", "liblog.so", "libz.so",
+    "libaaudio.so", "libOpenSLES.so", "libandroid.so",
+    "libsl2.so",  # Scotland2 modloader itself
+}
+
+def verify_qmod_elf(so_path: str, mod_json: dict, qpm_shared_json_path: str) -> None:
+    out = subprocess.check_output(["llvm-readelf", "-d", so_path], text=True)
+    needed = re.findall(r"\(NEEDED\)\s+Shared library:\s+\[([^\]]+)\]", out)
+
+    with open(qpm_shared_json_path, "r", encoding="utf-8") as f:
+        qpm_shared = json.load(f)
+
+    id_to_so = {
+        entry["dependency"]["id"]: entry["dependency"]["additionalData"]["overrideSoName"]
+        for entry in qpm_shared.get("restoredDependencies", [])
+        if entry.get("dependency", {}).get("additionalData", {}).get("overrideSoName")
+    }
+
+    provided = set(ANDROID_AND_LOADER_LIBS)
+    provided.update(mod_json.get("libraryFiles", []))
+    for dep in mod_json.get("dependencies", []):
+        if dep["id"] in id_to_so:
+            provided.add(id_to_so[dep["id"]])
+
+    missing = [lib for lib in needed if lib not in provided]
+    if missing:
+        sys.exit(f"ERROR: Unaccounted DT_NEEDED libs in {so_path}: {', '.join(missing)}")
+
+    if mod_json.get("modFiles"):
+        sys.exit("ERROR: Keep modFiles empty unless writing an early modloader library.")
+```
+
+<Aside type="tip" title="Avoid libc++_shared.so Surprises">
+Keep NDK's C++ STL statically linked (`c++_static`, the default in QPM templates) and link with `-Wl,--exclude-libs,ALL -Wl,--as-needed`. If `libc++_shared.so` unexpectedly appears in `llvm-readelf -d`, either bundle it in `libraryFiles` or switch your CMake subprojects back to `c++_static` so you don't break on headsets without it.
+</Aside>
+
+---
+
+## Fast Inner-Loop Deployment (PC & Quest)
+
+During active development, skip rebuilding and reinstalling full `.zip` / `.qmod` packages on every edit—push binaries directly and relaunch.
+
+<Tabs syncKey="platform">
+<TabItem label="PC (C#)">
+
+Define `BeatSaberDir` in a gitignored `.csproj.user` file (or environment variable) and add a post-build copy target:
+
+```xml
+<Target Name="DeployToBeatSaber" AfterTargets="Build" Condition="Exists('$(BeatSaberDir)\Beat Saber.exe')">
+  <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(BeatSaberDir)\Plugins" />
+  <Copy SourceFiles="$(TargetDir)YourMod.Protocol.dll" DestinationFolder="$(BeatSaberDir)\Libs" Condition="Exists('$(TargetDir)YourMod.Protocol.dll')" />
+</Target>
+```
+
+Launch Beat Saber with verbose console logging and optional flat-screen mode:
+
+```powershell
+& "$env:BeatSaberDir\Beat Saber.exe" --verbose fpfc
+```
+
+</TabItem>
+<TabItem label="Quest (C++)">
+
+Once your dependencies (`bsml`, `songcore`, `web-utils`, `libzip.so`, etc.) have been installed once via your `.qmod`, iterate in seconds by pushing your stripped `.so` directly into Scotland2's `Modloader/mods/` directory and restarting Beat Saber:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+TARGET="${1:-192.168.1.50:5555}"
+SO_PATH="./build/libyourmod.so"
+
+adb connect "$TARGET" >/dev/null
+
+# Remove any accidental duplicate in early_mods/
+adb -s "$TARGET" shell "rm -f /sdcard/ModData/com.beatgames.beatsaber/Modloader/early_mods/libyourmod.so"
+
+# Push into Scotland2's late-mod directory (Modloader/mods/)
+adb -s "$TARGET" push "$SO_PATH" /sdcard/ModData/com.beatgames.beatsaber/Modloader/mods/libyourmod.so
+
+# Force-stop and relaunch Beat Saber (am start or monkey launcher intent)
+adb -s "$TARGET" shell am force-stop com.beatgames.beatsaber
+sleep 1
+adb -s "$TARGET" shell am start -n com.beatgames.beatsaber/com.unity3d.player.UnityPlayerActivity >/dev/null
+# Alternative launcher command: adb -s "$TARGET" shell monkey -p com.beatgames.beatsaber 1
+
+# Optional: wake headset display & keep proximity sensor active for hands-free testing
+sleep 1
+adb -s "$TARGET" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb -s "$TARGET" shell am broadcast -a com.oculus.vrpowermanager.prox_close >/dev/null 2>&1 || true
+```
+
+<Aside type="note" title="Scotland2 Directory Names on Disk">
+In Scotland2, `lateModFiles` from `mod.json` live under `/sdcard/ModData/com.beatgames.beatsaber/Modloader/mods/`, `modFiles` (early mods) live under `Modloader/early_mods/`, and `libraryFiles` live under `Modloader/libs/`. (Some older guides refer to `late_mods/`, which is not the folder Scotland2 scans—always push late mods to `Modloader/mods/`!)
+</Aside>
+
+</TabItem>
+</Tabs>
+
+## Release Checklist
+
+<Steps>
+1. **Bump version** in one place (`Directory.Build.props` / `qpm.json`) and confirm `gameVersion` (`1.40.8`) and `packageVersion` (`1.40.8_7379`).
+2. **PC**: Verify `Plugins/` contains only BSIPA plugins with embedded `manifest.json` and all helper DLLs live in `Libs/`.
+3. **Quest**: Build `RelWithDebInfo`, archive unstripped `build/debug/libyourmod.so`, ship stripped `build/libyourmod.so` under `lateModFiles`, and pass the `llvm-readelf -d` `DT_NEEDED` check with zero unaccounted libraries.
+4. **Clean-install smoke test**: Install the actual `.zip` (PC) and `.qmod` (Quest) onto clean Beat Saber 1.40.8 profiles and confirm zero startup errors in BSIPA logs and Quest logcat.
+</Steps>
+
+## Related Guides
+
+- [PC Mod Setup (BSIPA + SiraUtil)](/BeatSaber-Modding-Docs/getting-started/pc-setup/)
+- [Quest Mod Setup (Scotland2 + QPM)](/BeatSaber-Modding-Docs/getting-started/quest-setup/)
+- [Quest Logcat, Tombstones & addr2line](/BeatSaber-Modding-Docs/testing/quest-debugging/)
+- [Automated Quest Dev Harness & Virtual Cameras](/BeatSaber-Modding-Docs/testing/automated-harness/)

@@ -1,0 +1,104 @@
+---
+title: "NoteData"
+description: "Verified 1.40.8 API reference for NoteData (BeatmapCore.dll) and Quest bs-cordl (GlobalNamespace/NoteData.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>NoteData</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatmapCore.dll</code></div>
+  <div><strong>Inherits</strong><code>BeatmapObjectData</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/NoteData.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::NoteData</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Immutable beatmap note record (`time`, `lineIndex`, `noteLineLayer`, `colorType`, `cutDirection`, `gameplayType`).
+</Aside>
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `beforeJumpNoteLineLayer` | `NoteLineLayer` | get / set |  |
+| `colorType` | `ColorType` | get / set |  |
+| `cutDirection` | `NoteCutDirection` | get / set |  |
+| `cutDirectionAngleOffset` | `float` | get / set |  |
+| `cutSfxVolumeMultiplier` | `float` | get / set |  |
+| `flipLineIndex` | `int` | get / set |  |
+| `flipYSide` | `float` | get / set |  |
+| `gameplayType` | `GameplayType` | get / set |  |
+| `isArcHead` | `bool` | get / set |  |
+| `isArcTail` | `bool` | get / set |  |
+| `lineIndex` | `int` | get / set |  |
+| `noteLineLayer` | `NoteLineLayer` | get / set |  |
+| `scoringType` | `ScoringType` | get / set |  |
+| `subtypeGroupIdentifier` | `int` | get |  |
+| `timeToNextColorNote` | `float` | get / set |  |
+| `timeToPrevColorNote` | `float` | get / set |  |
+
+## Constructors
+
+```csharp
+public NoteData(float time, float beat, int rotation, int lineIndex, NoteLineLayer noteLineLayer, NoteLineLayer beforeJumpNoteLineLayer, GameplayType gameplayType, ScoringType scoringType, ColorType colorType, NoteCutDirection cutDirection, float timeToNextColorNote, float timeToPrevColorNote, int flipLineIndex, float flipYSide, float cutDirectionAngleOffset, float cutSfxVolumeMultiplier);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ChangeNoteCutDirection(NoteCutDirection newCutDirection)` | `public` |  |
+| `void ChangeToBurstSliderHead()` | `public` |  |
+| `void ChangeToGameNote()` | `public` |  |
+| `NoteData CopyWith(float? time = default, int? beat = default, int? rotation = default, int? lineIndex = default, NoteLineLayer? noteLineLayer = default, NoteLineLayer? beforeJumpNoteLineLayer = default, GameplayType? gameplayType = default, ScoringType? scoringType = default, ColorType? colorType = default, NoteCutDirection? cutDirection = default, float? timeToNextColorNote = default, float? timeToPrevColorNote = default, int? flipLineIndex = default, float? flipYSide = default, float? cutDirectionAngleOffset = default, float? cutSfxVolumeMultiplier = default)` | `public` |  |
+| `NoteData CreateBasicNoteData(float time, float beat, int rotation, int lineIndex, NoteLineLayer noteLineLayer, ColorType colorType, NoteCutDirection cutDirection)` | `public static` |  |
+| `NoteData CreateBombNoteData(float time, float beat, int rotation, int lineIndex, NoteLineLayer noteLineLayer)` | `public static` |  |
+| `NoteData CreateBurstSliderNoteData(float time, float beat, int rotation, int lineIndex, NoteLineLayer noteLineLayer, NoteLineLayer beforeJumpNoteLineLayer, ColorType colorType, NoteCutDirection cutDirection, float cutSfxVolumeMultiplier)` | `public static` |  |
+| `BeatmapDataItem GetCopy()` | `public virtual` |  |
+| `void MarkAsSliderHead()` | `public` |  |
+| `void MarkAsSliderTail()` | `public` |  |
+| `void Mirror(int lineCount)` | `public virtual` |  |
+| `void ResetNoteFlip()` | `public` |  |
+| `void SetBeforeJumpNoteLineLayer(NoteLineLayer lineLayer)` | `public` |  |
+| `void SetCutDirectionAngleOffset(float cutDirectionAngleOffset)` | `public` |  |
+| `void SetNoteFlipToNote(NoteData targetNote)` | `public` |  |
+| `void SetNoteToAnyCutDirection()` | `public` |  |
+| `int SubtypeIdentifier(ColorType colorType)` | `public static` |  |
+| `void TransformNoteAOrBToRandomType()` | `public` |  |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/NoteData.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_NoteData_ChangeNoteCutDirection, &::GlobalNamespace::NoteData::ChangeNoteCutDirection, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_gameplayType_k__BackingField` | `0x28` |
+| `_scoringType_k__BackingField` | `0x2c` |
+| `_colorType_k__BackingField` | `0x30` |
+| `_cutDirection_k__BackingField` | `0x34` |
+| `_timeToNextColorNote_k__BackingField` | `0x38` |
+| `_timeToPrevColorNote_k__BackingField` | `0x3c` |
+| `_lineIndex_k__BackingField` | `0x40` |
+| `_noteLineLayer_k__BackingField` | `0x44` |
+| `_beforeJumpNoteLineLayer_k__BackingField` | `0x48` |
+| `_flipLineIndex_k__BackingField` | `0x4c` |
+| `_flipYSide_k__BackingField` | `0x50` |
+| `_cutDirectionAngleOffset_k__BackingField` | `0x54` |
+| `_cutSfxVolumeMultiplier_k__BackingField` | `0x58` |
+| `_isArcHead_k__BackingField` | `0x5c` |
+| `_isArcTail_k__BackingField` | `0x5d` |
+
+</details>
+

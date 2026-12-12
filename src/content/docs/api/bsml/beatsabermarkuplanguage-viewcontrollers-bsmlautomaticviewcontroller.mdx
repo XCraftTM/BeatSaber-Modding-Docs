@@ -1,0 +1,47 @@
+---
+title: "BSMLAutomaticViewController"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.ViewControllers.BSMLAutomaticViewController (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.ViewControllers.BSMLAutomaticViewController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+  <div><strong>Inherits</strong><code>BeatSaberMarkupLanguage.ViewControllers.BSMLViewController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Base ViewController that automatically parses the `[ViewDefinition(...)]` BSML resource on `DidActivate`.
+</Aside>
+
+<Aside type="tip" title="Quest Equivalent">
+Quest-BSML: subclass `HMUI::ViewController` via `DECLARE_CLASS_CODEGEN` and call `BSML::parse_and_construct` on `firstActivation`.
+</Aside>
+
+**Implements:** `BeatSaberMarkupLanguage.ViewControllers.WatcherGroup+IHotReloadableController`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `Content` | `string` | get |  |
+| `ContentChanged` | `bool` | get / set |  |
+| `ContentFilePath` | `string` | get |  |
+
+## Constructors
+
+```csharp
+protected BSMLAutomaticViewController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)` | `protected virtual` |  |
+| `void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling)` | `protected virtual` |  |
+

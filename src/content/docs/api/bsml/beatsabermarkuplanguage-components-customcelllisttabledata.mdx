@@ -1,0 +1,46 @@
+---
+title: "CustomCellListTableData"
+description: "Verified 1.40.8 API reference for BeatSaberMarkupLanguage.Components.CustomCellListTableData (BSML.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaberMarkupLanguage.Components.CustomCellListTableData</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BSML.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Custom BSML `<custom-list>` where each row is rendered from its own nested BSML template.
+</Aside>
+
+**Implements:** `HMUI.TableView+IDataSource`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `CellSizeValue` | `float` | get / set |  |
+| `CellTemplate` | `string` | get / set |  |
+| `ClickableCells` | `bool` | get / set |  |
+| `Data` | `IList` | get / set |  |
+| `TableView` | `TableView` | get / set |  |
+
+## Constructors
+
+```csharp
+public CustomCellListTableData();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `TableCell CellForIdx(TableView tableView, int idx)` | `public virtual` |  |
+| `float CellSize(int idx)` | `public virtual` |  |
+| `int NumberOfCells()` | `public virtual` |  |
+

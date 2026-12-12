@@ -1,0 +1,69 @@
+---
+title: "SaberModelController"
+description: "Verified 1.40.8 API reference for SaberModelController (Main.dll) and Quest bs-cordl (GlobalNamespace/SaberModelController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SaberModelController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/SaberModelController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::SaberModelController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Visual saber mesh + trail controller (`Init`, `InitColor`, `_saberTrail`).
+</Aside>
+
+## Constructors
+
+```csharp
+public SaberModelController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Init(Transform parent, Saber saber, Color trailTintColor)` | `public` |  |
+| `void InitColor(SaberType saberType)` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_colorManager` | `ColorManager` | `private` |
+| `_saberLight` | `TubeBloomPrePassLight` | `private` |
+| `_saberTrail` | `SaberTrail` | `private` |
+| `_setSaberFakeGlowColors` | `SetSaberFakeGlowColor[]` | `private` |
+| `_setSaberGlowColors` | `SetSaberGlowColor[]` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/SaberModelController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_SaberModelController_Init, &::GlobalNamespace::SaberModelController::Init, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_saberTrail` | `0x20` |
+| `_setSaberGlowColors` | `0x28` |
+| `_setSaberFakeGlowColors` | `0x30` |
+| `_saberLight` | `0x38` |
+| `_colorManager` | `0x40` |
+
+</details>
+

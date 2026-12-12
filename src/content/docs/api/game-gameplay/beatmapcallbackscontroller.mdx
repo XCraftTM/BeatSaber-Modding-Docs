@@ -1,0 +1,99 @@
+---
+title: "BeatmapCallbacksController"
+description: "Verified 1.40.8 API reference for BeatmapCallbacksController (Main.dll) and Quest bs-cordl (GlobalNamespace/BeatmapCallbacksController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatmapCallbacksController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/BeatmapCallbacksController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::BeatmapCallbacksController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Beatmap event/note callback scheduler synchronized to `IAudioTimeSource`.
+</Aside>
+
+**Implements:** `System.IDisposable`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `didProcessAllCallbacksThisFrameEvent` | `System.Action` |  |
+| `willStartProcessingCallbacksThisFrameEvent` | `Action<float>` |  |
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `sendCallbacksOnBeatmapDataChange` | `bool` | get / set |  |
+| `songTime` | `float` | get |  |
+
+## Constructors
+
+```csharp
+public BeatmapCallbacksController(InitData initData);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `BeatmapDataCallbackWrapper AddBeatmapCallback(float aheadTime, BeatmapDataCallback<TM0> callback)` | `public` |  |
+| `BeatmapDataCallbackWrapper AddBeatmapCallback(BeatmapDataCallback<TM0> callback)` | `public` |  |
+| `BeatmapDataCallbackWrapper AddBeatmapCallback(BeatmapDataCallback<TM0> callback, int[] beatmapDataSubtypeIdentifiers)` | `public` |  |
+| `BeatmapDataCallbackWrapper AddBeatmapCallback(float aheadTime, BeatmapDataCallback<TM0> callback, int[] beatmapDataSubtypeIdentifiers)` | `public` |  |
+| `void Dispose()` | `public virtual` |  |
+| `void ManualUpdate(float songTime)` | `public` |  |
+| `void RemoveBeatmapCallback(BeatmapDataCallbackWrapper callbackWrapper)` | `public` |  |
+| `void ReplayState()` | `public` |  |
+| `void TriggerBeatmapEvent(BeatmapEventData beatmapEventData)` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_beatmapData` | `IReadonlyBeatmapData` | `private` |
+| `_callCallbacksBehavior` | `ICallCallbacksBehavior` | `private` |
+| `_callbacksInTimes` | `Dictionary<float, CallbacksInTime>` | `private` |
+| `_prevSongTime` | `float` | `private` |
+| `_processingCallbacks` | `bool` | `private` |
+| `_sendCallbacksOnBeatmapDataChangeChange` | `bool` | `private` |
+| `_songTime` | `float` | `private` |
+| `_startFilterTime` | `float` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/BeatmapCallbacksController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_BeatmapCallbacksController_AddBeatmapCallback, &::GlobalNamespace::BeatmapCallbacksController::AddBeatmapCallback, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `willStartProcessingCallbacksThisFrameEvent` | `0x10` |
+| `didProcessAllCallbacksThisFrameEvent` | `0x18` |
+| `_callbacksInTimes` | `0x20` |
+| `_beatmapData` | `0x28` |
+| `_callCallbacksBehavior` | `0x30` |
+| `_startFilterTime` | `0x38` |
+| `_prevSongTime` | `0x3c` |
+| `_songTime` | `0x40` |
+| `_sendCallbacksOnBeatmapDataChangeChange` | `0x44` |
+| `_processingCallbacks` | `0x45` |
+
+</details>
+

@@ -1,0 +1,40 @@
+---
+title: "Location"
+description: "Verified 1.40.8 API reference for SiraUtil.Zenject.Location (SiraUtil.dll)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>SiraUtil.Zenject.Location</code></div>
+  <div><strong>Kind</strong><code>enum</code></div>
+  <div><strong>PC Assembly</strong><code>SiraUtil.dll</code></div>
+</div>
+
+Beat Saber specific locations which point to a place to install Zenject bindings.
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Flags enum targeting Beat Saber's Zenject containers (`App`, `Menu`, `StandardPlayer`, `CampaignPlayer`, `MultiPlayer`, `Player`, `GameCore`, `AlwaysMultiPlayer`).
+</Aside>
+
+## Enum Values
+
+```csharp
+None = 0,
+App = 1,
+Menu = 2,
+StandardPlayer = 4,
+CampaignPlayer = 8,
+MultiPlayer = 16,
+Player = 28,
+Tutorial = 32,
+GameCore = 64,
+MultiplayerCore = 128,
+Singleplayer = 44,
+ConnectedPlayer = 256,
+AlwaysMultiPlayer = 512,
+InactiveMultiPlayer = 1024,
+```
+

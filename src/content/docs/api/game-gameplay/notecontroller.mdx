@@ -1,0 +1,126 @@
+---
+title: "NoteController"
+description: "Verified 1.40.8 API reference for NoteController (Main.dll) and Quest bs-cordl (GlobalNamespace/NoteController.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>NoteController</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>NoteControllerBase</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/NoteController.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::NoteController</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Base controller for spawned notes (`noteData`, `Dissolve(float duration)`, `Hide(bool)`).
+</Aside>
+
+**Implements:** `INoteMirrorable`, `IBeatmapObjectController`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `beatPos` | `Vector3` | get |  |
+| `didInitEvent` | `ILazyCopyHashSet<INoteControllerDidInitEvent>` | get |  |
+| `dissolving` | `bool` | get |  |
+| `hidden` | `bool` | get / set |  |
+| `inverseWorldRotation` | `Quaternion` | get |  |
+| `jumpStartPos` | `Vector3` | get |  |
+| `moveVec` | `Vector3` | get |  |
+| `noteData` | `NoteData` | get |  |
+| `noteDidDissolveEvent` | `ILazyCopyHashSet<INoteControllerNoteDidDissolveEvent>` | get |  |
+| `noteDidFinishJumpEvent` | `ILazyCopyHashSet<INoteControllerNoteDidFinishJumpEvent>` | get |  |
+| `noteDidPassJumpThreeQuartersEvent` | `ILazyCopyHashSet<INoteControllerNoteDidPassJumpThreeQuartersEvent>` | get |  |
+| `noteDidStartDissolvingEvent` | `ILazyCopyHashSet<INoteControllerNoteDidStartDissolvingEvent>` | get |  |
+| `noteDidStartJumpEvent` | `ILazyCopyHashSet<INoteControllerNoteDidStartJumpEvent>` | get |  |
+| `noteTime` | `float` | get |  |
+| `noteTransform` | `Transform` | get |  |
+| `noteWasCutEvent` | `ILazyCopyHashSet<INoteControllerNoteWasCutEvent>` | get |  |
+| `noteWasMissedEvent` | `ILazyCopyHashSet<INoteControllerNoteWasMissedEvent>` | get |  |
+| `uniformScale` | `float` | get |  |
+| `worldRotation` | `Quaternion` | get |  |
+
+## Constructors
+
+```csharp
+protected NoteController();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void Dissolve(float duration)` | `public virtual` |  |
+| `void Hide(bool hide)` | `public virtual` |  |
+| `void ManualUpdate()` | `public virtual` |  |
+| `void Pause(bool pause)` | `public abstract` |  |
+| `void Awake()` | `protected virtual` |  |
+| `void HiddenStateDidChange(bool hidden)` | `protected abstract` |  |
+| `void Init(NoteData noteData, ref NoteSpawnData noteSpawnData, float endRotation, float uniformScale, bool rotateTowardsPlayer, bool useRandomRotation)` | `protected` |  |
+| `void NoteDidFinishJump()` | `protected virtual` |  |
+| `void NoteDidPassJumpThreeQuarters(NoteMovement noteMovement)` | `protected virtual` |  |
+| `void NoteDidPassMissedMarker()` | `protected virtual` |  |
+| `void NoteDidStartDissolving()` | `protected virtual` |  |
+| `void NoteDidStartJump()` | `protected virtual` |  |
+| `void OnDestroy()` | `protected virtual` |  |
+| `void SendNoteWasCutEvent(ref NoteCutInfo noteCutInfo)` | `protected` |  |
+| `void SendNoteWasMissedEvent()` | `protected` |  |
+| `void Update()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_didInitEvent` | `LazyCopyHashSet<INoteControllerDidInitEvent>` | `private` |
+| `_dissolving` | `bool` | `private` |
+| `_noteData` | `NoteData` | `private` |
+| `_noteDidDissolveEvent` | `LazyCopyHashSet<INoteControllerNoteDidDissolveEvent>` | `private` |
+| `_noteDidFinishJumpEvent` | `LazyCopyHashSet<INoteControllerNoteDidFinishJumpEvent>` | `private` |
+| `_noteDidPassJumpThreeQuartersEvent` | `LazyCopyHashSet<INoteControllerNoteDidPassJumpThreeQuartersEvent>` | `private` |
+| `_noteDidStartDissolvingEvent` | `LazyCopyHashSet<INoteControllerNoteDidStartDissolvingEvent>` | `private` |
+| `_noteDidStartJumpEvent` | `LazyCopyHashSet<INoteControllerNoteDidStartJumpEvent>` | `private` |
+| `_noteMovement` | `NoteMovement` | `protected` |
+| `_noteTransform` | `Transform` | `protected` |
+| `_noteWasCutEvent` | `LazyCopyHashSet<INoteControllerNoteWasCutEvent>` | `private` |
+| `_noteWasMissedEvent` | `LazyCopyHashSet<INoteControllerNoteWasMissedEvent>` | `private` |
+| `_uniformScale` | `float` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/NoteController.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_NoteController_Awake, &::GlobalNamespace::NoteController::Awake, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_noteMovement` | `0x20` |
+| `_noteTransform` | `0x28` |
+| `_hidden_k__BackingField` | `0x30` |
+| `_didInitEvent` | `0x38` |
+| `_noteDidStartJumpEvent` | `0x40` |
+| `_noteDidFinishJumpEvent` | `0x48` |
+| `_noteDidPassJumpThreeQuartersEvent` | `0x50` |
+| `_noteWasCutEvent` | `0x58` |
+| `_noteWasMissedEvent` | `0x60` |
+| `_noteDidStartDissolvingEvent` | `0x68` |
+| `_noteDidDissolveEvent` | `0x70` |
+| `_noteData` | `0x78` |
+| `_dissolving` | `0x80` |
+| `_uniformScale` | `0x84` |
+
+</details>
+

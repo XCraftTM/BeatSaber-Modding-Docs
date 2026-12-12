@@ -1,0 +1,67 @@
+---
+title: "VRCenterAdjust"
+description: "Verified 1.40.8 API reference for VRCenterAdjust (Main.dll) and Quest bs-cordl (GlobalNamespace/VRCenterAdjust.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>VRCenterAdjust</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/VRCenterAdjust.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::VRCenterAdjust</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Applies Beat Saber's Room Adjust (`center` + `rotation`) as a local offset on `Origin`. Wrapping `Origin` in a parent `SpectatorRig` preserves Room Adjust automatically.
+</Aside>
+
+## Constructors
+
+```csharp
+public VRCenterAdjust();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `void ResetRoom()` | `public` |  |
+| `void OnDestroy()` | `protected` |  |
+| `void OnDisable()` | `protected` |  |
+| `void OnEnable()` | `protected` |  |
+| `void Start()` | `protected` |  |
+| `void Update()` | `protected` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_settingsApplicator` | `SettingsApplicatorSO` | `private` |
+| `_settingsManager` | `SettingsManager` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/VRCenterAdjust.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_VRCenterAdjust_Start, &::GlobalNamespace::VRCenterAdjust::Start, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_settingsManager` | `0x20` |
+| `_settingsApplicator` | `0x28` |
+
+</details>
+

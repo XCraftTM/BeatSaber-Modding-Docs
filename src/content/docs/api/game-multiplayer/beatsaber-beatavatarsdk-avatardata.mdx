@@ -1,0 +1,93 @@
+---
+title: "AvatarData"
+description: "Verified 1.40.8 API reference for BeatSaber.BeatAvatarSDK.AvatarData (BeatSaber.BeatAvatarSDK.dll) and Quest bs-cordl (BeatSaber/BeatAvatarSDK/AvatarData.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>BeatSaber.BeatAvatarSDK.AvatarData</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>BeatSaber.BeatAvatarSDK.dll</code></div>
+  <div><strong>Quest Header</strong><code>#include "BeatSaber/BeatAvatarSDK/AvatarData.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::BeatSaber::BeatAvatarSDK::AvatarData</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Full BeatAvatar customization record (head/hair/hands/clothes IDs & colors).
+</Aside>
+
+**Implements:** `IEquatable<AvatarData>`
+
+## Properties
+
+| Property | Type | Access | Notes |
+| --- | --- | --- | --- |
+| `clothesDetailColor` | `Color` | get / set |  |
+| `clothesId` | `string` | get / set |  |
+| `clothesPrimaryColor` | `Color` | get / set |  |
+| `clothesSecondaryColor` | `Color` | get / set |  |
+| `eyesId` | `string` | get / set |  |
+| `facialHairColor` | `Color` | get / set |  |
+| `facialHairId` | `string` | get / set |  |
+| `glassesColor` | `Color` | get / set |  |
+| `glassesId` | `string` | get / set |  |
+| `handsColor` | `Color` | get / set |  |
+| `handsId` | `string` | get / set |  |
+| `headTopId` | `string` | get / set |  |
+| `headTopPrimaryColor` | `Color` | get / set |  |
+| `headTopSecondaryColor` | `Color` | get / set |  |
+| `mouthId` | `string` | get / set |  |
+| `skinColorId` | `string` | get / set |  |
+
+## Constructors
+
+```csharp
+public AvatarData();
+public AvatarData(string headTopId, Color headTopPrimaryColor, Color headTopSecondaryColor, string glassesId, Color glassesColor, string facialHairId, Color facialHairColor, string handsId, Color handsColor, string clothesId, Color clothesPrimaryColor, Color clothesSecondaryColor, Color clothesDetailColor, string skinColorId, string eyesId, string mouthId);
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `AvatarData Clone()` | `public` |  |
+| `bool Equals(AvatarData other)` | `public virtual` |  |
+| `bool Equals(object obj)` | `public virtual` |  |
+| `int GetHashCode()` | `public virtual` |  |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "BeatSaber/BeatAvatarSDK/AvatarData.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_AvatarData_Clone, &::BeatSaber::BeatAvatarSDK::AvatarData::Clone, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_headTopId_k__BackingField` | `0x10` |
+| `_glassesId_k__BackingField` | `0x18` |
+| `_facialHairId_k__BackingField` | `0x20` |
+| `_handsId_k__BackingField` | `0x28` |
+| `_clothesId_k__BackingField` | `0x30` |
+| `_eyesId_k__BackingField` | `0x38` |
+| `_mouthId_k__BackingField` | `0x40` |
+| `_headTopPrimaryColor_k__BackingField` | `0x48` |
+| `_headTopSecondaryColor_k__BackingField` | `0x58` |
+| `_glassesColor_k__BackingField` | `0x68` |
+| `_facialHairColor_k__BackingField` | `0x78` |
+| `_handsColor_k__BackingField` | `0x88` |
+| `_clothesPrimaryColor_k__BackingField` | `0x98` |
+| `_clothesSecondaryColor_k__BackingField` | `0xa8` |
+| `_clothesDetailColor_k__BackingField` | `0xb8` |
+| `_skinColorId_k__BackingField` | `0xc8` |
+
+</details>
+

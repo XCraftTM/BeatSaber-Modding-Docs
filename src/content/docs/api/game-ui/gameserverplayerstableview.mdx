@@ -1,0 +1,106 @@
+---
+title: "GameServerPlayersTableView"
+description: "Verified 1.40.8 API reference for GameServerPlayersTableView (Main.dll) and Quest bs-cordl (GlobalNamespace/GameServerPlayersTableView.hpp)"
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<span class="badge-pc">PC C#</span> <span class="badge-quest">Quest C++</span> <span class="badge-ver">Verified 1.40.8</span>
+
+<div class="api-meta-grid">
+  <div><strong>Full Name</strong><code>GameServerPlayersTableView</code></div>
+  <div><strong>Kind</strong><code>class</code></div>
+  <div><strong>PC Assembly</strong><code>Main.dll</code></div>
+  <div><strong>Inherits</strong><code>UnityEngine.MonoBehaviour</code></div>
+  <div><strong>Quest Header</strong><code>#include "GlobalNamespace/GameServerPlayersTableView.hpp"</code></div>
+  <div><strong>Quest C++ Type</strong><code>::GlobalNamespace::GameServerPlayersTableView</code></div>
+</div>
+
+<Aside type="note" title="Modding Notes (1.40.8)">
+Table view rendered inside `ServerPlayerListViewController` listing players, suggested songs, and modifiers.
+</Aside>
+
+**Implements:** `HMUI.TableView+IDataSource`
+
+## Events
+
+| Event | Delegate Type | Notes |
+| --- | --- | --- |
+| `kickPlayerEvent` | `Action<string>` |  |
+| `selectSuggestedGameplayModifiersEvent` | `Action<GameplayModifiers>` |  |
+| `selectSuggestedLevelEvent` | `Action<BeatmapKey>` |  |
+
+## Constructors
+
+```csharp
+public GameServerPlayersTableView();
+```
+
+## Methods
+
+| Signature | Modifiers | Notes |
+| --- | --- | --- |
+| `TableCell CellForIdx(TableView tableView, int idx)` | `public virtual` |  |
+| `float CellSize(int idx)` | `public virtual` |  |
+| `int NumberOfCells()` | `public virtual` |  |
+| `void SetData(List<IConnectedPlayer> sortedPlayers, ILobbyPlayersDataModel lobbyPlayersDataModel, bool hasKickPermissions, bool allowSelection, bool showSongSelection, bool showModifierSelection, bool clearSelection = default)` | `public` |  |
+
+## Serialized / Internal Fields (Hook & FieldAccessor Targets)
+
+Useful with SiraUtil/IPA `FieldAccessor<T, TField>` on PC or direct field access in Quest `bs-cordl`:
+
+| Field | Type | Access |
+| --- | --- | --- |
+| `_allowSelection` | `bool` | `private` |
+| `_container` | `DiContainer` | `private` |
+| `_entitlementModel` | `IEntitlementModel` | `private` |
+| `_gameServerPlayerCellPrefab` | `GameServerPlayerTableCell` | `private` |
+| `_gameServerPlayerCellWithoutModifiersPrefab` | `GameServerPlayerTableCell` | `private` |
+| `_gameServerPlayerCellWithoutSongsPrefab` | `GameServerPlayerTableCell` | `private` |
+| `_hasKickPermissions` | `bool` | `private` |
+| `_initialized` | `bool` | `private` |
+| `_lobbyPlayersDataModel` | `ILobbyPlayersDataModel` | `private` |
+| `_selectedPlayer` | `IConnectedPlayer` | `private` |
+| `_showModifierSelection` | `bool` | `private` |
+| `_showSongSelection` | `bool` | `private` |
+| `_sortedConnectedPlayers` | `List<IConnectedPlayer>` | `private` |
+| `_tableHeaderModifiersGo` | `GameObject` | `private` |
+| `_tableHeaderSongGo` | `GameObject` | `private` |
+| `_tableView` | `TableView` | `private` |
+
+## Quest C++ (`bs-cordl`) Reference
+
+```cpp
+#include "GlobalNamespace/GameServerPlayersTableView.hpp"
+
+// Example Scotland2 / beatsaber-hook pattern:
+// MAKE_HOOK_MATCH(Hook_GameServerPlayersTableView_CellForIdx, &::GlobalNamespace::GameServerPlayersTableView::CellForIdx, ...)
+```
+
+<details>
+<summary>IL2CPP Field Offsets (Quest 1.40.8 ARM64)</summary>
+
+| Field | Offset |
+| --- | --- |
+| `_tableView` | `0x20` |
+| `_gameServerPlayerCellPrefab` | `0x28` |
+| `_gameServerPlayerCellWithoutSongsPrefab` | `0x30` |
+| `_gameServerPlayerCellWithoutModifiersPrefab` | `0x38` |
+| `_tableHeaderSongGo` | `0x40` |
+| `_tableHeaderModifiersGo` | `0x48` |
+| `_container` | `0x50` |
+| `_entitlementModel` | `0x58` |
+| `selectSuggestedLevelEvent` | `0x60` |
+| `selectSuggestedGameplayModifiersEvent` | `0x68` |
+| `kickPlayerEvent` | `0x70` |
+| `_initialized` | `0x78` |
+| `_hasKickPermissions` | `0x79` |
+| `_allowSelection` | `0x7a` |
+| `_showSongSelection` | `0x7b` |
+| `_showModifierSelection` | `0x7c` |
+| `_selectedPlayer` | `0x80` |
+| `_sortedConnectedPlayers` | `0x88` |
+| `_lobbyPlayersDataModel` | `0x90` |
+
+</details>
+
