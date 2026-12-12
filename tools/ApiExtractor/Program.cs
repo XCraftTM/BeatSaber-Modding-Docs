@@ -1421,8 +1421,7 @@ internal static class Program
             {
                 string slug = ToSlug(t.FullName);
                 string qBadge = quest != null ? $"`{quest.IncludePath}`" : (spec.QuestEquivalent != null ? "Quest equivalent" : "PC only");
-                string note = spec.ModdingNote ?? t.SummaryDoc ?? "";
-                if (note.Length > 110) note = note[..107] + "...";
+                string note = TruncateMarkdownSafe(spec.ModdingNote ?? t.SummaryDoc ?? "", 165);
                 sb.AppendLine($"| [`{t.ShortName}`](./{catDir}/{slug}/) | `{t.AssemblyName}` | {qBadge} | {EscapePipe(note)} |");
             }
             sb.AppendLine();
@@ -1441,6 +1440,33 @@ internal static class Program
     private static string EscapeYaml(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
     private static string EscapeHtml(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
+    private static string TruncateMarkdownSafe(string text, int maxLen)
+    {
+        if (text.Length <= maxLen) return text;
+        string cut = text[..maxLen];
+        int lastSpace = cut.LastIndexOf(' ');
+        if (lastSpace > maxLen / 2) cut = cut[..lastSpace];
+
+        // If truncation landed inside an inline `code` span or **bold** span, trim back before its opener.
+        if (cut.Count(c => c == '`') % 2 == 1)
+        {
+            int lastTick = cut.LastIndexOf('`');
+            if (lastTick > 0) cut = cut[..lastTick];
+        }
+        int boldCount = 0;
+        for (int i = 0; i + 1 < cut.Length; i++)
+        {
+            if (cut[i] == '*' && cut[i + 1] == '*') { boldCount++; i++; }
+        }
+        if (boldCount % 2 == 1)
+        {
+            int lastBold = cut.LastIndexOf("**", StringComparison.Ordinal);
+            if (lastBold > 0) cut = cut[..lastBold];
+        }
+
+        return cut.TrimEnd(' ', ',', ';', ':', '-', '(', '[') + "…";
+    }
 
     private static string EscapeMdxText(string s)
     {

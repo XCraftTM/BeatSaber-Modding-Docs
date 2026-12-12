@@ -3,7 +3,7 @@
   --sl-color-accent-low: #0a2d3a;
   --sl-color-accent: #00b8e6;
   --sl-color-accent-high: #7ee8ff;
-  --sl-content-width: 56rem;
+  --sl-content-width: 72rem;
 }
 
 :root[data-theme='light'] {
@@ -90,10 +90,28 @@
   height: auto;
 }
 
-table {
-  font-size: 0.9rem;
+.sl-markdown-content table:not(:where(.not-content *)) {
+  display: table;
+  width: 100%;
+  table-layout: auto;
+  font-size: 0.875rem;
 }
 
-table code {
-  white-space: nowrap;
+@media (max-width: 50rem) {
+  .sl-markdown-content table:not(:where(.not-content *)) {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+.sl-markdown-content table th,
+.sl-markdown-content table td {
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.sl-markdown-content table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
